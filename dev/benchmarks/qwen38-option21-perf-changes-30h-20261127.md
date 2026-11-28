@@ -204,19 +204,24 @@ Command:
 
 ---
 
-## 7. 2026-11-28 Follow-Up (`40dde1cc`..`c11671bf`): Cold-SSD Overlap, Mixed-Format INT8 & Live Verification
+## 7. 2026-11-28 Follow-Up (`40dde1cc`..`1906b828`): Cold-SSD Overlap, Mixed-Format INT8, 2-Round Prefill & Hardware Ceiling Proof
 
-### Commits Added (`5` commits above `5371175e`)
+### Commits Added (`7` commits above `5371175e`)
 1. **`40dde1cc`** — Coalesced up to `8` consecutive experts (`kPrefillAheadMaxCoalesce = 8`, `225` exact 16 KiB pages for `Q2_0`) in `ExpertStore::Impl::startAhead()`, reserving all `group.count` places when routed and crediting `group.count` in `countAhead`.
 2. **`511d3add`** — Switched `readBlockAhead` host step in `ExpertStore.cpp` from `HostStepGpu::Idle` to `HostStepGpu::Awake`, eliminating 47 GPU sleep/wake transitions per prefill chunk (`-82.2 ms` fused-minus-separate overhead: `1023.1 -> 940.9 ms`).
 3. **`c11492bb`** — Raised `kPrefillAheadPieceBytes` from `512 KiB` to `1536 KiB` (`1.5 MiB`) so each coalesced 8-expert `Q2_0` projection (`1.17 MiB`) issues as a single `pread()`, cutting prefill read-ahead syscalls by `3x` (`288 -> 96` per block).
 4. **`9a93d1b1`** — Enabled mixed-format INT8 prefill for fused projections (`KernelSelection.cpp`, `LinearGguf.cpp`), moving 19 remaining `IQ4_XS` (`76.6 ms`), `Q3_K` (`61.0 ms`), and `Q2_0` (`23.0 ms`) segments off BF16 `prefill128` onto `gguf_prefill_int8_*` (`-22.45 ms` net on moved kernels; new GPU-only prefill record `3216.18 ms` / `636.8 tok/s`).
 5. **`c11671bf`** — Restored full 32-row expert staging (`240 -> 320` places, `+80` prefetched experts/block for `+41 MiB` on `Q2_0`) for single-lane live runtimes (`RuntimeResources.mm`) and tightened decode read-ahead gating (`massShare <= 0.74`, `minShare = min(0.032, 0.125 / rows)` in `ExpertStore.cpp`): `-6.8 MiB/cycle` decode SSD reads, GPU-only prefill **`3206.88 ms`** (**`638.6 tok/s`**).
+6. **`e9601952`** — Raised `roundPlaces` (`ExpertStore.cpp:351`) from `3/4` (`240/320`) to `4/5` (`256/320`), dropping prefill from 3 rounds to **2 rounds/block** (`-48` empty 3rd-round host steps & `-48` `moe_expert_load` dispatches/chunk, `-22.3 ms` fused prefill `4177.98 -> 4155.66 ms` / `492.8 tok/s`, `-24.9 ms` host overhead `971.1 -> 946.2 ms`, bit-for-bit identical digest `5fb98280a2e86f73`).
+7. **`1906b828`** — Published full 48-hour architecture & profiling report at [`docs/option21-performance-architecture-20261128.md`](../../docs/option21-performance-architecture-20261128.md).
 
 ### Tested & Reverted
 - `Q8_0` 128-row TG-staged INT8 prefill (`+7.9%` relative regression on small-`N` dispatches).
 - `prefill_gdn_scan` register-reduction rewrite (`+0.5%`, within noise — bound by `simd_shuffle_xor` dependency chain).
 - `Q3_K` / `IQ4_XS` row-pointer hoisting + `uint2` activation loads (`+0.8 ms` / `+2.6 ms` register pressure).
+- `ExpertStore` `320 -> 384` staging places (`+197.6 ms` fused prefill `4155.7 -> 4353.3 ms`; evicted 68 resident slots `2983 -> 2915`, decode misses `524 -> 529`).
+- Chunked Parallel WY GDN Prefill (`4` variants: single-pass `C=16`, 2-pass `C=32` `Rows=32/64`, 128/256 threads): `311.2–1309 ms` vs `242.0 ms` scan (exact digest `5fb98280a2e86f73`; M5 BF16 `matmul2d` ~3× FP32 scalar ALU cannot amortize WY's 2× FLOPs and `~4.3 GB` extra DRAM traffic).
+- Round-0 MoE GPU compute overlapped beside Round-1 SSD reads (36 KiB `splitTiles`/`splitTileCount` partition, zero kernel changes): `4159.47 ms` vs `4155.66 ms` (`+3.8 ms` flat, exact digest `5fb98280a2e86f73`). Proved 2048-row prefill is **100% NVMe SSD-bandwidth-saturated** (`~21,600` misses × `1.38 MB` ≈ `29.9 GB / 4.155 s ≈ 7.19 GB/s` sustained `F_NOCACHE`): hiding `~9.5 ms/layer` of Round-1 reads shortened `readBlockAhead(L+1)` by `~9.5 ms/layer`, conserving total SSD time.
 
 ### Verified Live Server Progression (`memory=warning`, `thermal=fair`, `0` Errors / `0` KV Spills)
 | Live Run | Commit | 5-min `[PERF]` PP | 10-min `[PERF]` PP | Peak Live PP (`~9.9K` new @ `14.2K` ctx) | Per-req PP (`new >= 2K`) | `[PERF]` TPS |
@@ -225,5 +230,6 @@ Command:
 | `20261128-003020` | `c11492bb` | `292.1 tok/s` | — | `425.0 tok/s` | `345.0` avg | `16.7 tok/s` |
 | `20261128-004906` | `9a93d1b1` | `294.9 tok/s` | `278.5 tok/s` | `426.9 tok/s` (`23.2s` TTFT) | `296.6` avg / `277.1` med | `16.8 tok/s` (`16.6–16.9`) |
 | **`20261128-010948`** | **`c11671bf`** | **`316.7 tok/s`** (`+21.4%`) | **`303.1 tok/s`** (`+12.0%`) | **`454.8 tok/s`** (`21.9s` TTFT) | **`362.9` avg / `356.2` med** | **`16.3–17.6 tok/s`** |
+| `20261128-012917` | `e9601952` | `289.7 tok/s` *(2.2× load: 49.3K tok)* | — | `450.5 tok/s` | `work_ms/load 15.7 ms`, `2.06` steps/load | decode read-ahead precision **`74.7%`** |
 
 - Live `/status` (`c11671bf`): `staging_bytes = 450 MiB` (`320` places), `2,983 / 24,576` resident experts, prefill `work_ms p50 = 0.008 ms`, `resume_ms p50 = 0.256 ms`, decode `hit_rate = 62.5%`, decode read-ahead precision **`72.5%`**, `work_ms p50 = 1.024 ms` / `p95 = 8.192 ms`.

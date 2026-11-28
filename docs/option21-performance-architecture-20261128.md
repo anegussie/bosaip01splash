@@ -301,6 +301,9 @@ Every optimization was validated against strict numerical, structural, and live-
 | 64-thread `float4` `hyper_connection_combine` | `+1.77 ms` slower | Already at ~99 GB/s (~100% M5 DRAM peak); fewer threads lowered latency hiding |
 | `uint4` loads on `>16`-row `prefill_int8_accum<2>` | Slower | Extra live activation registers across 4 `t`-steps spilled occupancy |
 | `half4 select` `Q2_0` dequant / `MOE_COLUMN_ROWS = 4u` | Slower | Higher ALU/register pressure than bit-manipulation unpack |
+| `ExpertStore` `320 -> 384` staging places (`ExpertStore.cpp`) | `+197.6 ms` fused prefill (`4155.7 -> 4353.3 ms`), decode misses `524 -> 529` | Extra staging memory evicted 68 resident expert slots (`2983 -> 2915`) and lengthened cold-SSD bursts; `320` places is the optimum |
+| Chunked Parallel WY GDN Prefill (`gdn.metal` + `GDN.cpp`, 4 variants: single-pass `C=16`, 2-pass `C=32` `Rows=32/64`, 128/256 threads) | `311.2–1309 ms` vs `242.0 ms` scan (exact digest `5fb98280a2e86f73`) | On Apple M5, BF16 `matmul2d` is ~3× FP32 scalar ALU, which cannot amortize WY's 2× FLOPs (`492` vs `232` GFLOP), 110,592 triangular inversions, and `~4.3 GB` extra intermediate DRAM traffic |
+| Round-0 MoE GPU compute overlapped with Round-1 SSD reads (`beside` split via 36 KiB `splitTiles`/`splitTileCount`) | `4159.47 ms` vs `4155.66 ms` (`+3.8 ms`, flat; exact digest `5fb98280a2e86f73`) | **NVMe SSD bandwidth ceiling confirmed:** 2048-row prefill misses `~21,600` `Q2_0` experts (`~29.9 GB` / `4.155 s` = **`~7.19 GB/s`** sustained `F_NOCACHE`). Hiding `~9.5 ms/layer` of Round-1 reads shortened `readBlockAhead(L+1)` by `~9.5 ms/layer`, conserving total SSD time |
 
 ---
 
@@ -347,8 +350,10 @@ Every optimization was validated against strict numerical, structural, and live-
 
 ---
 
-## 12. Future Architectural Opportunities
+## 12. Confirmed Hardware Ceilings & Remaining Opportunities
 
-1. **Chunked Parallel WY GDN Prefill (`prefill_gdn_scan_bf16_state`, `242 ms` / `7.5%` GPU):** Replacing the token-sequential `simd_shuffle_xor` recurrence with a chunked WY matrix formulation using `matmul2d` tensor ops can unlock M5's 4+ TFLOP/s matrix throughput.
-2. **Asynchronous Double-Buffered Staging Pool (`ExpertStore`):** Separating Round-0 repack staging from Round-1 SSD prefetching (or overlapping Round-1 reads with `moe_expert_load` of Round 0) could hide the remaining ~128 synchronous Round-1 cold-SSD misses per prefill block.
-3. **Decode MoE Kernel Fusion (`moe_expert_gguf_m8_*` + `gguf_decode_fused_m16`, `~30%` decode GPU):** On warm cache / larger RAM machines (24–32 GiB+), decode GPU compute becomes the primary TPS limiter.
+With both **prefill** saturated at Apple M5's internal NVMe SSD bandwidth (`~29.9 GB / 4.155 s ≈ 7.19 GB/s` sustained `F_NOCACHE`) and **decode** saturated at unified DRAM bandwidth (`lm_head` `77.8 GB/s`, `Q2_0` MoE `134–155 GB/s`, `hyper_connection_combine` `~99 GB/s`), algorithmic/scheduling optimizations on the 16 GiB / `4384M` Option 21 profile have reached the hardware floor. Further gains require changing the hardware or memory/weight budget:
+
+1. **Larger `--expert-memory` (24–32 GiB+ Macs):** Every additional `+1 GiB` of resident expert cache cuts cold-SSD misses linearly during both prefill and decode, lifting prefill from the `~493 tok/s` NVMe ceiling toward the `638 tok/s` GPU compute ceiling.
+2. **Lower On-Disk Expert Footprint (Sub-2-Bit / Compressed Storage):** Reducing per-expert SSD bytes directly reduces the `29.9 GB` per-chunk prefill read volume below the `7.19 GB/s` NVMe floor.
+3. **Decode MoE Kernel Fusion (`moe_expert_gguf_m8_*` + `gguf_decode_fused_m16`, `~30%` decode GPU):** On warm cache / larger RAM machines where SSD misses vanish, decode GPU compute becomes the primary TPS limiter.
