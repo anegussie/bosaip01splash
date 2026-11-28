@@ -13,6 +13,7 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string_view>
 #include <vector>
@@ -289,6 +290,14 @@ struct MoeLoadPart final {
   const MoePlan *plan = nullptr;
 };
 
+// Split of a 2-round streamed load's first step's absent tiles into round-0
+// (MOE_TILES_RESIDENT) and round-1 (MOE_TILES_LOADED) so round-0 MoE compute
+// runs on the GPU beside round-1 SSD reads.
+struct MoeLoadedSplit final {
+  metal::MetalBuffer tileDescriptors;
+  metal::MetalBuffer tileCount;
+};
+
 // Routed experts that stream into the slots of a store (model::ExpertStore),
 // which owns the blocks' slot tables. addLoad adds, after the grouping of
 // block `block`'s steps `parts` and before the expert passes that read the
@@ -298,12 +307,18 @@ struct MoeLoadPart final {
 // their experts at once. `beside` adds the dispatches that run while the load
 // reads (metal::EventStep::beside): they may read the slots of the experts
 // the grouping found resident, which the load leaves as they are, through its
-// copy of the slot table (MoeScratch::expertSlots).
+// copy of the slot table (MoeScratch::expertSlots). When `besideRound1` is
+// given for a multi-step 2-round load, round 0 partitions parts[0]'s absent
+// tiles into a MoeLoadedSplit, `besideRound1` runs round-0 tiles beside
+// round-1 reads, and addLoad returns the split so parts[0]'s addRouted runs
+// round-1 tiles alone.
 class MoeExpertStream {
 public:
   virtual ~MoeExpertStream() = default;
-  virtual void addLoad(metal::CommandGraph &graph, std::span<const MoeLoadPart> parts, uint32_t block,
-                       const std::function<void()> &beside = {}) const = 0;
+  virtual std::optional<MoeLoadedSplit>
+  addLoad(metal::CommandGraph &graph, std::span<const MoeLoadPart> parts, uint32_t block,
+          const std::function<void()> &beside = {},
+          const std::function<void(const MoeLoadedSplit &)> &besideRound1 = {}) const = 0;
 };
 
 // The tiles of a step's routes, sorted by expert into tiles of at most
@@ -461,6 +476,9 @@ struct MoeBuffers final {
   // prompt chunk has no lanes: every row routes.
   uint32_t lanes = 0;
   metal::MetalBuffer laneRows;
+  // When set by a 2-round streamed load, addRouted runs only round-1 tiles
+  // (MOE_TILES_LOADED of loadedSplit) because round-0 ran beside round-1 reads.
+  MoeLoadedSplit loadedSplit;
 };
 
 // What a MoE block's combine reads (kernels/shared/moe.metal moe_combine):
@@ -512,6 +530,9 @@ struct MoE final {
                          const BlockMoeWeights &weights, const MoePlan &plan);
   static void addResident(metal::CommandGraph &graph, const MoeBuffers &buffers,
                           const BlockMoeWeights &weights, const MoePlan &plan);
+  static void addLoadedPass(metal::CommandGraph &graph, const MoeBuffers &buffers,
+                            const BlockMoeWeights &weights, const MoePlan &plan,
+                            const MoeLoadedSplit &split, uint32_t range);
   static void addRouted(metal::CommandGraph &graph, const MoeBuffers &buffers,
                         const BlockMoeWeights &weights, const MoePlan &plan,
                         const MoeCombineConvolution *convolution = nullptr);

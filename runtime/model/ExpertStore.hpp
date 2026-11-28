@@ -193,8 +193,10 @@ public:
   // block's router, shared-expert gate and selection bias, set before, which
   // predict its routes.
   void bind(uint32_t block, ops::BlockMoeWeights &weights);
-  void addLoad(metal::CommandGraph &graph, std::span<const ops::MoeLoadPart> parts, uint32_t block,
-               const std::function<void()> &beside = {}) const override;
+  std::optional<ops::MoeLoadedSplit>
+  addLoad(metal::CommandGraph &graph, std::span<const ops::MoeLoadPart> parts, uint32_t block,
+          const std::function<void()> &beside = {},
+          const std::function<void(const ops::MoeLoadedSplit &)> &besideRound1 = {}) const override;
   [[nodiscard]] ExpertStoreStats stats() const;
   // The bytes its loads read from the sources, of both phases, as the last
   // round published them (ExpertStoreStats::Use::readBytes): a command's

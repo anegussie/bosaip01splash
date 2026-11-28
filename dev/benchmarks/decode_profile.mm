@@ -307,7 +307,7 @@ void prefill(model::Runtime &executor, Lane &lane,
   uint32_t offset = 0;
   while (offset < prompt.size()) {
     const uint32_t count = std::min<uint32_t>(
-        model::ExecutionLimits::prefillTokenBudget,
+        executor.commandLimits().commandRows,
         static_cast<uint32_t>(prompt.size()) - offset);
     BatchPlan plan{.kind = WorkKind::Prefill,
                    .items = {{lane.id, count, offset}},

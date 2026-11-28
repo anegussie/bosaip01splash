@@ -405,6 +405,20 @@ void MoE::addResident(metal::CommandGraph &graph, const MoeBuffers &buffers,
              MOE_TILES_RESIDENT);
 }
 
+// Runs one half (MOE_TILES_RESIDENT for round 0, MOE_TILES_LOADED for round 1)
+// of a 2-round streamed load's absent tiles on the load slot table.
+void MoE::addLoadedPass(metal::CommandGraph &graph, const MoeBuffers &buffers,
+                        const BlockMoeWeights &weights, const MoePlan &plan,
+                        const MoeLoadedSplit &split, uint32_t range) {
+  MoeBuffers splitBuffers = buffers;
+  splitBuffers.scratch.tileDescriptors = split.tileDescriptors;
+  splitBuffers.scratch.tileCount = split.tileCount;
+  if (plan.configuration().int8Passes)
+    addInt8Experts(graph, splitBuffers, weights, plan, weights.loadSlotTable, range, false);
+  else
+    addExperts(graph, splitBuffers.scratch, weights, weights.loadSlotTable, plan, groupParams(plan, weights), range);
+}
+
 // A streamed block's passes over the experts its load brought, on the load
 // slot table, after addResident's beside the load; a resident block's gather
 // and passes over every expert. Then the combine.
@@ -413,7 +427,9 @@ void MoE::addRouted(metal::CommandGraph &graph, const MoeBuffers &buffers,
                     const MoeCombineConvolution *convolution) {
   const MoeGroupParams group = groupParams(plan, weights);
   if (weights.stream) {
-    if (plan.configuration().int8Passes)
+    if (buffers.loadedSplit.tileDescriptors)
+      addLoadedPass(graph, buffers, weights, plan, buffers.loadedSplit, MOE_TILES_LOADED);
+    else if (plan.configuration().int8Passes)
       addInt8Experts(graph, buffers, weights, plan, weights.loadSlotTable, MOE_TILES_LOADED, false);
     else
       addExperts(graph, buffers.scratch, weights, weights.loadSlotTable, plan, group, MOE_TILES_LOADED);

@@ -191,13 +191,19 @@ Places stagingOf(const Geometry &g, ops::MoeShape shape, uint32_t cycleRows = kC
               2, std::min<uint64_t>(shape.experts, uint64_t{resolvedCycleRows(cycleRows)} * shape.expertsPerToken)))};
 }
 
+constexpr uint32_t splitTileCapacityOf(ops::MoeShape shape) noexcept {
+  const uint32_t routed = SPLASH_PREFILL_TOKEN_BUDGET * shape.expertsPerToken;
+  return std::min(routed / 8u + shape.experts, routed);
+}
+
 uint64_t fixedBytesOf(const Geometry &g, uint32_t blocks, ops::MoeShape shape, uint32_t cycleRows = kCycleRows) {
   const uint32_t rows = resolvedCycleRows(cycleRows);
   const uint64_t prediction =
       uint64_t{rows} * (shape.routerWidth() + 2ULL * shape.routesPerToken()) * sizeof(float);
+  const uint64_t split = uint64_t{splitTileCapacityOf(shape)} * sizeof(MoeTileDescriptor) + sizeof(MoeTileCount);
   return stagingOf(g, shape, rows).bytes() + 2 * uint64_t{blocks} * shape.experts * sizeof(uint32_t) +
          uint64_t{shape.experts} * (sizeof(uint32_t) + 3 * g.sourcePlanes * sizeof(uint64_t)) + 4 * sizeof(uint32_t) +
-         prediction;
+         prediction + split;
 }
 
 // The smallest store (ExpertStore::minimumBytes): its fixed bytes and the
@@ -327,7 +333,7 @@ struct ExpertStore::Impl {
   // predicted the next block's routes (predictionRoutes and
   // predictionWeights), from the rows it routes (RoutedRows).
   void load(uint32_t block, LoadUse use, uint32_t rows, bool predicted, std::span<const PartTiles> parts,
-            uint32_t round, uint32_t rounds, const RoutedRows &routed);
+            uint32_t round, uint32_t rounds, const RoutedRows &routed, bool splitLoaded);
   void route(uint32_t block, std::span<const std::span<const MoeTileDescriptor>> parts, uint32_t rows,
              ExpertStoreStats::Use &use);
   // Whether a load of `rows` rows is at most cycleRows: the staging
@@ -443,6 +449,11 @@ struct ExpertStore::Impl {
   // slots and their projections' sources (MoE::addExpertLoad's), and its
   // grid (MTLDispatchThreadgroupsIndirectArguments), all Shared.
   metal::MetalBuffer tables, loadTables, staging, jobs, sources, grid;
+  // Round-0 / round-1 split of a multi-step 2-round load's first step's absent
+  // tiles (written in round 0, read by round-0 MoE beside round 1 and addRouted).
+  metal::MetalBuffer splitTiles, splitTileCount;
+  uint32_t splitTileCapacity = 0;
+  std::vector<MoeTileDescriptor> splitRound1;
   // A cycle's load's prediction of the next block's routes (addLoad): its
   // router's fp32 scores of this block's input, then each row's experts and
   // routing weights as the routing selects them (ops::MoE::addRoutes), for
@@ -1155,7 +1166,7 @@ void ExpertStore::Impl::publish() {
 
 void ExpertStore::Impl::load(uint32_t index, LoadUse loadUse, uint32_t rows, bool predicted,
                              std::span<const PartTiles> parts, uint32_t round, uint32_t rounds,
-                             const RoutedRows &routed) {
+                             const RoutedRows &routed, bool splitLoaded) {
   std::lock_guard lock(mutex);
   // No job runs until the round's are staged; the last round's ran.
   static_cast<uint32_t *>(grid.contents())[1] = 0;
@@ -1189,6 +1200,35 @@ void ExpertStore::Impl::load(uint32_t index, LoadUse loadUse, uint32_t rows, boo
     // The read-ahead halts: its readers take no more pieces.
     if (ahead.batch) readers->halt(*ahead.batch);
     stage(index, roundPlaces(rows), use);
+    if (round == 0 && splitLoaded) {
+      const auto *counted = static_cast<const MoeTileCount *>(parts[0].count.contents());
+      const auto *descriptors = static_cast<const MoeTileDescriptor *>(parts[0].descriptors.contents());
+      auto *dst = static_cast<MoeTileDescriptor *>(splitTiles.contents());
+      splitRound1.clear();
+      uint32_t r0 = 0;
+      for (uint32_t t = counted->resident; t < counted->tiles; ++t) {
+        const MoeTileDescriptor &tile = descriptors[t];
+        if (tile.expert < shape.experts && waiting[tile.expert]) {
+          splitRound1.push_back(tile);
+        } else {
+          dst[r0++] = tile;
+        }
+      }
+      const uint32_t r1 = static_cast<uint32_t>(splitRound1.size());
+      if (r1) std::memcpy(dst + r0, splitRound1.data(), uint64_t{r1} * sizeof(MoeTileDescriptor));
+      const uint32_t guCols = counted->gate_up_grid[0];
+      const uint32_t dnCols = counted->down_grid[0];
+      const uint32_t i8GuCols = counted->int8_gate_up_grid[0];
+      *static_cast<MoeTileCount *>(splitTileCount.contents()) = MoeTileCount{
+          r0 + r1, r0, r0,
+          {guCols, r0 + r1, 1}, {dnCols, r0 + r1, 1},
+          {guCols, r0, 1}, {dnCols, r0, 1},
+          {guCols, r1, 1}, {dnCols, r1, 1},
+          {guCols, 0, 1}, {dnCols, 0, 1},
+          {dnCols, r0, 1},
+          {i8GuCols, r0 + r1, 1}, {i8GuCols, r0, 1},
+          {i8GuCols, r1, 1}, {i8GuCols, r0, 1}};
+    }
     // Once the round is staged, what comes next is read ahead while the GPU
     // repacks it: the load's experts still waiting, else the next block's
     // likely experts.
@@ -1375,6 +1415,12 @@ ExpertStore::ExpertStore(metal::MetalBackend &backend, StreamedBlocks streamed, 
                                         "experts/sources");
   impl.grid = backend.allocateBuffer(4 * sizeof(uint32_t), metal::BufferStorage::Shared, "experts/grid");
   std::memset(impl.grid.contents(), 0, 4 * sizeof(uint32_t));
+  impl.splitTileCapacity = splitTileCapacityOf(shape);
+  impl.splitTiles = backend.allocateBuffer(uint64_t{impl.splitTileCapacity} * sizeof(MoeTileDescriptor),
+                                           metal::BufferStorage::Shared, "experts/split-tiles");
+  impl.splitTileCount =
+      backend.allocateBuffer(sizeof(MoeTileCount), metal::BufferStorage::Shared, "experts/split-tile-count");
+  std::memset(impl.splitTileCount.contents(), 0, sizeof(MoeTileCount));
   impl.routedIn.assign(shape.experts, 0);
   impl.waiting.assign(shape.experts, 0);
   impl.fixedBytes = fixed;
@@ -1419,8 +1465,10 @@ void ExpertStore::bind(uint32_t block, ops::BlockMoeWeights &weights) {
   weights.streamBlock = block;
 }
 
-void ExpertStore::addLoad(metal::CommandGraph &graph, std::span<const ops::MoeLoadPart> parts, uint32_t block,
-                          const std::function<void()> &beside) const {
+std::optional<ops::MoeLoadedSplit>
+ExpertStore::addLoad(metal::CommandGraph &graph, std::span<const ops::MoeLoadPart> parts, uint32_t block,
+                     const std::function<void()> &beside,
+                     const std::function<void(const ops::MoeLoadedSplit &)> &besideRound1) const {
   const Impl &impl = *impl_;
   const Impl::Size &size = impl.sizes[impl.blocks.at(block).size];
   const ops::MoeShape shape = impl.shape;
@@ -1439,6 +1487,9 @@ void ExpertStore::addLoad(metal::CommandGraph &graph, std::span<const ops::MoeLo
   const uint64_t routable = impl.routable(rows);
   const uint64_t perRound = impl.roundPlaces(rows);
   const uint32_t rounds = static_cast<uint32_t>((routable + perRound - 1) / perRound);
+  const bool splitLoaded =
+      besideRound1 && parts.size() >= 2 && rounds == 2 && parts[0].plan->maximumTiles() <= impl.splitTileCapacity;
+  const ops::MoeLoadedSplit split{impl.splitTiles, impl.splitTileCount};
   // A cycle's load predicts the next block's routes, when its experts
   // stream: that block's routing of this block's input, over the rows the
   // step routes.
@@ -1472,14 +1523,29 @@ void ExpertStore::addLoad(metal::CommandGraph &graph, std::span<const ops::MoeLo
   // The first round's step runs beside the passes over the experts resident
   // before it, whose slots route() leaves as they are (it touches every routed
   // resident slot before it claims any): they read the grouping's copy of the
-  // slot table, no line of what a load's step writes.
+  // slot table, no line of what a load's step writes. When `splitLoaded`, the
+  // second round's step runs beside the first step's passes over round 0's
+  // repacked experts (which read loadTables and splitTiles/splitTileCount,
+  // never written in round 1).
   for (uint32_t round = 0; round < rounds; ++round) {
+    std::function<void()> roundBeside;
+    std::vector<metal::MetalBuffer> roundWrites;
+    if (round == 0) {
+      roundBeside = beside;
+      roundWrites = {impl.tables, impl.loadTables, impl.staging, impl.jobs, impl.sources, impl.grid};
+      if (splitLoaded) {
+        roundWrites.push_back(impl.splitTiles);
+        roundWrites.push_back(impl.splitTileCount);
+      }
+    } else {
+      if (splitLoaded && round == 1) roundBeside = [&] { besideRound1(split); };
+      roundWrites = {impl.tables, impl.staging, impl.jobs, impl.sources, impl.grid};
+    }
     graph.host(
-        [impl = impl_, block, use, rows, predicted, tiles, round, rounds, routed] {
-          impl->load(block, use, rows, predicted, tiles, round, rounds, routed);
+        [impl = impl_, block, use, rows, predicted, tiles, round, rounds, routed, splitLoaded] {
+          impl->load(block, use, rows, predicted, tiles, round, rounds, routed, splitLoaded);
         },
-        timed, gpu, startAhead, round ? std::function<void()>{} : beside,
-        {impl.tables, impl.loadTables, impl.staging, impl.jobs, impl.sources, impl.grid});
+        timed, gpu, startAhead, roundBeside, std::move(roundWrites));
     ops::MoE::addExpertLoad(graph, impl.staging, size.chunks, impl.jobs, impl.sources, size.load,
                             static_cast<uint32_t>(std::min<uint64_t>(routable, impl.places.count)),
                             metal::IndirectGrid{impl.grid, 0});
@@ -1492,6 +1558,8 @@ void ExpertStore::addLoad(metal::CommandGraph &graph, std::span<const ops::MoeLo
   if (impl.longChunk(rows) && block + 1 < impl.blocks.size() && impl.streams(block + 1))
     graph.host([impl = impl_, block, use] { impl->readBlockAhead(block + 1, use); }, timed,
                metal::HostStepGpu::Awake, startAhead);
+  if (splitLoaded) return split;
+  return std::nullopt;
 }
 
 ExpertStoreStats ExpertStore::stats() const {

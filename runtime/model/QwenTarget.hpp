@@ -710,13 +710,25 @@ protected:
         steps.front().spilled.layerEnd(steps.front().graph, attentionLayer);
       const ops::BlockMoeWeights *ffn = layers.moe(index);
       const bool streams = ffn && ffn->stream;
-      if (streams)
-        ffn->stream->addLoad(steps.front().graph, parts, ffn->streamBlock, [&] {
-          ops::MoE::addResident(steps.front().graph, steps.front().ffn, *ffn, *steps.front().moe);
-        });
+      std::optional<ops::MoeLoadedSplit> splitLoaded;
+      if (streams) {
+        const auto besideRound1 =
+            steps.size() >= 2
+                ? std::function<void(const ops::MoeLoadedSplit &)>{[&](const ops::MoeLoadedSplit &split) {
+                    ops::MoE::addLoadedPass(steps.front().graph, steps.front().ffn, *ffn, *steps.front().moe, split,
+                                            MOE_TILES_RESIDENT);
+                  }}
+                : std::function<void(const ops::MoeLoadedSplit &)>{};
+        splitLoaded = ffn->stream->addLoad(
+            steps.front().graph, parts, ffn->streamBlock,
+            [&] { ops::MoE::addResident(steps.front().graph, steps.front().ffn, *ffn, *steps.front().moe); },
+            besideRound1);
+      }
       for (size_t at = 0; at < steps.size(); ++at) {
         if (streams && at) ops::MoE::addResident(steps[at].graph, steps[at].ffn, *ffn, *steps[at].moe);
+        if (at == 0 && splitLoaded) steps[at].ffn.loadedSplit = *splitLoaded;
         layers.addPrefillExperts(steps[at], index);
+        if (at == 0 && splitLoaded) steps[at].ffn.loadedSplit = {};
       }
     }
     std::vector<metal::MetalBuffer> outputs;
