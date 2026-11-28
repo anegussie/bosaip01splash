@@ -409,14 +409,27 @@ void MoE::addResident(metal::CommandGraph &graph, const MoeBuffers &buffers,
 // of a 2-round streamed load's absent tiles on the load slot table.
 void MoE::addLoadedPass(metal::CommandGraph &graph, const MoeBuffers &buffers,
                         const BlockMoeWeights &weights, const MoePlan &plan,
-                        const MoeLoadedSplit &split, uint32_t range) {
+                        const MoeLoadedSplit &split, uint32_t range, bool reprepareInput) {
   MoeBuffers splitBuffers = buffers;
   splitBuffers.scratch.tileDescriptors = split.tileDescriptors;
   splitBuffers.scratch.tileCount = split.tileCount;
-  if (plan.configuration().int8Passes)
-    addInt8Experts(graph, splitBuffers, weights, plan, weights.loadSlotTable, range, false);
-  else
+  if (plan.configuration().int8Passes) {
+    addInt8Experts(graph, splitBuffers, weights, plan, weights.loadSlotTable, range, reprepareInput);
+  } else {
+    if (reprepareInput) addGather(graph, splitBuffers, plan, range);
     addExperts(graph, splitBuffers.scratch, weights, weights.loadSlotTable, plan, groupParams(plan, weights), range);
+  }
+}
+
+void MoE::addCombineSplit(metal::CommandGraph &graph, const MoeBuffers &buffers,
+                          const MoePlan &plan, const MoeLoadedSplit &split, uint32_t phase) {
+  const MoeShape shape = plan.shape();
+  const MoeScratch &scratch = buffers.scratch;
+  const MoeCombineSplitParams params{plan.rows(), shape.hiddenSize, shape.routesPerToken(), shape.experts, phase};
+  graph.add("moe_combine_split",
+            {scratch.expertOutput, scratch.routeRows, scratch.routingWeights, scratch.selectedExperts,
+             split.round1Mask, buffers.residual, split.combineAccum, buffers.output},
+            params, {plan.rows(), shape.hiddenSize / 256, 1}, {64, 1, 1});
 }
 
 // A streamed block's passes over the experts its load brought, on the load
@@ -427,12 +440,18 @@ void MoE::addRouted(metal::CommandGraph &graph, const MoeBuffers &buffers,
                     const MoeCombineConvolution *convolution) {
   const MoeGroupParams group = groupParams(plan, weights);
   if (weights.stream) {
-    if (buffers.loadedSplit.tileDescriptors)
-      addLoadedPass(graph, buffers, weights, plan, buffers.loadedSplit, MOE_TILES_LOADED);
-    else if (plan.configuration().int8Passes)
+    if (buffers.loadedSplit.tileDescriptors) {
+      addLoadedPass(graph, buffers, weights, plan, buffers.loadedSplit, MOE_TILES_LOADED,
+                    buffers.loadedSplit.reprepareInput);
+      if (buffers.loadedSplit.combinePhase1) {
+        addCombineSplit(graph, buffers, plan, buffers.loadedSplit, 1u);
+        return;
+      }
+    } else if (plan.configuration().int8Passes) {
       addInt8Experts(graph, buffers, weights, plan, weights.loadSlotTable, MOE_TILES_LOADED, false);
-    else
+    } else {
       addExperts(graph, buffers.scratch, weights, weights.loadSlotTable, plan, group, MOE_TILES_LOADED);
+    }
   } else if (plan.configuration().int8Passes) {
     addInt8Experts(graph, buffers, weights, plan, weights.slotTable, MOE_TILES_ALL, true);
   } else {

@@ -349,6 +349,21 @@ struct MoeCombineParams {
 static_assert(sizeof(MoeCombineParams) == 12,
               "MoE combine parameters are 12 bytes on both sides");
 
+// Two-phase fp32 combine for multi-chunk streamed prefill overlap
+// (moe_combine_split): phase 0 sums residual + non-round-1 routes into fp32
+// accum so step 0 frees expertOutput for step 1 beside round-1 SSD reads;
+// phase 1 adds round-1 routes onto accum and rounds once to bfloat4 output.
+struct MoeCombineSplitParams {
+  uint32_t rows;
+  uint32_t hidden_size;
+  uint32_t routes_per_row;
+  uint32_t experts;
+  uint32_t phase;
+};
+
+static_assert(sizeof(MoeCombineSplitParams) == 20,
+              "MoE split combine parameters are 20 bytes on both sides");
+
 // A verify step's combine with the short convolution of its rows
 // (moe_combine_convolution, ops::MoeCombineConvolution): the combine's, and
 // the convolution's of static taps (heads 0) along the lanes' trees (tree 1)

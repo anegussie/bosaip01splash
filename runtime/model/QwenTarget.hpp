@@ -715,7 +715,13 @@ protected:
         const auto besideRound1 =
             steps.size() >= 2
                 ? std::function<void(const ops::MoeLoadedSplit &)>{[&](const ops::MoeLoadedSplit &split) {
-                    ops::MoE::addLoadedPass(steps.front().graph, steps.front().ffn, *ffn, *steps.front().moe, split,
+                    ops::MoE::addLoadedPass(steps[0].graph, steps[0].ffn, *ffn, *steps[0].moe, split,
+                                            MOE_TILES_RESIDENT);
+                    ops::MoE::addCombineSplit(steps[0].graph, steps[0].ffn, *steps[0].moe, split, 0u);
+                    ops::MoE::addResident(steps[1].graph, steps[1].ffn, *ffn, *steps[1].moe);
+                    ops::MoeLoadedSplit split1{.tileDescriptors = split.tileDescriptors1,
+                                               .tileCount = split.tileCount1};
+                    ops::MoE::addLoadedPass(steps[1].graph, steps[1].ffn, *ffn, *steps[1].moe, split1,
                                             MOE_TILES_RESIDENT);
                   }}
                 : std::function<void(const ops::MoeLoadedSplit &)>{};
@@ -724,11 +730,30 @@ protected:
             [&] { ops::MoE::addResident(steps.front().graph, steps.front().ffn, *ffn, *steps.front().moe); },
             besideRound1);
       }
-      for (size_t at = 0; at < steps.size(); ++at) {
-        if (streams && at) ops::MoE::addResident(steps[at].graph, steps[at].ffn, *ffn, *steps[at].moe);
-        if (at == 0 && splitLoaded) steps[at].ffn.loadedSplit = *splitLoaded;
-        layers.addPrefillExperts(steps[at], index);
-        if (at == 0 && splitLoaded) steps[at].ffn.loadedSplit = {};
+      if (splitLoaded) {
+        // Step 1's resident + round-0 outputs are already in expertOutput and
+        // its quantized input is live: finish step 1 first, then step 0's
+        // round-1 + phase-1 combine.
+        steps[1].ffn.loadedSplit =
+            ops::MoeLoadedSplit{.tileDescriptors = splitLoaded->tileDescriptors1,
+                                .tileCount = splitLoaded->tileCount1};
+        layers.addPrefillExperts(steps[1], index);
+        steps[1].ffn.loadedSplit = {};
+        ops::MoeLoadedSplit split0 = *splitLoaded;
+        split0.combinePhase1 = true;
+        split0.reprepareInput = true;
+        steps[0].ffn.loadedSplit = split0;
+        layers.addPrefillExperts(steps[0], index);
+        steps[0].ffn.loadedSplit = {};
+        for (size_t at = 2; at < steps.size(); ++at) {
+          ops::MoE::addResident(steps[at].graph, steps[at].ffn, *ffn, *steps[at].moe);
+          layers.addPrefillExperts(steps[at], index);
+        }
+      } else {
+        for (size_t at = 0; at < steps.size(); ++at) {
+          if (streams && at) ops::MoE::addResident(steps[at].graph, steps[at].ffn, *ffn, *steps[at].moe);
+          layers.addPrefillExperts(steps[at], index);
+        }
       }
     }
     std::vector<metal::MetalBuffer> outputs;

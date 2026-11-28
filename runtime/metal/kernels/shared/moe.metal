@@ -535,6 +535,50 @@ kernel void moe_combine(
   out4[ulong(row) * hidden4 + dim4] = bfloat4(acc);
 }
 
+kernel void moe_combine_split(
+    device const bfloat *expert_output [[buffer(0)]],
+    device const uint *route_rows [[buffer(1)]],
+    device const float *routing_weights [[buffer(2)]],
+    device const uint *selected_experts [[buffer(3)]],
+    device const uint *r1_mask [[buffer(4)]],
+    device const bfloat *residual [[buffer(5)]],
+    device float *accum [[buffer(6)]],
+    device bfloat *output [[buffer(7)]],
+    constant MoeCombineSplitParams &params [[buffer(8)]],
+    uint2 group [[threadgroup_position_in_grid]],
+    uint thread_index [[thread_index_in_threadgroup]]) {
+  if (thread_index >= 64u)
+    return;
+  const uint row = group.x;
+  const uint dim4 = group.y * 64u + thread_index;
+  const uint hidden4 = params.hidden_size >> 2;
+  if (row >= params.rows || dim4 >= hidden4)
+    return;
+  device const bfloat4 *expert4 = reinterpret_cast<device const bfloat4 *>(expert_output);
+  device const bfloat4 *res4 = reinterpret_cast<device const bfloat4 *>(residual);
+  device float4 *accum4 = reinterpret_cast<device float4 *>(accum);
+  device bfloat4 *out4 = reinterpret_cast<device bfloat4 *>(output);
+  const ulong out_idx = ulong(row) * hidden4 + dim4;
+  float4 acc = params.phase == 0u ? float4(res4[out_idx]) : accum4[out_idx];
+  const ulong route = ulong(row) * params.routes_per_row;
+  const uint routes = params.routes_per_row;
+  const bool want_r1 = params.phase != 0u;
+  for (uint slot = 0; slot < routes; ++slot) {
+    const uint g = route_rows[route + slot];
+    if (g == ~0u)
+      continue;
+    const uint e = selected_experts[route + slot];
+    const bool is_r1 = e < params.experts && ((r1_mask[e >> 5] >> (e & 31u)) & 1u) != 0u;
+    if (is_r1 != want_r1)
+      continue;
+    acc += routing_weights[route + slot] * float4(expert4[ulong(g) * hidden4 + dim4]);
+  }
+  if (params.phase == 0u)
+    accum4[out_idx] = acc;
+  else
+    out4[out_idx] = bfloat4(acc);
+}
+
 // A verify step's combine and the short convolution of its rows
 // (MoeCombineConvolutionParams, ops::MoeCombineConvolution), what moe_combine
 // and then short_convolution's ROUNDED_SUM of its rows write, in one

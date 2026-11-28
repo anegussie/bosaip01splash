@@ -196,11 +196,18 @@ constexpr uint32_t splitTileCapacityOf(ops::MoeShape shape) noexcept {
   return std::min(routed / 8u + shape.experts, routed);
 }
 
+constexpr uint32_t splitMaskWordsOf(ops::MoeShape shape) noexcept {
+  return (shape.experts + 31u) / 32u;
+}
+
 uint64_t fixedBytesOf(const Geometry &g, uint32_t blocks, ops::MoeShape shape, uint32_t cycleRows = kCycleRows) {
   const uint32_t rows = resolvedCycleRows(cycleRows);
   const uint64_t prediction =
       uint64_t{rows} * (shape.routerWidth() + 2ULL * shape.routesPerToken()) * sizeof(float);
-  const uint64_t split = uint64_t{splitTileCapacityOf(shape)} * sizeof(MoeTileDescriptor) + sizeof(MoeTileCount);
+  const uint64_t split =
+      2ULL * (uint64_t{splitTileCapacityOf(shape)} * sizeof(MoeTileDescriptor) + sizeof(MoeTileCount)) +
+      uint64_t{splitMaskWordsOf(shape)} * sizeof(uint32_t) +
+      uint64_t{SPLASH_PREFILL_TOKEN_BUDGET} * shape.hiddenSize * sizeof(float);
   return stagingOf(g, shape, rows).bytes() + 2 * uint64_t{blocks} * shape.experts * sizeof(uint32_t) +
          uint64_t{shape.experts} * (sizeof(uint32_t) + 3 * g.sourcePlanes * sizeof(uint64_t)) + 4 * sizeof(uint32_t) +
          prediction + split;
@@ -449,9 +456,10 @@ struct ExpertStore::Impl {
   // slots and their projections' sources (MoE::addExpertLoad's), and its
   // grid (MTLDispatchThreadgroupsIndirectArguments), all Shared.
   metal::MetalBuffer tables, loadTables, staging, jobs, sources, grid;
-  // Round-0 / round-1 split of a multi-step 2-round load's first step's absent
-  // tiles (written in round 0, read by round-0 MoE beside round 1 and addRouted).
-  metal::MetalBuffer splitTiles, splitTileCount;
+  // Round-0 / round-1 split of a multi-step 2-round load's first two steps'
+  // absent tiles, round-1 expert bitmask, and step 0's private fp32 phase-0
+  // combine accumulator.
+  metal::MetalBuffer splitTiles, splitTileCount, splitTiles1, splitTileCount1, splitRound1Mask, splitCombineAccum;
   uint32_t splitTileCapacity = 0;
   std::vector<MoeTileDescriptor> splitRound1;
   // A cycle's load's prediction of the next block's routes (addLoad): its
@@ -1201,33 +1209,43 @@ void ExpertStore::Impl::load(uint32_t index, LoadUse loadUse, uint32_t rows, boo
     if (ahead.batch) readers->halt(*ahead.batch);
     stage(index, roundPlaces(rows), use);
     if (round == 0 && splitLoaded) {
-      const auto *counted = static_cast<const MoeTileCount *>(parts[0].count.contents());
-      const auto *descriptors = static_cast<const MoeTileDescriptor *>(parts[0].descriptors.contents());
-      auto *dst = static_cast<MoeTileDescriptor *>(splitTiles.contents());
-      splitRound1.clear();
-      uint32_t r0 = 0;
-      for (uint32_t t = counted->resident; t < counted->tiles; ++t) {
-        const MoeTileDescriptor &tile = descriptors[t];
-        if (tile.expert < shape.experts && waiting[tile.expert]) {
-          splitRound1.push_back(tile);
-        } else {
-          dst[r0++] = tile;
+      const auto partitionPart = [&](const PartTiles &part, const metal::MetalBuffer &dstTilesBuf,
+                                     const metal::MetalBuffer &dstCountBuf) {
+        const auto *counted = static_cast<const MoeTileCount *>(part.count.contents());
+        const auto *descriptors = static_cast<const MoeTileDescriptor *>(part.descriptors.contents());
+        auto *dst = static_cast<MoeTileDescriptor *>(dstTilesBuf.contents());
+        splitRound1.clear();
+        uint32_t r0 = 0;
+        for (uint32_t t = counted->resident; t < counted->tiles; ++t) {
+          const MoeTileDescriptor &tile = descriptors[t];
+          if (tile.expert < shape.experts && waiting[tile.expert]) {
+            splitRound1.push_back(tile);
+          } else {
+            dst[r0++] = tile;
+          }
         }
-      }
-      const uint32_t r1 = static_cast<uint32_t>(splitRound1.size());
-      if (r1) std::memcpy(dst + r0, splitRound1.data(), uint64_t{r1} * sizeof(MoeTileDescriptor));
-      const uint32_t guCols = counted->gate_up_grid[0];
-      const uint32_t dnCols = counted->down_grid[0];
-      const uint32_t i8GuCols = counted->int8_gate_up_grid[0];
-      *static_cast<MoeTileCount *>(splitTileCount.contents()) = MoeTileCount{
-          r0 + r1, r0, r0,
-          {guCols, r0 + r1, 1}, {dnCols, r0 + r1, 1},
-          {guCols, r0, 1}, {dnCols, r0, 1},
-          {guCols, r1, 1}, {dnCols, r1, 1},
-          {guCols, 0, 1}, {dnCols, 0, 1},
-          {dnCols, r0, 1},
-          {i8GuCols, r0 + r1, 1}, {i8GuCols, r0, 1},
-          {i8GuCols, r1, 1}, {i8GuCols, r0, 1}};
+        const uint32_t r1 = static_cast<uint32_t>(splitRound1.size());
+        if (r1) std::memcpy(dst + r0, splitRound1.data(), uint64_t{r1} * sizeof(MoeTileDescriptor));
+        const uint32_t guCols = counted->gate_up_grid[0];
+        const uint32_t dnCols = counted->down_grid[0];
+        const uint32_t i8GuCols = counted->int8_gate_up_grid[0];
+        *static_cast<MoeTileCount *>(dstCountBuf.contents()) = MoeTileCount{
+            r0 + r1, r0, r0,
+            {guCols, r0 + r1, 1}, {dnCols, r0 + r1, 1},
+            {guCols, r0, 1}, {dnCols, r0, 1},
+            {guCols, r1, 1}, {dnCols, r1, 1},
+            {guCols, 0, 1}, {dnCols, 0, 1},
+            {dnCols, r0, 1},
+            {i8GuCols, r0 + r1, 1}, {i8GuCols, r0, 1},
+            {i8GuCols, r1, 1}, {i8GuCols, r0, 1}};
+      };
+      partitionPart(parts[0], splitTiles, splitTileCount);
+      partitionPart(parts[1], splitTiles1, splitTileCount1);
+      auto *mask = static_cast<uint32_t *>(splitRound1Mask.contents());
+      const uint32_t words = splitMaskWordsOf(shape);
+      std::memset(mask, 0, uint64_t{words} * sizeof(uint32_t));
+      for (uint32_t e = 0; e < shape.experts; ++e)
+        if (waiting[e]) mask[e >> 5] |= 1u << (e & 31u);
     }
     // Once the round is staged, what comes next is read ahead while the GPU
     // repacks it: the load's experts still waiting, else the next block's
@@ -1417,10 +1435,21 @@ ExpertStore::ExpertStore(metal::MetalBackend &backend, StreamedBlocks streamed, 
   std::memset(impl.grid.contents(), 0, 4 * sizeof(uint32_t));
   impl.splitTileCapacity = splitTileCapacityOf(shape);
   impl.splitTiles = backend.allocateBuffer(uint64_t{impl.splitTileCapacity} * sizeof(MoeTileDescriptor),
-                                           metal::BufferStorage::Shared, "experts/split-tiles");
+                                           metal::BufferStorage::Shared, "experts/split-tiles-0");
   impl.splitTileCount =
-      backend.allocateBuffer(sizeof(MoeTileCount), metal::BufferStorage::Shared, "experts/split-tile-count");
+      backend.allocateBuffer(sizeof(MoeTileCount), metal::BufferStorage::Shared, "experts/split-tile-count-0");
   std::memset(impl.splitTileCount.contents(), 0, sizeof(MoeTileCount));
+  impl.splitTiles1 = backend.allocateBuffer(uint64_t{impl.splitTileCapacity} * sizeof(MoeTileDescriptor),
+                                            metal::BufferStorage::Shared, "experts/split-tiles-1");
+  impl.splitTileCount1 =
+      backend.allocateBuffer(sizeof(MoeTileCount), metal::BufferStorage::Shared, "experts/split-tile-count-1");
+  std::memset(impl.splitTileCount1.contents(), 0, sizeof(MoeTileCount));
+  impl.splitRound1Mask = backend.allocateBuffer(uint64_t{splitMaskWordsOf(shape)} * sizeof(uint32_t),
+                                                metal::BufferStorage::Shared, "experts/split-r1-mask");
+  std::memset(impl.splitRound1Mask.contents(), 0, impl.splitRound1Mask.sizeBytes());
+  impl.splitCombineAccum = backend.allocateBuffer(
+      uint64_t{SPLASH_PREFILL_TOKEN_BUDGET} * shape.hiddenSize * sizeof(float), metal::BufferStorage::Private,
+      "experts/split-combine-accum");
   impl.routedIn.assign(shape.experts, 0);
   impl.waiting.assign(shape.experts, 0);
   impl.fixedBytes = fixed;
@@ -1487,9 +1516,15 @@ ExpertStore::addLoad(metal::CommandGraph &graph, std::span<const ops::MoeLoadPar
   const uint64_t routable = impl.routable(rows);
   const uint64_t perRound = impl.roundPlaces(rows);
   const uint32_t rounds = static_cast<uint32_t>((routable + perRound - 1) / perRound);
-  const bool splitLoaded =
-      besideRound1 && parts.size() >= 2 && rounds == 2 && parts[0].plan->maximumTiles() <= impl.splitTileCapacity;
-  const ops::MoeLoadedSplit split{impl.splitTiles, impl.splitTileCount};
+  const bool splitLoaded = besideRound1 && parts.size() >= 2 && rounds == 2 &&
+                           parts[0].plan->maximumTiles() <= impl.splitTileCapacity &&
+                           parts[1].plan->maximumTiles() <= impl.splitTileCapacity;
+  const ops::MoeLoadedSplit split{.tileDescriptors = impl.splitTiles,
+                                  .tileCount = impl.splitTileCount,
+                                  .tileDescriptors1 = impl.splitTiles1,
+                                  .tileCount1 = impl.splitTileCount1,
+                                  .round1Mask = impl.splitRound1Mask,
+                                  .combineAccum = impl.splitCombineAccum};
   // A cycle's load predicts the next block's routes, when its experts
   // stream: that block's routing of this block's input, over the rows the
   // step routes.
@@ -1510,7 +1545,7 @@ ExpertStore::addLoad(metal::CommandGraph &graph, std::span<const ops::MoeLoadPar
   // A cycle's loads keep the GPU awake: a decode step's come about every
   // millisecond and most end within one, about as long as an idle GPU takes
   // to come back to full speed; a longer prefill chunk's read for tens of ms.
-  const metal::HostStepGpu gpu = cycle ? metal::HostStepGpu::Awake : metal::HostStepGpu::Idle;
+  const metal::HostStepGpu gpu = (cycle || splitLoaded) ? metal::HostStepGpu::Awake : metal::HostStepGpu::Idle;
   const auto timed = [impl = impl_, use](const metal::HostStepTiming &timing) {
     Impl::StepTimes &times = impl->stepTimes[static_cast<size_t>(use)];
     const auto nanoseconds = [](double seconds) { return uint64_t(seconds * 1e9); };
@@ -1536,6 +1571,9 @@ ExpertStore::addLoad(metal::CommandGraph &graph, std::span<const ops::MoeLoadPar
       if (splitLoaded) {
         roundWrites.push_back(impl.splitTiles);
         roundWrites.push_back(impl.splitTileCount);
+        roundWrites.push_back(impl.splitTiles1);
+        roundWrites.push_back(impl.splitTileCount1);
+        roundWrites.push_back(impl.splitRound1Mask);
       }
     } else {
       if (splitLoaded && round == 1) roundBeside = [&] { besideRound1(split); };

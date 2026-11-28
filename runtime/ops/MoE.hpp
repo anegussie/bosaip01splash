@@ -290,12 +290,20 @@ struct MoeLoadPart final {
   const MoePlan *plan = nullptr;
 };
 
-// Split of a 2-round streamed load's first step's absent tiles into round-0
-// (MOE_TILES_RESIDENT) and round-1 (MOE_TILES_LOADED) so round-0 MoE compute
-// runs on the GPU beside round-1 SSD reads.
+// Split of a multi-step 2-round streamed load's first two steps' absent tiles
+// into round-0 (MOE_TILES_RESIDENT) and round-1 (MOE_TILES_LOADED) so both
+// steps' round-0 MoE compute runs on the GPU beside round-1 SSD reads.
+// `round1Mask` is a bitmask of round-1 experts and `combineAccum` is a
+// private fp32 [rows][hidden] buffer holding step 0's phase-0 combine sum.
 struct MoeLoadedSplit final {
   metal::MetalBuffer tileDescriptors;
   metal::MetalBuffer tileCount;
+  metal::MetalBuffer tileDescriptors1;
+  metal::MetalBuffer tileCount1;
+  metal::MetalBuffer round1Mask;
+  metal::MetalBuffer combineAccum;
+  bool combinePhase1 = false;
+  bool reprepareInput = false;
 };
 
 // Routed experts that stream into the slots of a store (model::ExpertStore),
@@ -532,7 +540,9 @@ struct MoE final {
                           const BlockMoeWeights &weights, const MoePlan &plan);
   static void addLoadedPass(metal::CommandGraph &graph, const MoeBuffers &buffers,
                             const BlockMoeWeights &weights, const MoePlan &plan,
-                            const MoeLoadedSplit &split, uint32_t range);
+                            const MoeLoadedSplit &split, uint32_t range, bool reprepareInput = false);
+  static void addCombineSplit(metal::CommandGraph &graph, const MoeBuffers &buffers,
+                              const MoePlan &plan, const MoeLoadedSplit &split, uint32_t phase);
   static void addRouted(metal::CommandGraph &graph, const MoeBuffers &buffers,
                         const BlockMoeWeights &weights, const MoePlan &plan,
                         const MoeCombineConvolution *convolution = nullptr);
