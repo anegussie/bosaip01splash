@@ -239,5 +239,10 @@ Command:
 | `20261128-004906` | `9a93d1b1` | `294.9 tok/s` | `278.5 tok/s` | `426.9 tok/s` (`23.2s` TTFT) | `296.6` avg / `277.1` med | `16.8 tok/s` (`16.6–16.9`) |
 | **`20261128-010948`** | **`c11671bf`** | **`316.7 tok/s`** (`+21.4%`) | **`303.1 tok/s`** (`+12.0%`) | **`454.8 tok/s`** (`21.9s` TTFT) | **`362.9` avg / `356.2` med** | **`16.3–17.6 tok/s`** |
 | `20261128-012917` | `e9601952` | `289.7 tok/s` *(2.2× load: 49.3K tok)* | — | `450.5 tok/s` | `work_ms/load 15.7 ms`, `2.06` steps/load | decode read-ahead precision **`74.7%`** |
+| **`20261128-194455`** | **`ad61b5af`** | **`414.8 tok/s`** (`+59.0%`) | **`395.8 tok/s`** (`+46.2%`) | **`507.7 tok/s`** (`20.2s` TTFT @ `10.2K` new) | `365.6 tok/s` 25-min avg (up to `110K` ctx) | **`15.4–17.6 tok/s`** (`71.2%` prec, `0` spills) |
+
+### Live-Log-Driven Follow-Up Tuning (`ExpertStore.cpp`)
+- **`kLongChunkRoutes: 8 -> 2` (`410 -> 103` rows on 512-expert Flash-Next):** Live `194455.log` exposed a `33–409`-row dead zone with zero inter-block read-ahead (e.g. `131` tok = `1.9s`, `152` tok = `3.0s`, `263` tok = `3.1s`, `362` tok = `3.3s`, even though `131–362` rows route `92–99.9%` of experts). Restoring `readBlockAhead` from `103` rows (`86.5%` experts routed) overlaps SSD reads on all medium cached agent turns.
+- **High-precision decode read-ahead coverage (`massShare: 0.74 -> 0.84`, `minShare: 0.032 -> 0.025`):** Live `/status` showed `decode` SSD `work_ms` at `573.9 s` (`51.1%` of decode time) with `71.2%` read-ahead precision but only `26.0%` miss coverage (`2.09` prefetched vs `8.04` misses/layer). Widening `massShare` on high-precision layers increases coverage while keeping noisy layers (`< 0.45`) tightly pruned.
 
 - Live `/status` (`c11671bf`): `staging_bytes = 450 MiB` (`320` places), `2,983 / 24,576` resident experts, prefill `work_ms p50 = 0.008 ms`, `resume_ms p50 = 0.256 ms`, decode `hit_rate = 62.5%`, decode read-ahead precision **`72.5%`**, `work_ms p50 = 1.024 ms` / `p95 = 8.192 ms`.
