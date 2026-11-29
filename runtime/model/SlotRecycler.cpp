@@ -164,7 +164,13 @@ void SlotRecycler::evict(uint32_t slot, bool ghost) {
   scan_[slot] = 0;
 }
 
-uint32_t SlotRecycler::replace(uint64_t load, bool frequentGhost) {
+uint32_t SlotRecycler::replace(uint64_t load, bool frequentGhost, bool chunk) {
+  if (chunk && recent_.count) {
+    if (const uint32_t scanSlot = oldest(Recent, load); scanSlot != kNone && scan_[scanSlot]) {
+      evict(scanSlot, true);
+      return scanSlot;
+    }
+  }
   const bool fromRecent =
       recent_.count && (recent_.count > target_ || (frequentGhost && recent_.count == target_));
   uint32_t slot = oldest(fromRecent ? Recent : Frequent, load);
@@ -194,7 +200,7 @@ uint32_t SlotRecycler::claim(uint64_t key, uint64_t load, bool chunk) {
   const uint32_t ghost = ghostOf_.find(key);
   const List gaveUp = ghost == KeyIndex::kAbsent ? Free : List(ghostList_[ghost]);
   const auto take = [&](bool frequentGhost) {
-    if (free_.empty()) return replace(load, frequentGhost);
+    if (free_.empty()) return replace(load, frequentGhost, chunk);
     const uint32_t slot = free_.back();
     free_.pop_back();
     return slot;
@@ -219,7 +225,7 @@ uint32_t SlotRecycler::claim(uint64_t key, uint64_t load, bool chunk) {
       if (recent >= slots) {
         if (recent_.count < slots && recentGhosts_.count) {
           dropGhost(recentGhosts_.head);
-          slot = replace(load, false);
+          slot = replace(load, false, chunk);
         } else {
           // T1 holds every slot: its oldest goes without a ghost.
           slot = oldest(Recent, load);
@@ -228,7 +234,7 @@ uint32_t SlotRecycler::claim(uint64_t key, uint64_t load, bool chunk) {
         }
       } else {
         if (all >= 2 * slots && frequentGhosts_.count) dropGhost(frequentGhosts_.head);
-        slot = replace(load, false);
+        slot = replace(load, false, chunk);
       }
     } else {
       slot = take(false);

@@ -37,9 +37,9 @@ constexpr uint32_t kNoSlot = UINT32_MAX;
 // is the pieces its readers took. Four readers of such pieces reach nearly
 // the SSD's full bandwidth, and a piece takes about 280 us, a quarter of
 // what it takes on eighteen.
-constexpr uint64_t kDecodeAheadPieceBytes = 256 << 10;
+constexpr uint64_t kDecodeAheadPieceBytes = 512 << 10;
 constexpr uint64_t kPrefillAheadPieceBytes = 1536 << 10;
-constexpr unsigned kDecodeAheadReaders = 8;
+constexpr unsigned kDecodeAheadReaders = 12;
 constexpr unsigned kPrefillAheadReaders = 14;
 // The rows a load stages its experts for in one round (Impl::cycleLoad),
 // predicting the next block's and keeping the GPU awake as a decode step's
