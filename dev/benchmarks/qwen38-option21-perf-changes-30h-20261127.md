@@ -245,3 +245,25 @@ Command:
 - Tested `kLongChunkRoutes: 8 -> 2` and `massShare: 0.74 -> 0.84` on live `202209.log`. Under real Zipf-skewed routing, `228–307`-token turns only routed ~250–300 experts, so blind `readBlockAhead` wasted ~33% of prefill SSD bandwidth (`ahead` precision dropped `85.3% -> 66.6%`), regressing `228–307`-token TTFT from `3.0–3.1 s` to `4.3–4.4 s` and lowering 5-min `[PERF]` PP to `235.5 tok/s`. Reverted cleanly back to `ad61b5af` (`kLongChunkRoutes = 8`, `massShare <= 0.74`).
 
 - Live `/status` (`c11671bf`): `staging_bytes = 450 MiB` (`320` places), `2,983 / 24,576` resident experts, prefill `work_ms p50 = 0.008 ms`, `resume_ms p50 = 0.256 ms`, decode `hit_rate = 62.5%`, decode read-ahead precision **`72.5%`**, `work_ms p50 = 1.024 ms` / `p95 = 8.192 ms`.
+
+---
+
+## 8. 2026-11-29 Follow-Up (`47fa59f7`..`69bda626`): Decode TPS, Q8_0 DFlash2 Codebooks & Prefill Write-Behind Pause
+
+### Verified Commits Added (`3` commits above `d8b36f8a`)
+1. **`47fa59f7`** — Raised decode read-ahead piece size (`256 KiB -> 512 KiB`) and reader count (`8 -> 12`) in `ExpertStore.cpp`, and updated `SlotRecycler` (`SlotRecycler.{hpp,cpp}`) to recycle dead prefill-scan slots (`scan_ == 1`) before evicting hot `Frequent` (`T2`) decode experts:
+   - B1 decode (`4384M`, 16 cycles): `105.46 ms` mean (`19.48 tok/s`) → **`99.33 ms` mean (`20.69 tok/s`, `+6.2%`)**, read-ahead experts/cycle `123.2 -> 132.8–134.0`, exact digest `8b43f187f695db3d`.
+   - Live (`133709.log`): decode cycle latency dropped `221.0–221.4 ms -> 205.5 ms` med (`-7.2%`) at identical `3.30 tok/cycle` acceptance.
+2. **`0994ad0e`** — Quantized DFlash2's two BF16 selector codebooks (`predecessor_codebook`, `successor_codebook`, `242.50 MiB`) to `Q8_0` (`128.83 MiB`, `draft_select_edges_q80` in `sampling.metal`), reclaiming **`+113.67 MiB`** of resident Metal RAM directly for `--expert-memory` (`4784M -> 4896M` at `98,289` context under `10.8G`, `3,356 / 24,576` = `13.7%` resident experts):
+   - `draft_selector_metal_test: PASS`, **100% bit-exact** output digest `8b43f187f695db3d` and identical `2.06 tok/cycle` acceptance.
+   - B1 decode (`4896M`, 16 cycles): **`92.72–94.36 ms` mean / `88.54–93.25 ms` med (`45.13–45.94 ms/tok` = `21.77–22.16 tok/s`, `+11.8%–13.8%` vs `ad61b5af`)**, misses `225.6 -> 197.9–203.1`, SSD read `377.8 -> 339.3–342.9 MiB/cycle`, `2048`-tok cold prefill `4,111–4,119 ms` (`497–498 tok/s`), `4096`-tok grouped prefill `6,335 ms` (`646.6 tok/s`).
+3. **`69bda626`** — Paused speculative persistent-cache `WriteBehind` SSD writes (`copyDemandBytes() == 0`) in `Engine.cpp` while any prefill is active on streamed-expert models (`streamsWeights == true`), keeping memory-pressure eviction immediate (`engine: 488 passed, 0 failed`; `engine-sim: 8 passed, 0 failed`):
+   - Live HTTP benchmark (`thermal=nominal`): `cold-4096` **`575.2 tok/s`** (`6.84 s`), `cold-8192` **`519.4 tok/s`** (`14.99 s`), `139–141 ms/cycle` (`17.7–18.0 tok/s` at `2.5 tok/cycle`).
+   - Live Pi sessions (`153819.log` + `160733.log`, `thermal=fair`, `0` errors): **`468.9–471.4 tok/s`** on `46K–56K` cold prompts (**`+52%`** vs `306–310 tok/s` prior), **`430.4–431.9 tok/s`** 5-min `[PERF]` PP, **`198.3–198.8 ms/cycle`** median decode latency (**`-10.4%`** vs `221 ms/cycle` prior), `15.5–16.0 tok/s` `[PERF]` TPS (peak `21.8 tok/s`).
+
+### Tested & Reverted (2026-11-29)
+- **Layer-0 decode expert read-ahead** (predicting Layer 0 from raw pre-PLE/GDN embeddings): flat (`98.94` / `100.04 ms` vs `99.33 ms` baseline, only `+0.3` experts/cycle prefetched).
+- **Decode `massShare: 0.74 -> 0.88` & `kDecodeAheadReaders: 12 -> 14`**: `0.88` saved `0.2 ms` at `+17.1 MiB/cycle` extra SSD reads; `14` readers regressed to `100.10 ms`.
+- **4-bit `af4g64` DFlash2 codebooks (`+60.6 MiB` → `4956M`)**: drifted digest (`4662ab144612f672`) and dropped acceptance `2.06 -> 2.00 tok/cycle`, netting `45.33 ms/tok` (slightly worse than `Q8_0`'s `45.13 ms/tok`).
+- **Staged `Q8_0` tile for HyperConnection `hyper.down`** (`kApple10DecodeRegister` `FourBitsOrMore: 6 -> 0`): regressed `45.94 -> 46.14 ms/tok` (register tile is faster on 8-core M5).
+- **Streamed exact-BF16 DFlash2 codebooks (`+128.8 MiB` → `5024M` via `8 MiB` CPU cache)**: exact digest `8b43f187f695db3d`, but regressed `94.36 -> 96.69 ms` (`45.94 -> 47.35 ms/tok`) because adding a host step in draft broke `submitCommandPartsAsync` draft/target encoding overlap (`~2.5–3.0 ms` lost vs `~0.7 ms` saved from `+98` experts).
