@@ -347,12 +347,16 @@ Every optimization was validated against strict numerical, structural, and live-
 | 34 | `c11671bf` | 11-28 01:09 | 2 | Full 32-row single-lane staging (`320` places) & tighter decode read-ahead |
 | 35 | `23176c85` | 11-28 01:26 | Docs | Append 2026-11-28 SSD overlap, mixed-format INT8 & live verification |
 | 36 | `e9601952` | 11-28 01:28 | 2 | `4/5`-staging prefill rounds (`256/320` → 2 rounds/block, `-48` host steps/chunk) |
+| 37 | `1906b828` | 11-28 01:38 | Docs | Publish 48-hour Option 21 performance architecture report |
+| 38 | `f2e1e609` | 11-28 14:56 | Docs | Document WY GDN, single-chunk overlap & M5 NVMe SSD ceiling |
+| 39 | `6367110b` | 11-28 15:02 | 2, 4 | Overlap `steps[0]` round-0 MoE beside round-1 SSD reads in multi-chunk 4096 prefill (`-268 ms`) |
+| 40 | `ad61b5af` | 11-28 15:09 | 2, 4 | Dual-step round-0 MoE overlap (`moe_combine_split`) + `HostStepGpu::Awake` (`7061.5 → 6574.8 ms`, `-487 ms` / `623.0 tok/s`) |
 
 ---
 
 ## 12. Confirmed Hardware Ceilings & Remaining Opportunities
 
-With both **prefill** saturated at Apple M5's internal NVMe SSD bandwidth (`~29.9 GB / 4.155 s ≈ 7.19 GB/s` sustained `F_NOCACHE`) and **decode** saturated at unified DRAM bandwidth (`lm_head` `77.8 GB/s`, `Q2_0` MoE `134–155 GB/s`, `hyper_connection_combine` `~99 GB/s`), algorithmic/scheduling optimizations on the 16 GiB / `4384M` Option 21 profile have reached the hardware floor. Further gains require changing the hardware or memory/weight budget:
+With **4096-token grouped prefill** at **`623.0 tok/s`** (`6574.8 ms` fused vs `6224.3 ms` pure GPU compute — only `5.3%` SSD/host overhead while streaming 29.9 GB), **2048-token single-chunk prefill** saturated at Apple M5's internal NVMe SSD bandwidth (`~29.9 GB / 4.155 s ≈ 7.19 GB/s` sustained `F_NOCACHE`), and **decode** saturated at unified DRAM bandwidth (`lm_head` `77.8 GB/s`, `Q2_0` MoE `134–155 GB/s`, `hyper_connection_combine` `~99 GB/s`) with `VerifyBudget`'s online adaptive `floor` verified optimal across a `--lane-rows 3..8` sweep (`auto`: **`47.95 ms/tok`** / `20.85 tok/s` vs fixed `3, 4, 5, 6, 8`: `48.25–61.55 ms/tok`), algorithmic/scheduling optimizations on the 16 GiB / `4384M` Option 21 profile have reached the hardware floor. Further gains require changing the hardware or memory/weight budget:
 
 1. **Larger `--expert-memory` (24–32 GiB+ Macs):** Every additional `+1 GiB` of resident expert cache cuts cold-SSD misses linearly during both prefill and decode, lifting prefill from the `~493 tok/s` NVMe ceiling toward the `638 tok/s` GPU compute ceiling.
 2. **Lower On-Disk Expert Footprint (Sub-2-Bit / Compressed Storage):** Reducing per-expert SSD bytes directly reduces the `29.9 GB` per-chunk prefill read volume below the `7.19 GB/s` NVMe floor.
