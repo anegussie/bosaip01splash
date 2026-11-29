@@ -80,7 +80,10 @@ void DraftSelector::add(metal::CommandGraph &graph, const DraftSelectorBuffers &
   // logits and the selector hidden rows; its tree takes a verify block's rows.
   const DraftSelectorWorkspace workspace = DraftSelector::workspace(count * kPositions);
   const uint64_t queryRows = uint64_t{count} * SPLASH_DRAFT_QUERY_ROWS;
-  const uint64_t codebook = uint64_t{vocabulary_} * SPLASH_DRAFT_SELECTOR_RANK * 2;
+  const uint64_t codebook =
+      codebooks.quantizedQ8
+          ? uint64_t{vocabulary_} * (SPLASH_DRAFT_SELECTOR_RANK / 32u) * 34u
+          : uint64_t{vocabulary_} * SPLASH_DRAFT_SELECTOR_RANK * 2;
   const uint64_t treeRows = uint64_t{count} * SPLASH_TARGET_VERIFY_ROWS;
   requireBytes(buffers.logits, queryRows * columns * sizeof(float), "draft logits");
   requireBytes(buffers.partialIds, workspace.partialIdsBytes, "draft selector partial id");
@@ -105,7 +108,7 @@ void DraftSelector::add(metal::CommandGraph &graph, const DraftSelectorBuffers &
   graph.add("draft_select_top16_sharded",
             {buffers.logits, buffers.partialIds, buffers.partialValues},
             params, {uint64_t{count} * kPositions * kShards, 1, 1});
-  graph.add("draft_select_edges",
+  graph.add(codebooks.quantizedQ8 ? "draft_select_edges_q80" : "draft_select_edges",
             {buffers.partialIds, buffers.partialValues, buffers.candidates,
              buffers.unary, buffers.selectorHidden, codebooks.predecessor,
              codebooks.successor},

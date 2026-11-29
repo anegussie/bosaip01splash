@@ -1354,6 +1354,100 @@ kernel void draft_select_edges(
   }
 }
 
+// Q8_0 codebook variant of draft_select_edges: each row of Rank elements is
+// Rank / 32 blocks of 34 bytes (half scale d followed by 32 int8 codes).
+kernel void draft_select_edges_q80(
+    device const uint *partial_ids [[buffer(0)]],
+    device float *partial_values [[buffer(1)]],
+    device uint *candidates [[buffer(2)]],
+    device float *unary [[buffer(3)]],
+    device const bfloat *hidden [[buffer(4)]],
+    device const uchar *predecessor_codebook [[buffer(5)]],
+    device const uchar *successor_codebook [[buffer(6)]],
+    constant SelectorBatchParams &params [[buffer(7)]],
+    uint row [[threadgroup_position_in_grid]],
+    uint threads [[threads_per_threadgroup]],
+    uint lane [[thread_index_in_simdgroup]],
+    uint simd_group [[simdgroup_index_in_threadgroup]]) {
+  constexpr uint Rows = SPLASH_DRAFT_QUERY_ROWS;
+  constexpr uint Positions = SPLASH_DRAFT_PROPOSAL_TOKENS;
+  constexpr uint Shards = SPLASH_DRAFT_SAMPLING_SHARDS;
+  constexpr uint Candidates = SPLASH_DRAFT_CANDIDATES;
+  constexpr uint Rank = SPLASH_DRAFT_SELECTOR_RANK;
+  constexpr uint Dims = Rank / 32;
+  constexpr uint Q8BlockBytes = 34u;
+  constexpr uint Q8RowBytes = Dims * Q8BlockBytes;
+  uint batch = row / Positions;
+  uint position = row % Positions;
+  threadgroup uint successors[Candidates];
+  threadgroup uint predecessors[Candidates];
+  if (simd_group == 0) {
+    float value;
+    uint token;
+    top16_merge_shards(partial_ids, partial_values, row, lane, value, token);
+    if (lane < Candidates) {
+      candidates[row * Candidates + lane] = token;
+      unary[row * Candidates + lane] = value;
+      successors[lane] = token;
+    }
+  } else if (simd_group == 1) {
+    uint token = params.anchor[batch];
+    if (position > 0) {
+      float value;
+      top16_merge_shards(partial_ids, partial_values, row - 1, lane, value,
+                         token);
+    }
+    if (lane < Candidates)
+      predecessors[lane] = token;
+  }
+  threadgroup_barrier(mem_flags::mem_threadgroup);
+
+  constexpr uint TaskCandidates = 8;
+  uint tasks = (position > 0 ? Candidates : 1) * (Candidates / TaskCandidates);
+  device float *table = partial_values +
+                        ulong(params.lanes) * Positions * Shards * Candidates +
+                        ulong(row) * Candidates * Candidates;
+  device const bfloat *row_hidden =
+      hidden + (ulong(batch) * Rows + position + 1) * Rank;
+  for (uint task = simd_group; task < tasks; task += threads / 32) {
+    uint predecessor_index = task / (Candidates / TaskCandidates);
+    uint first_candidate =
+        task % (Candidates / TaskCandidates) * TaskCandidates;
+    uint safe_predecessor =
+        min(predecessors[predecessor_index], params.vocabulary - 1u);
+    device const uchar *pred_row =
+        predecessor_codebook + ulong(safe_predecessor) * Q8RowBytes;
+    float context[Dims];
+    float successor[TaskCandidates][Dims];
+    for (uint i = 0; i < Dims; ++i) {
+      device const uchar *blk = pred_row + i * Q8BlockBytes;
+      float d = float(*reinterpret_cast<device const half *>(blk));
+      float q = float(as_type<char>(blk[2u + lane]));
+      context[i] = (d * q) * float(row_hidden[lane + i * 32]);
+    }
+    for (uint j = 0; j < TaskCandidates; ++j) {
+      uint safe_candidate =
+          min(successors[first_candidate + j], params.vocabulary - 1u);
+      device const uchar *succ_row =
+          successor_codebook + ulong(safe_candidate) * Q8RowBytes;
+      for (uint i = 0; i < Dims; ++i) {
+        device const uchar *blk = succ_row + i * Q8BlockBytes;
+        float d = float(*reinterpret_cast<device const half *>(blk));
+        float q = float(as_type<char>(blk[2u + lane]));
+        successor[j][i] = d * q;
+      }
+    }
+    for (uint j = 0; j < TaskCandidates; ++j) {
+      float score = 0.0f;
+      for (uint i = 0; i < Dims; ++i)
+        score += context[i] * successor[j][i];
+      score = simd_sum(score);
+      if (lane == 0)
+        table[predecessor_index * Candidates + first_candidate + j] = score;
+    }
+  }
+}
+
 // The best-first tree of draft_select_tree (DraftTreeParams). An entry is a
 // step the tree may take, from its parent row to a token one deeper, which
 // grows the tree in the order of its score, the estimate of the path it ends,

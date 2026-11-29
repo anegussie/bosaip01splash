@@ -28,11 +28,20 @@ public:
   // Released DFlash2 checkpoints store the selector's tables either as
   // parameters or as embedding weights. Accept both exact spellings, but
   // refuse two definitions rather than silently choosing different weights.
+  // Quantize the BF16 codebooks to Q8_0 (34 bytes per 32-element block,
+  // 272 bytes/row at rank 256) to halve their RAM footprint (~114 MiB saved).
   void codebook(const std::string &name, const std::vector<uint64_t> &shape) {
     const std::string weight = name + ".weight";
     if (checkpoint_.find(name) && checkpoint_.find(weight))
       throw WeightStoreError("ambiguous draft codebook: " + name);
-    stored(checkpoint_.find(name) ? name : weight, shape);
+    const std::string &resolved = checkpoint_.find(name) ? name : weight;
+    const SourceTensor &tensor = require(resolved, shape);
+    const QuantFormat &format = kQuantFormats[GGUF_FMT_Q80];
+    gguf::TensorRows rows{resolved, format.ggml_type, tensor.offset, shape[0],
+                          ggufRowBytes(format, shape[1]), {}, tensor.file};
+    rows.float16Type = ggml::kBF16;
+    rows.float16RowBytes = shape[1] * 2;
+    image_.copy(std::move(rows));
   }
 
   // A projection of `columns` inputs: its parts' rows in order, af4g64 planes.

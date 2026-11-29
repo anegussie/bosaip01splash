@@ -72,7 +72,8 @@ RowReader rowReader(const gguf::TensorRows &rows) {
 // The format of the native rows a reader builds (rowReader).
 const QuantFormat &nativeFormat(const gguf::TensorRows &rows) {
   const uint32_t format = gguf_format_of(rows.type);
-  if (!gguf::safetensorsFormat(format)) throw GgufError("not a format the loader builds: " + rows.name);
+  if (!gguf::safetensorsFormat(format) && !(rows.float16RowBytes && format == GGUF_FMT_Q80))
+    throw GgufError("not a format the loader builds: " + rows.name);
   return kQuantFormats[format];
 }
 
