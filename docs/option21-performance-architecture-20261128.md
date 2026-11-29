@@ -1,11 +1,11 @@
-# Option 21 Performance Optimization Architecture (2026-11-26 – 2026-11-28)
+# Option 21 Performance Optimization Architecture (2026-11-26 – 2026-11-29)
 
-- **Branch:** `option20-best-pp-20261106` (`c2a85f9e`..`e9601952`, core optimization sprint `2954b477`..`e9601952` — **36 commits** over 48 hours)
-- **Target Hardware:** Apple M5 (8-core GPU, Apple GPU Family 10, 16 GiB unified memory, ~100 GB/s DRAM peak, 16 KiB host pages, macOS 27.2.1)
+- **Branch:** `option20-best-pp-20261106` (`c2a85f9e`..`69bda626` — **45 tracked commits** across 72 hours)
+- **Target Hardware:** Apple M5 (8-core GPU, Apple GPU Family 10, 16 GiB unified memory, ~100–153 GB/s DRAM, 7.2 GB/s NVMe SSD, 16 KiB host pages, macOS 27.2.1)
 - **Target Model & Serving Profile (Option 21):**
   - **Target:** `ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF:Q2_0` (48 layers: 36 GDN + 12 Sparse Attention QSA, 512 routed experts/layer = 24,576 total experts, top-10 routing, mixed dense segment formats `Q2_0`/`Q3_K`/`IQ4_XS`/`Q4_K`/`Q5_K`/`Q6_K`/`Q8_0`, 4-stream HyperConnection)
-  - **Speculative Draft:** Local `DFlash2` BF16 draft model (5 layers)
-  - **Serving Budget (`10.8 GiB` Metal Cap):** `4,384 MiB` `--expert-memory` (`2,983 / 24,576` resident experts + `450 MiB` staging), `2048`-token prefill chunks, `int8` KV cache (`131,072` resident tokens), `bf16` GDN recurrent state, `--max-concurrent-requests 1`
+  - **Speculative Draft:** Local `DFlash2` draft model (5 layers; `af4g64` projections + `Q8_0` selector codebooks = `385.5 MiB` total)
+  - **Serving Budget (`10.8 GiB` Metal Cap):** `4,896 MiB` `--expert-memory` (`3,356 / 24,576` = `13.7%` resident experts + `470 MiB` staging/tables), `2048`-token prefill chunks (`4096`-token grouped prefill), `int8` KV cache (`98,289` server / `81,905` client context), `bf16` GDN recurrent state, `presence_penalty=1.5`, `reasoning=low`, `--max-concurrent-requests 1`
 
 ---
 
@@ -30,16 +30,16 @@ flowchart TD
 
 ### Headline End-to-End Impact
 
-| Metric | Before Sprint (`2026-11-26`) | Mid Sprint (`3779ad89`) | Final (`e9601952`) | Total Improvement |
+| Metric | Before Sprint (`2026-11-26`) | 48h Milestone (`e9601952`) | **Latest (`69bda626` @ `4896M`)** | Total Improvement |
 |---|---:|---:|---:|---:|
-| **GPU-only Prefill (`2048` tok, `decode-profile`)** | `~550 tok/s` (`>3700 ms`) | `635.1 tok/s` (`3224.6 ms`) | **`638.6 tok/s` (`3206.9 ms`)** | **`+16%+`** |
-| **Fused Prefill (`2048` tok, `decode-profile`)** | `~440 tok/s` (`~4650 ms`) | `506.9 tok/s` (`4040.6 ms`) | **`492.8–511.0 tok/s`** (`-48` host steps) | **`+12%`–`+16%`** |
-| **Live 5-min `[PERF]` PP (`memory=warning`)** | `231.5 tok/s` | `260.9 tok/s` | **`316.7 tok/s`** (`289.7` @ 2.2× prefill load) | **`+36.8%`** |
-| **Live 10-min `[PERF]` PP** | `~230 tok/s` | `270.7 tok/s` | **`303.1 tok/s`** | **`+31.8%`** |
-| **Live Peak PP (`~10K` new @ `14.2K` ctx)** | `~360 tok/s` | `437.1 tok/s` | **`454.8 tok/s`** (`21.9s` TTFT) | **`+26%`** |
-| **Live `[PERF]` TPS (16 GiB cold SSD)** | `~14.5 tok/s` | `15.6 tok/s` | **`16.3–17.6 tok/s`** (peak `22.1`) | **`+12%`–`+21%`** |
-| **Quiet-GPU B1 Decode TPS (`decode-profile`)** | `~27 tok/s` | `31.05 tok/s` | **`31.58 tok/s`** (`82.4 ms` median) | **`+17%`** |
-| **Live Reliability (60K–74K Context)** | — | `0` errors (`55` reqs) | **`0` errors, `0` KV spills** | Clean |
+| **GPU-only Prefill (`2048` tok, `decode-profile`)** | `~550 tok/s` (`>3700 ms`) | `638.6 tok/s` (`3206.9 ms`) | **`639–641 tok/s` (`3197–3204 ms`)** | **`+16%+`** |
+| **Fused Prefill (`2048` tok, `decode-profile`)** | `~440 tok/s` (`~4650 ms`) | `492.8 tok/s` (`4155.7 ms`) | **`497.2–498.2 tok/s` (`4111–4119 ms`)** | **`+13%` (NVMe cap)** |
+| **Fused Grouped Prefill (`4096` tok, `decode-profile`)** | `580.1 tok/s` (`7061.5 ms`) | `580.1 tok/s` | **`625.3–646.6 tok/s` (`6335–6551 ms`)** | **`+11.5%` (98% GPU)** |
+| **Live 5-min `[PERF]` PP (`memory=warning`)** | `231.5 tok/s` | `316.7 tok/s` | **`430.4–431.9 tok/s`** | **`+86.6%`** |
+| **Live Huge Cold PP (`46K–56K` tok, `thermal=fair`)** | `~260–308 tok/s` | `~310 tok/s` | **`468.9–471.4 tok/s`** (`575 tok/s` 4K HTTP) | **`+52%+`** |
+| **Live `[PERF]` TPS / Cycle Latency (`thermal=fair`)** | `~14.5 tok/s` (`~221 ms/cyc`) | `15.4–16.3 tok/s` | **`15.5–16.0 tok/s` (`198.3 ms/cyc` med, peak `21.8`)** | **`-10.4%` cycle time** |
+| **B1 Decode (`2048` prompt, `decode-profile`)** | `19.48 tok/s` (`105.5 ms` @ `ad61b5af`) | `19.48 tok/s` | **`21.77–22.16 tok/s` (`92.7–94.4 ms` mean)** | **`+11.8%–13.8%`** |
+| **Live Reliability (up to `98K`–`113K` Context)** | — | `0` errors, `0` spills | **`0` errors, `0` KV spills** | Clean |
 
 ---
 
