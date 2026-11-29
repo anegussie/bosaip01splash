@@ -352,7 +352,7 @@ Every optimization was validated against strict numerical, structural, and live-
 | 39 | `6367110b` | 11-28 15:02 | 2, 4 | Overlap `steps[0]` round-0 MoE beside round-1 SSD reads in multi-chunk 4096 prefill (`-268 ms`) |
 | 40 | `ad61b5af` | 11-28 15:09 | 2, 4 | Dual-step round-0 MoE overlap (`moe_combine_split`) + `HostStepGpu::Awake` (`7061.5 → 6574.8 ms`, `-487 ms` / `623.0 tok/s`) |
 | 41 | `d86d531a` | 11-28 20:07 | Docs | Document 4096-token overlap commits and `VerifyBudget` decode sweep |
-| 42 | *(HEAD)* | 11-28 20:13 | 2 | Close `103–409`-row prefill read-ahead dead zone (`kLongChunkRoutes: 8 → 2`) & widen high-precision decode `massShare` (`0.74 → 0.84`) based on live `194455.log` |
+| 42 | `c641997b` | 11-28 20:13 | 2 | *(Reverted)* Lower `kLongChunkRoutes: 8 → 2` & decode `massShare: 0.74 → 0.84` — regressed `228–307`-tok live PP (`3.0s → 4.3s`) and dropped prefill ahead precision (`85.3% → 66.6%`) under Zipf routing |
 
 ---
 

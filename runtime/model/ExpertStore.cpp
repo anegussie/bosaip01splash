@@ -50,11 +50,11 @@ constexpr unsigned kPrefillAheadReaders = 14;
 // two rounds, 29% more GPU a step at 48 rows and 19% more at 64.
 constexpr uint32_t kCycleRows = 32;
 // A load's rows are a long chunk when they route at least this many times as
-// many experts as a block has: 2 routes/expert (~103 rows on 512-expert
-// Flash-Next, where ~86.5% of experts are routed) closes the 103-409 row
-// read-ahead dead zone observed on cached agent turns while avoiding blind
-// read-ahead on tiny turns.
-constexpr uint64_t kLongChunkRoutes = 2;
+// many experts as a block has: under skewed Zipf routing, 8 routes/expert
+// (410 rows on 512-expert Flash-Next) avoids blindly reading unrouted experts
+// ahead on short cached delta turns (lowering to 2 regressed 228-307 token
+// turns from 3.0s to 4.3s and dropped prefill ahead precision 85% -> 67%).
+constexpr uint64_t kLongChunkRoutes = 8;
 
 // What a load serves, which ExpertStoreStats::uses and Impl::stepTimes hold a
 // use for, at its value: a prompt's chunks, or a decode step, whose steps
@@ -804,13 +804,13 @@ std::span<const uint32_t> ExpertStore::Impl::predictedExperts(uint32_t rows, con
     } else {
       nb.aheadSkipCount = 0;
     }
-    // High-precision layers (>=75%) keep up to 0.84 mass to raise decode
-    // prefetch coverage above 26% (live /status showed 71.2% precision with
-    // decode SSD work_ms at 51% of wall time); medium layers scale smoothly;
-    // noisy layers (<45%) stay tightly pruned. Scale the per-expert weight
-    // floor inversely with rows.
-    const double massShare = std::clamp<double>(0.35 + 0.62 * precision, 0.45, 0.84);
-    const double minShare = std::min(0.025, 0.11 / std::max<uint32_t>(rows, 1u));
+    // High-precision layers (>=75%) keep up to 0.74 mass to maximize decode
+    // prefetch coverage with 8 decode readers while limiting unused SSD reads;
+    // medium layers scale down smoothly; noisy layers (<45%) cap to the top
+    // half of expertsPerToken. Scale the per-expert weight floor inversely with
+    // rows.
+    const double massShare = std::clamp<double>(0.35 + 0.52 * precision, 0.45, 0.74);
+    const double minShare = std::min(0.032, 0.125 / std::max<uint32_t>(rows, 1u));
     const double minExpertWeight = minShare * totalWeight;
     const size_t minKeep = precision < 0.45f ? std::max<size_t>(1, shape.expertsPerToken / 2) : shape.expertsPerToken;
     if (totalWeight > 0.0 && !predictionOrder.empty()) {
