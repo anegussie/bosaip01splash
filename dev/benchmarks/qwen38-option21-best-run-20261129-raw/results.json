@@ -264,7 +264,17 @@
         "decode": 87721721856
       },
       "new_kv_spill_requests": 0,
-      "new_system_swapout_pages": 0
+      "new_system_swapout_pages": 0,
+      "prefill_scheduling": {
+        "decode_gap_target_ms": 500,
+        "prefill_units": 230,
+        "contended_prefill_samples": 0
+      },
+      "expert_prefill_host_totals_ms": {
+        "pickup_ms": 102.382416,
+        "work_ms": 10436.532941,
+        "resume_ms": 5142.8435
+      }
     },
     {
       "group_rows": 32,
@@ -350,7 +360,17 @@
         "decode": 61441212416
       },
       "new_kv_spill_requests": 0,
-      "new_system_swapout_pages": 0
+      "new_system_swapout_pages": 0,
+      "prefill_scheduling": {
+        "decode_gap_target_ms": 500,
+        "prefill_units": 468,
+        "contended_prefill_samples": 0
+      },
+      "expert_prefill_host_totals_ms": {
+        "pickup_ms": 131.150166,
+        "work_ms": 10749.14906,
+        "resume_ms": 10988.495156
+      }
     },
     {
       "group_rows": 32,

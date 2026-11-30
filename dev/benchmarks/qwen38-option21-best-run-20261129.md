@@ -46,3 +46,16 @@ The 4,896 MiB profile also ran two cold and cached pairs at exactly 40,960 rende
 | 2 | Replay | 40,928 | | 15.0 | 0.875 | 5.08 |
 
 Both cold requests took ten prefill groups. Each replay processed only 32 new tokens. All four requests completed with zero capture cuts, active KV spills, queue wait, and new system swap-outs. The first cold run moved from nominal to fair thermals and the second ran entirely at fair. Memory pressure was warning in both. The spread in cold prefill occurred with less than 1 GB of difference in measured expert reads.
+
+### Why the second cold run took longer
+
+| Cold prefill metric | Trial 1 | Trial 2 |
+|---|---:|---:|
+| Own prefill time | 79.79 s | 117.26 s |
+| Prefill execution passes (`prefill_units`) | 230 | 468 |
+| Summed expert-loading host work | 10.44 s | 10.75 s |
+| Summed time from expert host completion to GPU resume | 5.14 s | 10.99 s |
+
+The scheduler sizes layer passes within a group from measured layer time against a 500 ms decode-gap target, even when a prefill runs alone. In the slower trial, the same ten groups ran in roughly twice as many passes. A slower measured pass can lead the scheduler to fit fewer layers in each subsequent pass. That adds execution boundaries where the GPU has to resume work. The summed host timings can overlap GPU work and do not partition elapsed prefill time. [Pass sizing](../../runtime/engine/Scheduler.cpp#L475) · [Recorded scheduler and host timings](qwen38-option21-best-run-20261129-raw/results.json)
+
+The slower run started in fair thermal state. These trials did not record GPU frequency or time individual kernels, so the measurements cannot isolate the initial slowdown or quantify the overhead caused by the extra passes. To isolate the scheduler effect, compare a fixed pass size with adaptive sizing on the same prompt from matched thermal starting conditions, then check decode gaps with a competing request.
