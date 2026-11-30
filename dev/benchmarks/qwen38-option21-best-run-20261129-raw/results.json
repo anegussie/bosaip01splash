@@ -1,0 +1,441 @@
+{
+  "source_head_with_local_edits": "7a69a55cf1ea647cd0f090c2b23fc794082ad2e2",
+  "http_binary_sha256": "c606b9b5171b79a9ed1915e3dd99e5fb023b684d7048dacba5f3f28e04ed7ea7",
+  "profiler_binary_sha256": "9f432d127618d2f0a9a7716c9904189c0f43d29147728d41b0e48ab7d0cc3072",
+  "metallib_sha256": "33a269944f1aa653f958b2fd63e50db88c233c01a85ae992ab01aeece3474e77",
+  "http": [
+    {
+      "group_rows": 3935,
+      "capture_cuts": 0,
+      "label": "cold-4096",
+      "request": 1,
+      "prompt": 3935,
+      "cached": 0,
+      "client_ttft_s": 6.4559286669828,
+      "server_ttft_s": 6.4473,
+      "own_prefill_s": 6.44557,
+      "pp": 610.4968218481841,
+      "server_decode_tps": 16.4,
+      "client_decode_s": 15.580664416018408,
+      "accepted_per_cycle": 3.9,
+      "status_samples": 43,
+      "visible_content": true,
+      "thermal_before": "nominal",
+      "thermal_after": "nominal",
+      "pressure_before": "warning",
+      "pressure_after": "warning",
+      "prefill_groups": 1,
+      "request_sha256": "7af5b1f129ed1537bc83afad3873ca61a172ce5f7b94cb968e64a1c4658a6cc2",
+      "config": {
+        "model": "ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF:Q2_0",
+        "server_context_tokens": 98289,
+        "prefill_chunk_tokens": 2048,
+        "metal_hard_budget_bytes": 11596411699,
+        "expert_store_bytes": 5132543136,
+        "expert_slots": 3356,
+        "build_id": "src-e26a159d1147d955db0319beabb94aff9787d4971727caeb058f9ed63a004433",
+        "model_layout_sha256": "8b751e8089080ba28b89f65fbd14f1f2aecdcd69cb9958f2c5c5b85733e21f59",
+        "verify_rows": "auto",
+        "reasoning_effort": "low",
+        "seed": 20261129,
+        "output_limit": 256
+      },
+      "expert_bytes_read": {
+        "prefill": 28546187264,
+        "decode": 84235599872
+      },
+      "new_kv_spill_requests": 0,
+      "new_system_swapout_pages": 0
+    },
+    {
+      "group_rows": 7785,
+      "capture_cuts": 0,
+      "label": "cold-8192",
+      "request": 2,
+      "prompt": 7785,
+      "cached": 0,
+      "client_ttft_s": 13.905114458000753,
+      "server_ttft_s": 13.896700000000001,
+      "own_prefill_s": 13.8933,
+      "pp": 560.3420353695667,
+      "server_decode_tps": 17.8,
+      "client_decode_s": 14.350078374962322,
+      "accepted_per_cycle": 2.6,
+      "status_samples": 91,
+      "visible_content": true,
+      "thermal_before": "nominal",
+      "thermal_after": "nominal",
+      "pressure_before": "warning",
+      "pressure_after": "warning",
+      "prefill_groups": 2,
+      "request_sha256": "2b1f36827ff517e2354b76795747386af02adac125f60dd26105a04cb9d1e10e",
+      "config": {
+        "model": "ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF:Q2_0",
+        "server_context_tokens": 98289,
+        "prefill_chunk_tokens": 2048,
+        "metal_hard_budget_bytes": 11596411699,
+        "expert_store_bytes": 5132543136,
+        "expert_slots": 3356,
+        "build_id": "src-e26a159d1147d955db0319beabb94aff9787d4971727caeb058f9ed63a004433",
+        "model_layout_sha256": "8b751e8089080ba28b89f65fbd14f1f2aecdcd69cb9958f2c5c5b85733e21f59",
+        "verify_rows": "auto",
+        "reasoning_effort": "low",
+        "seed": 20261129,
+        "output_limit": 256
+      },
+      "expert_bytes_read": {
+        "prefill": 56477040640,
+        "decode": 59888943104
+      },
+      "new_kv_spill_requests": 0,
+      "new_system_swapout_pages": 0
+    },
+    {
+      "group_rows": 9,
+      "capture_cuts": 0,
+      "label": "cached-8192",
+      "request": 3,
+      "prompt": 7785,
+      "cached": 7776,
+      "client_ttft_s": 0.38211033295374364,
+      "server_ttft_s": 0.37631400000000004,
+      "own_prefill_s": 0.376074,
+      "pp": 23.931460297707364,
+      "server_decode_tps": 18.0,
+      "client_decode_s": 14.156244583020452,
+      "accepted_per_cycle": 2.6,
+      "status_samples": 4,
+      "visible_content": true,
+      "thermal_before": "nominal",
+      "thermal_after": "nominal",
+      "pressure_before": "warning",
+      "pressure_after": "warning",
+      "prefill_groups": 1,
+      "request_sha256": "2b1f36827ff517e2354b76795747386af02adac125f60dd26105a04cb9d1e10e",
+      "config": {
+        "model": "ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF:Q2_0",
+        "server_context_tokens": 98289,
+        "prefill_chunk_tokens": 2048,
+        "metal_hard_budget_bytes": 11596411699,
+        "expert_store_bytes": 5132543136,
+        "expert_slots": 3356,
+        "build_id": "src-e26a159d1147d955db0319beabb94aff9787d4971727caeb058f9ed63a004433",
+        "model_layout_sha256": "8b751e8089080ba28b89f65fbd14f1f2aecdcd69cb9958f2c5c5b85733e21f59",
+        "verify_rows": "auto",
+        "reasoning_effort": "low",
+        "seed": 20261129,
+        "output_limit": 256
+      },
+      "expert_bytes_read": {
+        "prefill": 2302541824,
+        "decode": 56220336128
+      },
+      "new_kv_spill_requests": 0,
+      "new_system_swapout_pages": 0
+    }
+  ],
+  "overnight_profile": [
+    {
+      "group_rows": 7755,
+      "capture_cuts": 0,
+      "label": "cold-8192",
+      "request": 2,
+      "prompt": 7755,
+      "cached": 0,
+      "client_ttft_s": 16.753312916960567,
+      "server_ttft_s": 16.750799999999998,
+      "own_prefill_s": 16.7469,
+      "pp": 463.0707772781828,
+      "server_decode_tps": 16.1,
+      "client_decode_s": 15.811390832997859,
+      "accepted_per_cycle": 3.2,
+      "status_samples": 107,
+      "visible_content": false,
+      "thermal_before": "fair",
+      "thermal_after": "fair",
+      "pressure_before": "warning",
+      "pressure_after": "warning",
+      "prefill_groups": 2,
+      "request_sha256": "b936d4c3ac16b27e6c566f821246459b9215b3a0961c9e95556b6d7c77ede942",
+      "config": {
+        "model": "ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF:Q2_0",
+        "server_context_tokens": 131072,
+        "prefill_chunk_tokens": 2048,
+        "metal_hard_budget_bytes": 11596411699,
+        "expert_store_bytes": 4596147360,
+        "expert_slots": 2968,
+        "build_id": "src-e26a159d1147d955db0319beabb94aff9787d4971727caeb058f9ed63a004433",
+        "model_layout_sha256": "8b751e8089080ba28b89f65fbd14f1f2aecdcd69cb9958f2c5c5b85733e21f59",
+        "verify_rows": "auto",
+        "reasoning_effort": "medium",
+        "seed": 20261129,
+        "output_limit": 256
+      },
+      "expert_bytes_read": {
+        "prefill": 56984616960,
+        "decode": 75481448448
+      },
+      "new_kv_spill_requests": 0,
+      "new_system_swapout_pages": 0
+    },
+    {
+      "group_rows": 11,
+      "capture_cuts": 0,
+      "label": "cached-8192",
+      "request": 3,
+      "prompt": 7755,
+      "cached": 7744,
+      "client_ttft_s": 0.4840383750270121,
+      "server_ttft_s": 0.479987,
+      "own_prefill_s": 0.479713,
+      "pp": 22.930377121320454,
+      "server_decode_tps": 15.8,
+      "client_decode_s": 16.112811458006036,
+      "accepted_per_cycle": 3.1,
+      "status_samples": 5,
+      "visible_content": false,
+      "thermal_before": "fair",
+      "thermal_after": "fair",
+      "pressure_before": "warning",
+      "pressure_after": "warning",
+      "prefill_groups": 1,
+      "request_sha256": "b936d4c3ac16b27e6c566f821246459b9215b3a0961c9e95556b6d7c77ede942",
+      "config": {
+        "model": "ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF:Q2_0",
+        "server_context_tokens": 131072,
+        "prefill_chunk_tokens": 2048,
+        "metal_hard_budget_bytes": 11596411699,
+        "expert_store_bytes": 4596147360,
+        "expert_slots": 2968,
+        "build_id": "src-e26a159d1147d955db0319beabb94aff9787d4971727caeb058f9ed63a004433",
+        "model_layout_sha256": "8b751e8089080ba28b89f65fbd14f1f2aecdcd69cb9958f2c5c5b85733e21f59",
+        "verify_rows": "auto",
+        "reasoning_effort": "medium",
+        "seed": 20261129,
+        "output_limit": 256
+      },
+      "expert_bytes_read": {
+        "prefill": 2937192448,
+        "decode": 69555159040
+      },
+      "new_kv_spill_requests": 0,
+      "new_system_swapout_pages": 0
+    }
+  ],
+  "http_40k": [
+    {
+      "group_rows": 40960,
+      "capture_cuts": 0,
+      "label": "pair1-cold-40960",
+      "request": 1,
+      "prompt": 40960,
+      "cached": 0,
+      "client_ttft_s": 79.82256529101869,
+      "server_ttft_s": 79.80810000000001,
+      "own_prefill_s": 79.7879,
+      "pp": 513.3610484797821,
+      "server_decode_tps": 14.4,
+      "client_decode_s": 17.681524124986026,
+      "accepted_per_cycle": 3.2,
+      "status_samples": 159,
+      "visible_content": false,
+      "thermal_before": "nominal",
+      "thermal_after": "fair",
+      "pressure_before": "warning",
+      "pressure_after": "warning",
+      "prefill_groups": 10,
+      "request_sha256": "4942e78a95018a68a34a7d3b50221beaab2885ae152a5bcfb2acd735c12156fc",
+      "config": {
+        "model": "ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF:Q2_0",
+        "server_context_tokens": 98289,
+        "prefill_chunk_tokens": 2048,
+        "metal_hard_budget_bytes": 11596411699,
+        "expert_store_bytes": 5132543136,
+        "expert_slots": 3356,
+        "build_id": "src-e26a159d1147d955db0319beabb94aff9787d4971727caeb058f9ed63a004433",
+        "model_layout_sha256": "8b751e8089080ba28b89f65fbd14f1f2aecdcd69cb9958f2c5c5b85733e21f59",
+        "verify_rows": "auto",
+        "reasoning_effort": "low",
+        "seed": 20261129,
+        "output_limit": 256
+      },
+      "expert_bytes_read": {
+        "prefill": 280342020096,
+        "decode": 87721721856
+      },
+      "new_kv_spill_requests": 0,
+      "new_system_swapout_pages": 0
+    },
+    {
+      "group_rows": 32,
+      "capture_cuts": 0,
+      "label": "pair1-cached-40960",
+      "request": 2,
+      "prompt": 40960,
+      "cached": 40928,
+      "client_ttft_s": 0.7830392919713631,
+      "server_ttft_s": 0.771577,
+      "own_prefill_s": 0.770865,
+      "pp": 41.51180816355652,
+      "server_decode_tps": 15.7,
+      "client_decode_s": 16.296620333043393,
+      "accepted_per_cycle": 2.7,
+      "status_samples": 3,
+      "visible_content": true,
+      "thermal_before": "fair",
+      "thermal_after": "fair",
+      "pressure_before": "warning",
+      "pressure_after": "warning",
+      "prefill_groups": 1,
+      "request_sha256": "4942e78a95018a68a34a7d3b50221beaab2885ae152a5bcfb2acd735c12156fc",
+      "config": {
+        "model": "ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF:Q2_0",
+        "server_context_tokens": 98289,
+        "prefill_chunk_tokens": 2048,
+        "metal_hard_budget_bytes": 11596411699,
+        "expert_store_bytes": 5132543136,
+        "expert_slots": 3356,
+        "build_id": "src-e26a159d1147d955db0319beabb94aff9787d4971727caeb058f9ed63a004433",
+        "model_layout_sha256": "8b751e8089080ba28b89f65fbd14f1f2aecdcd69cb9958f2c5c5b85733e21f59",
+        "verify_rows": "auto",
+        "reasoning_effort": "low",
+        "seed": 20261129,
+        "output_limit": 256
+      },
+      "expert_bytes_read": {
+        "prefill": 4950999040,
+        "decode": 68134715392
+      },
+      "new_kv_spill_requests": 0,
+      "new_system_swapout_pages": 0
+    },
+    {
+      "group_rows": 40960,
+      "capture_cuts": 0,
+      "label": "pair2-cold-40960",
+      "request": 3,
+      "prompt": 40960,
+      "cached": 0,
+      "client_ttft_s": 117.33420079096686,
+      "server_ttft_s": 117.326,
+      "own_prefill_s": 117.258,
+      "pp": 349.3151853178461,
+      "server_decode_tps": 15.1,
+      "client_decode_s": 16.965284749981947,
+      "accepted_per_cycle": 2.7,
+      "status_samples": 233,
+      "visible_content": true,
+      "thermal_before": "fair",
+      "thermal_after": "fair",
+      "pressure_before": "warning",
+      "pressure_after": "warning",
+      "prefill_groups": 10,
+      "request_sha256": "1684e723ec9a9883db62ce68c7457c74c72a204e565685366c0f2828ecc9aa27",
+      "config": {
+        "model": "ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF:Q2_0",
+        "server_context_tokens": 98289,
+        "prefill_chunk_tokens": 2048,
+        "metal_hard_budget_bytes": 11596411699,
+        "expert_store_bytes": 5132543136,
+        "expert_slots": 3356,
+        "build_id": "src-e26a159d1147d955db0319beabb94aff9787d4971727caeb058f9ed63a004433",
+        "model_layout_sha256": "8b751e8089080ba28b89f65fbd14f1f2aecdcd69cb9958f2c5c5b85733e21f59",
+        "verify_rows": "auto",
+        "reasoning_effort": "low",
+        "seed": 20261129,
+        "output_limit": 256
+      },
+      "expert_bytes_read": {
+        "prefill": 281096208384,
+        "decode": 61441212416
+      },
+      "new_kv_spill_requests": 0,
+      "new_system_swapout_pages": 0
+    },
+    {
+      "group_rows": 32,
+      "capture_cuts": 0,
+      "label": "pair2-cached-40960",
+      "request": 4,
+      "prompt": 40960,
+      "cached": 40928,
+      "client_ttft_s": 0.8749695000005886,
+      "server_ttft_s": 0.849519,
+      "own_prefill_s": 0.848832,
+      "pp": 37.69886149438287,
+      "server_decode_tps": 15.0,
+      "client_decode_s": 17.05809925001813,
+      "accepted_per_cycle": 2.8,
+      "status_samples": 3,
+      "visible_content": false,
+      "thermal_before": "fair",
+      "thermal_after": "fair",
+      "pressure_before": "warning",
+      "pressure_after": "warning",
+      "prefill_groups": 1,
+      "request_sha256": "1684e723ec9a9883db62ce68c7457c74c72a204e565685366c0f2828ecc9aa27",
+      "config": {
+        "model": "ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF:Q2_0",
+        "server_context_tokens": 98289,
+        "prefill_chunk_tokens": 2048,
+        "metal_hard_budget_bytes": 11596411699,
+        "expert_store_bytes": 5132543136,
+        "expert_slots": 3356,
+        "build_id": "src-e26a159d1147d955db0319beabb94aff9787d4971727caeb058f9ed63a004433",
+        "model_layout_sha256": "8b751e8089080ba28b89f65fbd14f1f2aecdcd69cb9958f2c5c5b85733e21f59",
+        "verify_rows": "auto",
+        "reasoning_effort": "low",
+        "seed": 20261129,
+        "output_limit": 256
+      },
+      "expert_bytes_read": {
+        "prefill": 5084168192,
+        "decode": 62689558528
+      },
+      "new_kv_spill_requests": 0,
+      "new_system_swapout_pages": 0
+    }
+  ],
+  "profiler_environment": {
+    "profiler-2048": {
+      "before": {
+        "thermal": "fair",
+        "system_swapout_pages": 12309021
+      },
+      "after": {
+        "thermal": "fair",
+        "system_swapout_pages": 12309021
+      }
+    },
+    "profiler-4096": {
+      "before": {
+        "thermal": "fair",
+        "system_swapout_pages": 12309021
+      },
+      "after": {
+        "thermal": "fair",
+        "system_swapout_pages": 12309021
+      }
+    },
+    "cooled-2048": {
+      "before": {
+        "thermal": "nominal",
+        "system_swapout_pages": 12309021
+      },
+      "after": {
+        "thermal": "nominal",
+        "system_swapout_pages": 12309021
+      }
+    },
+    "cooled-4096": {
+      "before": {
+        "thermal": "nominal",
+        "system_swapout_pages": 12309021
+      },
+      "after": {
+        "thermal": "nominal",
+        "system_swapout_pages": 12309021
+      }
+    }
+  }
+}
