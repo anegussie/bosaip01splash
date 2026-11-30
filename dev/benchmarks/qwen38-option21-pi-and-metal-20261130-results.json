@@ -1,0 +1,183 @@
+{
+  "engine_sha256": "c606b9b5171b79a9ed1915e3dd99e5fb023b684d7048dacba5f3f28e04ed7ea7",
+  "prefill": [
+    {
+      "result": {
+        "group_rows": 3935,
+        "capture_cuts": 0,
+        "label": "cold-3935",
+        "request": 1,
+        "prompt": 3935,
+        "cached": 0,
+        "client_ttft_s": 6.604494583,
+        "server_ttft_s": 6.59426,
+        "own_prefill_s": 6.592479999999999,
+        "pp": 596.892216586171,
+        "server_decode_tps": 16.2,
+        "client_decode_s": 15.712148583000001,
+        "accepted_per_cycle": 3.9,
+        "status_samples": 15,
+        "visible_content": true,
+        "thermal_before": "nominal",
+        "thermal_after": "nominal",
+        "pressure_before": "warning",
+        "pressure_after": "warning",
+        "prefill_groups": 1
+      },
+      "prefill_passes": 19,
+      "prefill_expert_read_bytes": 28546187264,
+      "prefill_model_gpu_ms": 6546.324,
+      "prefill_model_wall_ms": 6553.422,
+      "system_swapouts": 0,
+      "thermal_transition_seconds_approx": null,
+      "kv_spills": 0,
+      "failed_requests": 0,
+      "metal_intervals": {
+        "file": "cold-3935-metal.txt",
+        "commands": 19,
+        "host_steps": 143,
+        "metal_span_ms": 6546.323834000001,
+        "work_buffer_ms": 6452.265669,
+        "awake_outside_work_ms": 81.2729190000001,
+        "buffer_gaps_ms": 12.785245999999745,
+        "host_work_ms": 1111.636251,
+        "host_work_exposed_ms": 82.85557799999991
+      }
+    },
+    {
+      "result": {
+        "group_rows": 40960,
+        "capture_cuts": 0,
+        "label": "cold-40960",
+        "request": 2,
+        "prompt": 40960,
+        "cached": 0,
+        "client_ttft_s": 92.885384875,
+        "server_ttft_s": 92.87060000000001,
+        "own_prefill_s": 92.8262,
+        "pp": 441.25473196145055,
+        "server_decode_tps": 15.3,
+        "client_decode_s": 16.6770815,
+        "accepted_per_cycle": 2.9,
+        "status_samples": 185,
+        "visible_content": true,
+        "thermal_before": "nominal",
+        "thermal_after": "fair",
+        "pressure_before": "warning",
+        "pressure_after": "warning",
+        "prefill_groups": 10
+      },
+      "prefill_passes": 316,
+      "prefill_expert_read_bytes": 281187090432,
+      "prefill_model_gpu_ms": 92637.88,
+      "prefill_model_wall_ms": 92718.19,
+      "system_swapouts": 6800,
+      "thermal_transition_seconds_approx": 18.71,
+      "kv_spills": 0,
+      "failed_requests": 0,
+      "metal_intervals": {
+        "file": "cold-40960-metal.txt",
+        "commands": 316,
+        "host_steps": 1430,
+        "metal_span_ms": 92637.87954200005,
+        "work_buffer_ms": 92001.4149480001,
+        "awake_outside_work_ms": 527.6659149999996,
+        "buffer_gaps_ms": 108.7986790000001,
+        "host_work_ms": 10868.509398999999,
+        "host_work_exposed_ms": 529.0536689999994
+      }
+    }
+  ],
+  "historical_40k_peak": {
+    "result": {
+      "group_rows": 40960,
+      "capture_cuts": 0,
+      "label": "pair1-cold-40960",
+      "request": 1,
+      "prompt": 40960,
+      "cached": 0,
+      "client_ttft_s": 79.82256529101869,
+      "server_ttft_s": 79.80810000000001,
+      "own_prefill_s": 79.7879,
+      "pp": 513.3610484797821,
+      "server_decode_tps": 14.4,
+      "client_decode_s": 17.681524124986026,
+      "accepted_per_cycle": 3.2,
+      "status_samples": 159,
+      "visible_content": false,
+      "thermal_before": "nominal",
+      "thermal_after": "fair",
+      "pressure_before": "warning",
+      "pressure_after": "warning",
+      "prefill_groups": 10
+    },
+    "prefill_passes": 230,
+    "prefill_expert_read_bytes": 280342020096,
+    "prefill_model_gpu_ms": 79621.475,
+    "prefill_model_wall_ms": 79674.162,
+    "system_swapouts": 0,
+    "thermal_transition_seconds_approx": 52.1,
+    "kv_spills": 0,
+    "failed_requests": 0
+  },
+  "metal_counter_support": {
+    "device": "Apple M5",
+    "stage": true,
+    "dispatch": false
+  },
+  "instruments_probe_table_counts": {
+    "metal-application-encoders-list": 934,
+    "gpu-shader-profiler-sample": 0,
+    "metal-shader-profiler-shader-list": 1816,
+    "gpu-shader-profiler-interval": 0,
+    "metal-shader-profiler-intervals": 0
+  },
+  "pi_compaction": {
+    "tokensBefore": 78401,
+    "firstKeptEntryId": "188c43e8",
+    "splitTurn": false,
+    "summaryMessages": 68,
+    "recorded": {
+      "input": 26249,
+      "output": 5576,
+      "reasoning": 1410,
+      "elapsedSecondsApprox": 481
+    },
+    "concise": {
+      "input": 26320,
+      "output": 1855,
+      "reasoning": 672,
+      "words": 586,
+      "elapsedSeconds": 162.71904412499998
+    },
+    "continuation": {
+      "checks": {
+        "completed": true,
+        "mainFile": true,
+        "dataFile": true,
+        "concreteDecision": true,
+        "pendingValidation": true
+      },
+      "input": 16,
+      "output": 302,
+      "elapsedSeconds": 21.747880084000002,
+      "cache_reused_tokens": 31520,
+      "initial_output_limit": 320,
+      "retry_output_limit": 640
+    }
+  },
+  "pi_shell_preview": [
+    {
+      "enabled": false,
+      "successfulShellBytes": 4752,
+      "nativeTruncationBytes": 51329,
+      "shortAndFailedOutputsPreserved": true
+    },
+    {
+      "enabled": true,
+      "successfulShellBytes": 3202,
+      "nativeTruncationBytes": 3179,
+      "shortAndFailedOutputsPreserved": true
+    }
+  ]
+}

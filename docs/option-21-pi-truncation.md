@@ -87,3 +87,20 @@ The OpenCode request hook uses option 19's configured output limit for both
 parent and worker requests. It honors smaller limits set for individual
 requests. Title generation stays capped at 64 tokens, and the
 `bounded-compaction` variant stays capped at 2,048 with thinking disabled.
+
+## Optional shell output preview
+
+With the Option 21 model on the `splash-local` Pi provider, the extension
+limits oversized successful shell results to a tail preview and gives Pi the
+path to the full output. Install from the repository root and opt in when
+starting Pi.
+
+```sh
+mkdir -p ~/.pi/agent/extensions
+cp dev/tools/pi/option21-shell-preview.ts ~/.pi/agent/extensions/
+SPLASH_PI_SHELL_PREVIEW=1 pi
+```
+
+The full result is available in Pi's existing archive or a private temporary
+file. Short, failed, and nested tool results follow their usual handling.
+[Measured preview sizes and compaction experiment](../dev/benchmarks/qwen38-option21-pi-and-metal-20261130.md)
