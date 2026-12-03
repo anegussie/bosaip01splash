@@ -58,7 +58,7 @@ if mode=='timeout':
  print('runtime bootstrap failed [maximum_prefill]: maximum_prefill threw: Metal command 1095 failed: Caused GPU Timeout Error (00000002:kIOGPUCommandBufferCallbackErrorTimeout)',flush=True)
  sys.exit(1)
 if mode in ('context_once', 'context_repeat') and (n==1 or mode=='context_repeat'):
- ceiling=os.environ.get('MOCK_CONTEXT_CEILING','114681')
+ ceiling=os.environ.get('MOCK_CONTEXT_CEILING','90000')
  requested=sys.argv[sys.argv.index('--max-context')+1]
  print(f'23:49:12 Error · --max-context {requested} exceeds the {ceiling} tokens the model and --max-memory allow; omit it or pass at most {ceiling}',flush=True)
  sys.exit(1)
@@ -990,13 +990,16 @@ print('Ready test server',flush=True)
             "--model": "ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF:Q2_0",
             "--served-model-name": "qwen3.8-flash-next-q2-0-dflash2-bf16-splash",
             "--draft-model": str(draft),
-            "--max-context": "131072",
+            "--max-context": "98289",
             "--max-memory": "10.8G",
+            "--expert-memory": "4896M",
             "--ple-memory": "64M",
             "--prefill-chunk-tokens": "2048",
             "--kv-format": "int8",
             "--state-format": "bf16",
             "--max-cache-disk": str(3 * 1024**3),
+            "--verify-rows": "auto",
+            "--sampling-default": "presence_penalty=1.5",
         }.items():
             self.assertEqual(args[args.index(flag) + 1], value)
         option21_cache = args[args.index("--cache-dir") + 1]
@@ -1011,7 +1014,7 @@ print('Ready test server',flush=True)
             "qwen3.8-flash-next-q2-0-dflash2-bf16-splash"
         ]
         self.assertEqual(
-            model["limit"], {"context": 131072, "input": 129024, "output": 1024}
+            model["limit"], {"context": 98289, "input": 96241, "output": 1024}
         )
         self.assertFalse(model["options"]["chat_template_kwargs"]["enable_thinking"])
         self.assertEqual(model["options"]["reasoning_effort"], "none")
@@ -1019,8 +1022,8 @@ print('Ready test server',flush=True)
 
     def test_option21_fast_defaults_preserve_reasoning_and_context_overrides(self):
         for overrides, effort in (
-            ({}, "medium"),
-            ({"SPLASH_FLASH_NEXT_REASONING_EFFORT": "low"}, "low"),
+            ({}, "low"),
+            ({"SPLASH_FLASH_NEXT_REASONING_EFFORT": "medium"}, "medium"),
             ({"SPLASH_FLASH_NEXT_Q2_REASONING_EFFORT": "xhigh"}, "xhigh"),
         ):
             with self.subTest(overrides=overrides):
@@ -1167,19 +1170,27 @@ print('Ready test server',flush=True)
         # over the engine's fixed 5,000 ms Metal event window, which kills
         # bootstrap with "Caused GPU Timeout Error". The launcher retries that
         # attempt once with 10G and 1,024-token chunks instead of exiting.
-        r = self.run_launcher(
-            "21",
-            SPLASH_HOST_MEM_BYTES=str(17179869184),
-            SPLASH_FLASH_NEXT_DFLASH2_MODEL=str(self.draft()),
-            MOCK_MODE="timeout",
-            SPLASH_BONSAI_STARTUP_RETRY_DELAY="1",
-        )
-        args = json.loads((self.root / "argv.json").read_text())
-        self.assertEqual(args[args.index("--prefill-chunk-tokens") + 1], "1024")
-        self.assertEqual(args[args.index("--max-memory") + 1], "10G")
-        self.assertEqual(args[args.index("--draft-model") + 1], str(self.draft()))
-        self.assertIn("tripped the engine's 5 s Metal event window", r.stdout)
-        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        for overrides, retry_budget in (
+            ({}, "3648M"),
+            ({"SPLASH_FLASH_NEXT_Q2_EXPERT_MEMORY": "4704M"}, "4704M"),
+        ):
+            with self.subTest(overrides=overrides):
+                r = self.run_launcher(
+                    "21",
+                    SPLASH_HOST_MEM_BYTES=str(17179869184),
+                    SPLASH_FLASH_NEXT_DFLASH2_MODEL=str(self.draft()),
+                    MOCK_MODE="timeout",
+                    SPLASH_BONSAI_STARTUP_RETRY_DELAY="1",
+                    **overrides,
+                )
+                args = json.loads((self.root / "argv.json").read_text())
+                self.assertEqual(args[args.index("--prefill-chunk-tokens") + 1], "1024")
+                self.assertEqual(args[args.index("--max-memory") + 1], "10G")
+                self.assertEqual(args[args.index("--expert-memory") + 1], retry_budget)
+                self.assertEqual(args[args.index("--verify-rows") + 1], "auto")
+                self.assertEqual(args[args.index("--draft-model") + 1], str(self.draft()))
+                self.assertIn("tripped the engine's 5 s Metal event window", r.stdout)
+                self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
 
     def test_option21_default_context_retries_at_measured_ceiling(self):
         r = self.run_launcher(
@@ -1193,16 +1204,16 @@ print('Ready test server',flush=True)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertEqual((self.root / "attempts").read_text(), "2")
         args = json.loads((self.root / "argv.json").read_text())
-        self.assertEqual(args[args.index("--max-context") + 1], "114681")
+        self.assertEqual(args[args.index("--max-context") + 1], "90000")
         self.assertEqual(args[args.index("--draft-model") + 1], str(self.draft()))
         config = json.loads(self.config.read_text())
         model = config["provider"]["local-llama"]["models"][
             "qwen3.8-flash-next-q2-0-dflash2-bf16-splash"
         ]
         self.assertEqual(
-            model["limit"], {"context": 114681, "input": 112633, "output": 1024}
+            model["limit"], {"context": 90000, "input": 87952, "output": 1024}
         )
-        self.assertIn("retrying once with server_context=114681", r.stdout)
+        self.assertIn("retrying once with server_context=90000", r.stdout)
 
     def test_option21_context_fallback_is_bounded(self):
         r = self.run_launcher(
@@ -1217,7 +1228,8 @@ print('Ready test server',flush=True)
     def test_option21_context_fallback_preserves_explicit_limits(self):
         for overrides in (
             {"SPLASH_FLASH_NEXT_MAX_CONTEXT": "131072"},
-            {"SPLASH_FLASH_NEXT_OPENCODE_CONTEXT": "120000"},
+            {"SPLASH_FLASH_NEXT_Q2_MAX_CONTEXT": "96000"},
+            {"SPLASH_FLASH_NEXT_OPENCODE_CONTEXT": "81000", "MOCK_CONTEXT_CEILING": "80000"},
             {"MOCK_CONTEXT_CEILING": "3000"},
         ):
             with self.subTest(overrides=overrides):
@@ -1285,8 +1297,7 @@ print('Ready test server',flush=True)
         self.assertEqual(args[args.index("--prefill-chunk-tokens") + 1], "1024")
 
     def test_option21_names_the_expert_store_the_q2_decode_needs(self):
-        # Naming 3,648 MiB gives 2,425 expert slots while keeping 131,072
-        # tokens resident at 10.8G with 2,048-token prefill chunks.
+        # The validated 16 GiB profile uses 4,896 MiB at a 98,289-token ceiling.
         r = self.run_launcher(
             "21",
             SPLASH_HOST_MEM_BYTES=str(17179869184),
@@ -1294,7 +1305,7 @@ print('Ready test server',flush=True)
         )
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         args = json.loads((self.root / "argv.json").read_text())
-        self.assertEqual(args[args.index("--expert-memory") + 1], "3072M")
+        self.assertEqual(args[args.index("--expert-memory") + 1], "4896M")
 
         # An explicit store still wins over the named default.
         r = self.run_launcher(
@@ -1308,9 +1319,8 @@ print('Ready test server',flush=True)
         self.assertEqual(args[args.index("--expert-memory") + 1], "2G")
 
     def test_option21_streamed_override_note_names_the_pair_it_holds(self):
-        # A streamed expert or PLE store holds the cap at 10G and the chunk at
-        # 1,024 tokens, and the note for both options says how to get the
-        # 16 GiB preset back.
+        # A streamed expert or PLE override keeps the launcher's base cap
+        # and 1,024-token chunks. The notice must match the effective pair.
         for name, value in (
             ("SPLASH_FLASH_NEXT_EXPERT_MEMORY", "4G"),
             ("SPLASH_FLASH_NEXT_PLE_MEMORY", "128M"),
@@ -1324,8 +1334,10 @@ print('Ready test server',flush=True)
                 )
                 self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
                 args = json.loads((self.root / "argv.json").read_text())
-                self.assertEqual(args[args.index("--max-memory") + 1], "10G")
+                cap = args[args.index("--max-memory") + 1]
+                self.assertIn(cap, ("10G", "10.8G"))
                 self.assertEqual(args[args.index("--prefill-chunk-tokens") + 1], "1024")
+                self.assertIn(f"hold the Metal cap at {cap} and the prefill chunk at 1024", r.stdout)
                 self.assertIn("keep the 16 GiB preset", r.stdout)
                 self.assertNotIn("option 21 holds that pair", r.stdout)
 

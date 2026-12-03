@@ -73,6 +73,10 @@ SPLASH_QWEN36_IQ3_CACHE_DIR="${SPLASH_QWEN36_IQ3_CACHE_DIR:-$HOME/Library/Caches
 SPLASH_FLASH_NEXT_MODEL_ID="ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF:IQ3_XXS"
 SPLASH_FLASH_NEXT_Q2_MODEL_ID="ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF:Q2_0"
 SPLASH_FLASH_NEXT_DFLASH2_MODEL="${SPLASH_FLASH_NEXT_DFLASH2_MODEL:-$HOME/.cache/huggingface/hub/models--incoai--Qwen3.8-Flash-Next-DFlash2/snapshots/a22a1744e85c17364dcc54a6a420af7135d4c7f6}"
+splash_flash_next_q2_context_defaulted=0
+[[ -n "${SPLASH_FLASH_NEXT_Q2_MAX_CONTEXT:-${SPLASH_FLASH_NEXT_MAX_CONTEXT:-}}" ]] ||
+  splash_flash_next_q2_context_defaulted=1
+SPLASH_FLASH_NEXT_Q2_MAX_CONTEXT="${SPLASH_FLASH_NEXT_Q2_MAX_CONTEXT:-${SPLASH_FLASH_NEXT_MAX_CONTEXT:-98289}}"
 splash_flash_next_context_defaulted=0
 [[ -n "${SPLASH_FLASH_NEXT_MAX_CONTEXT:-}" ]] || splash_flash_next_context_defaulted=1
 SPLASH_FLASH_NEXT_MAX_CONTEXT="${SPLASH_FLASH_NEXT_MAX_CONTEXT:-131072}"
@@ -86,22 +90,21 @@ if [[ -z "${SPLASH_FLASH_NEXT_MAX_MEMORY:-}" ]]; then
 fi
 SPLASH_FLASH_NEXT_MAX_MEMORY="${SPLASH_FLASH_NEXT_MAX_MEMORY:-10G}"
 # Option 21 uses its own reasoning default after the Q2 and shared overrides.
-SPLASH_FLASH_NEXT_Q2_REASONING_EFFORT="${SPLASH_FLASH_NEXT_Q2_REASONING_EFFORT:-${SPLASH_FLASH_NEXT_REASONING_EFFORT:-medium}}"
+SPLASH_FLASH_NEXT_Q2_REASONING_EFFORT="${SPLASH_FLASH_NEXT_Q2_REASONING_EFFORT:-${SPLASH_FLASH_NEXT_REASONING_EFFORT:-low}}"
 SPLASH_FLASH_NEXT_REASONING_EFFORT="${SPLASH_FLASH_NEXT_REASONING_EFFORT:-low}"
 SPLASH_FLASH_NEXT_MAX_CACHE_DISK="${SPLASH_FLASH_NEXT_MAX_CACHE_DISK:-16G}"
-# Option 21's Q2_0 target has a small persistent-cache default for low-disk Macs.
 SPLASH_FLASH_NEXT_Q2_MAX_CACHE_DISK="${SPLASH_FLASH_NEXT_Q2_MAX_CACHE_DISK:-3G}"
-# Option 21 answers with thinking on, so its output window has to hold the
-# reasoning as well as the reply: it defaults to 2048 rather than option 20's
-# 1024. An explicit SPLASH_FLASH_NEXT_MAX_TOKENS still wins for both options.
+# Match the installed Option 21 client window so reasoning and long replies fit.
+# An explicit SPLASH_FLASH_NEXT_MAX_TOKENS still wins for both options.
 if (( splash_flash_next_default_output )); then
-  SPLASH_FLASH_NEXT_Q2_MAX_TOKENS="${SPLASH_FLASH_NEXT_Q2_MAX_TOKENS:-2048}"
+  SPLASH_FLASH_NEXT_Q2_MAX_TOKENS="${SPLASH_FLASH_NEXT_Q2_MAX_TOKENS:-16384}"
 else
   SPLASH_FLASH_NEXT_Q2_MAX_TOKENS="${SPLASH_FLASH_NEXT_Q2_MAX_TOKENS:-$SPLASH_FLASH_NEXT_MAX_TOKENS}"
 fi
 # --thinking-token-budget caps the reasoning tokens of a request that sets none,
 # so an xhigh turn cannot spend the whole output window thinking. 0 turns it off.
 SPLASH_FLASH_NEXT_Q2_THINKING_TOKEN_BUDGET="${SPLASH_FLASH_NEXT_Q2_THINKING_TOKEN_BUDGET:-${SPLASH_FLASH_NEXT_THINKING_TOKEN_BUDGET:-1500}}"
+SPLASH_FLASH_NEXT_Q2_PRESENCE_PENALTY="${SPLASH_FLASH_NEXT_Q2_PRESENCE_PENALTY:-1.5}"
 # OpenCode's context_worker and general_worker run many short turns (compaction,
 # lookups, subagents). They default to a lower effort than the main agents so a
 # chat does not pay xhigh on every one of them.
@@ -109,14 +112,12 @@ SPLASH_FLASH_NEXT_WORKER_REASONING_EFFORT="${SPLASH_FLASH_NEXT_WORKER_REASONING_
 SPLASH_FLASH_NEXT_PERSISTENT_CACHE="${SPLASH_FLASH_NEXT_PERSISTENT_CACHE:-1}"
 SPLASH_FLASH_NEXT_CACHE_DIR="${SPLASH_FLASH_NEXT_CACHE_DIR:-$HOME/Library/Caches/Splash/flash-next-option20-iq3-xxs}"
 SPLASH_FLASH_NEXT_EXPERT_MEMORY="${SPLASH_FLASH_NEXT_EXPERT_MEMORY:-auto}"
-# The Q2_0 target needs a named store: --expert-memory auto leaves the routed
-# experts smaller for decode on a 16 GiB M5, so option 21 pins the largest
-# 64 MiB step keeping 131,072 tokens resident at 10.8G with 2,048-token prefill
-# chunks: 3,648 MiB holds 2,425 of 24,576 experts (up from 3,072 MiB / 1,988
-# slots after reclaiming prefill scratch and runtime reserve headroom; 3,712 MiB
-# trims resident context to 131,057 tokens). Set SPLASH_FLASH_NEXT_EXPERT_MEMORY
-# to override, or to auto for the engine's own split.
-SPLASH_FLASH_NEXT_Q2_EXPERT_MEMORY="${SPLASH_FLASH_NEXT_Q2_EXPERT_MEMORY:-3648M}"
+# The measured 16 GiB profile holds 3,356 experts with 4,896 MiB and serves
+# 98,289 tokens at 10.8G with 2,048-token chunks. A named store overrides it.
+splash_flash_next_q2_expert_defaulted=0
+[[ -n "${SPLASH_FLASH_NEXT_Q2_EXPERT_MEMORY:-}" || "$SPLASH_FLASH_NEXT_EXPERT_MEMORY" != "auto" ]] ||
+  splash_flash_next_q2_expert_defaulted=1
+SPLASH_FLASH_NEXT_Q2_EXPERT_MEMORY="${SPLASH_FLASH_NEXT_Q2_EXPERT_MEMORY:-4896M}"
 # The PLE n-gram table row cache (--ple-memory). Option 20 shipped this
 # hardcoded at 64M; the measured cache sits at its 504,370-row capacity, so the
 # value is now a knob with the same default. Explicit sizes stay explicit.
@@ -339,7 +340,7 @@ print_models() {
   echo "   Download cache: ${SPLASH_FLASH_NEXT_HF_HUB_CACHE}"
   echo "   Separate option-20 prefix cache: ${SPLASH_FLASH_NEXT_MAX_CACHE_DISK} | persistent: ${SPLASH_FLASH_NEXT_PERSISTENT_CACHE}"
   echo "21) Qwen3.8 Flash-Next GSQ-RCO Q2_0 - Splash with local BF16 DFlash2${splash_status}"
-  echo "   ${SPLASH_FLASH_NEXT_MAX_CONTEXT} server context | ${SPLASH_FLASH_NEXT_Q2_MAX_TOKENS} output tokens | ${SPLASH_FLASH_NEXT_Q2_MAX_MEMORY} Metal cap | reasoning ${SPLASH_FLASH_NEXT_Q2_REASONING_EFFORT} | thinking budget ${SPLASH_FLASH_NEXT_Q2_THINKING_TOKEN_BUDGET}"
+  echo "   ${SPLASH_FLASH_NEXT_Q2_MAX_CONTEXT} server context | ${SPLASH_FLASH_NEXT_Q2_MAX_TOKENS} output tokens | ${SPLASH_FLASH_NEXT_Q2_MAX_MEMORY} Metal cap | reasoning ${SPLASH_FLASH_NEXT_Q2_REASONING_EFFORT} | thinking budget ${SPLASH_FLASH_NEXT_Q2_THINKING_TOKEN_BUDGET}"
   echo "   INT8 KV | BF16 state | text only | ${SPLASH_FLASH_NEXT_ACTIVE_REQUESTS_NOTE} | expert memory ${SPLASH_FLASH_NEXT_Q2_EXPERT_MEMORY} | ${SPLASH_FLASH_NEXT_Q2_PREFILL_CHUNK_TOKENS}-token prefill chunks | PLE row cache ${SPLASH_FLASH_NEXT_PLE_MEMORY}"
   echo "   Source: ${SPLASH_FLASH_NEXT_Q2_MODEL_ID} | local BF16 DFlash2 draft: ${SPLASH_FLASH_NEXT_DFLASH2_MODEL}"
   echo "   Option 21 uses option 20's 16 GiB preset; if a 2,048-token chunk trips the 5 s Metal event window the launcher retries with 10G and 1,024-token chunks"
@@ -477,7 +478,10 @@ splash_flash_next_model_args() {
                      --ple-memory "$SPLASH_FLASH_NEXT_PLE_MEMORY"
                      --max-memory "$SPLASH_FLASH_NEXT_MAX_MEMORY")
   if [[ "${choice:-}" == "21" ]]; then
-    splash_model_args+=(--draft-model "$SPLASH_FLASH_NEXT_DFLASH2_MODEL")
+    splash_model_args+=(--draft-model "$SPLASH_FLASH_NEXT_DFLASH2_MODEL" --verify-rows auto)
+    if [[ "$SPLASH_FLASH_NEXT_Q2_PRESENCE_PENALTY" != "0" ]]; then
+      splash_model_args+=(--sampling-default "presence_penalty=${SPLASH_FLASH_NEXT_Q2_PRESENCE_PENALTY}")
+    fi
   fi
 }
 
@@ -2197,6 +2201,8 @@ case "$choice" in
       SPLASH_BONSAI_PERSISTENT_CACHE="$SPLASH_FLASH_NEXT_PERSISTENT_CACHE"
       SPLASH_BONSAI_CACHE_DIR="$SPLASH_FLASH_NEXT_CACHE_DIR"
       if [[ "$choice" == "21" ]]; then
+        SPLASH_BONSAI_MAX_CONTEXT="$SPLASH_FLASH_NEXT_Q2_MAX_CONTEXT"
+        splash_flash_next_context_defaulted="$splash_flash_next_q2_context_defaulted"
         SPLASH_FLASH_NEXT_REASONING_EFFORT="$SPLASH_FLASH_NEXT_Q2_REASONING_EFFORT"
         SPLASH_BONSAI_MAX_TOKENS="$SPLASH_FLASH_NEXT_Q2_MAX_TOKENS"
         SPLASH_BONSAI_MAX_CACHE_DISK="$SPLASH_FLASH_NEXT_Q2_MAX_CACHE_DISK"
@@ -2208,8 +2214,6 @@ case "$choice" in
         # launch loop halves the chunk if the warmup trips the Metal window.
         splash_flash_next_q2_profile
         SPLASH_FLASH_NEXT_MAX_ACTIVE_REQUESTS=1
-        # Option 21 pins SPLASH_FLASH_NEXT_Q2_EXPERT_MEMORY (3,648 MiB: 2,425 of
-        # 24,576 slots while keeping 139,249 tokens resident >= 131,072 on M5).
         if [[ "$SPLASH_FLASH_NEXT_EXPERT_MEMORY" == "auto" ]]; then
           SPLASH_FLASH_NEXT_EXPERT_MEMORY="$SPLASH_FLASH_NEXT_Q2_EXPERT_MEMORY"
         fi
@@ -2535,6 +2539,9 @@ case "$choice" in
         splash_chunk_fallback=1
         SPLASH_FLASH_NEXT_MAX_MEMORY="10G"
         SPLASH_BONSAI_PREFILL_CHUNK_TOKENS=1024
+        if [[ "$choice" == "21" && "$splash_flash_next_q2_expert_defaulted" == "1" ]]; then
+          SPLASH_FLASH_NEXT_EXPERT_MEMORY="3648M"
+        fi
         splash_flash_next_model_args
         printf "Prefill chunk %s tokens tripped the engine's 5 s Metal event window; retrying with 1024-token chunks and a 10G cap. Set SPLASH_FLASH_NEXT_MAX_MEMORY and SPLASH_FLASH_NEXT_PREFILL_CHUNK_TOKENS together to try the larger pair again.\n" "$splash_failed_chunk" | timestamp_log_stream | tee -a "$SPLASH_RUN_LOG"
         continue
@@ -2564,7 +2571,7 @@ case "$choice" in
                 SPLASH_BONSAI_OPENCODE_CONTEXT + SPLASH_BONSAI_MAX_TOKENS <= splash_context_limit )); then
             sync_opencode_splash || exit 1
             sync_pi_splash || exit 1
-            printf 'Option 21 default context exceeds the current memory/disk plan; retrying once with server_context=%s client_context=%s output=%s. Explicit SPLASH_FLASH_NEXT_MAX_CONTEXT overrides remain exact.\n' \
+            printf 'Option 21 default context exceeds the current memory/disk plan; retrying once with server_context=%s client_context=%s output=%s. Explicit Q2 or shared server context overrides remain exact.\n' \
               "$SPLASH_BONSAI_MAX_CONTEXT" "$SPLASH_BONSAI_OPENCODE_CONTEXT" "$SPLASH_BONSAI_MAX_TOKENS" |
               timestamp_log_stream | tee -a "$SPLASH_RUN_LOG"
             continue
