@@ -112,8 +112,8 @@ SPLASH_FLASH_NEXT_WORKER_REASONING_EFFORT="${SPLASH_FLASH_NEXT_WORKER_REASONING_
 SPLASH_FLASH_NEXT_PERSISTENT_CACHE="${SPLASH_FLASH_NEXT_PERSISTENT_CACHE:-1}"
 SPLASH_FLASH_NEXT_CACHE_DIR="${SPLASH_FLASH_NEXT_CACHE_DIR:-$HOME/Library/Caches/Splash/flash-next-option20-iq3-xxs}"
 SPLASH_FLASH_NEXT_EXPERT_MEMORY="${SPLASH_FLASH_NEXT_EXPERT_MEMORY:-auto}"
-# The measured 16 GiB profile holds 3,356 experts with 4,896 MiB and serves
-# 98,289 tokens at 10.8G with 2,048-token chunks. A named store overrides it.
+# The measured Option 21 profile holds 3,356 expert slots with 4,896 MiB.
+# The 98,289-token context uses the 10.8G cap and 2,048-token chunks on 16 GiB Macs.
 splash_flash_next_q2_expert_defaulted=0
 [[ -n "${SPLASH_FLASH_NEXT_Q2_EXPERT_MEMORY:-}" || "$SPLASH_FLASH_NEXT_EXPERT_MEMORY" != "auto" ]] ||
   splash_flash_next_q2_expert_defaulted=1
@@ -2582,6 +2582,14 @@ case "$choice" in
       if ! tail -c "+$((splash_attempt_offset + 1))" "$SPLASH_RUN_LOG" |
            grep -Eq 'runtime bootstrap failed.*not enough free memory to start'; then
         exit "$splash_status"
+      fi
+      if [[ "$choice" == "21" && "$splash_flash_next_q2_expert_defaulted" == "1" &&
+            "$SPLASH_FLASH_NEXT_EXPERT_MEMORY" == "$SPLASH_FLASH_NEXT_Q2_EXPERT_MEMORY" ]]; then
+        SPLASH_FLASH_NEXT_EXPERT_MEMORY="4704M"
+        splash_flash_next_model_args
+        printf 'Option 21 startup hit host-memory pressure. Retrying with a 4,704 MiB expert budget.\n' |
+          timestamp_log_stream | tee -a "$SPLASH_RUN_LOG"
+        continue
       fi
       if (( splash_startup_retries >= SPLASH_BONSAI_STARTUP_MAX_RETRIES )); then
         echo "Splash startup stopped after ${splash_startup_retries} retries. Close memory-heavy apps or lower the context (option 18: SPLASH_QWEN36_MAX_CONTEXT; option 19: SPLASH_QWEN36_IQ3_MAX_CONTEXT; option 20: SPLASH_FLASH_NEXT_MAX_CONTEXT; options 14/16: SPLASH_BONSAI_MAX_CONTEXT), then launch option $choice again." |

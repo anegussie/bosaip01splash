@@ -51,7 +51,7 @@ count.write_text(str(n))
 (root/'environment.json').write_text(json.dumps({'HF_HUB_CACHE':os.environ.get('HF_HUB_CACHE')}))
 (root/'server.pid').write_text(str(os.getpid()))
 mode=os.environ.get('MOCK_MODE','exit')
-if mode=='memory':
+if mode=='memory' or n<=int(os.environ.get('MOCK_MEMORY_FAILURES','0')):
  print('runtime bootstrap failed: not enough free memory to start',flush=True)
  sys.exit(1)
 if mode=='timeout':
@@ -1297,7 +1297,7 @@ print('Ready test server',flush=True)
         self.assertEqual(args[args.index("--prefill-chunk-tokens") + 1], "1024")
 
     def test_option21_names_the_expert_store_the_q2_decode_needs(self):
-        # The validated 16 GiB profile uses 4,896 MiB at a 98,289-token ceiling.
+        # The default budget is the measured 98,289-token performance profile.
         r = self.run_launcher(
             "21",
             SPLASH_HOST_MEM_BYTES=str(17179869184),
@@ -1317,6 +1317,40 @@ print('Ready test server',flush=True)
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         args = json.loads((self.root / "argv.json").read_text())
         self.assertEqual(args[args.index("--expert-memory") + 1], "2G")
+
+    def test_option21_retries_with_the_measured_smaller_store_on_memory_pressure(self):
+        r = self.run_launcher(
+            "21",
+            SPLASH_HOST_MEM_BYTES=str(17179869184),
+            SPLASH_FLASH_NEXT_DFLASH2_MODEL=str(self.draft()),
+            MOCK_MEMORY_FAILURES="1",
+            SPLASH_BONSAI_STARTUP_MAX_RETRIES="0",
+        )
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual((self.root / "attempts").read_text(), "2")
+        args = json.loads((self.root / "argv.json").read_text())
+        for flag, expected in {
+            "--expert-memory": "4704M",
+            "--max-context": "98289",
+            "--max-memory": "10.8G",
+            "--prefill-chunk-tokens": "2048",
+        }.items():
+            self.assertEqual(args[args.index(flag) + 1], expected)
+        self.assertIn("Retrying with a 4,704 MiB expert budget", r.stdout)
+
+    def test_option21_host_memory_retry_respects_an_explicit_store(self):
+        r = self.run_launcher(
+            "21",
+            SPLASH_HOST_MEM_BYTES=str(17179869184),
+            SPLASH_FLASH_NEXT_DFLASH2_MODEL=str(self.draft()),
+            SPLASH_FLASH_NEXT_Q2_EXPERT_MEMORY="4896M",
+            MOCK_MEMORY_FAILURES="1",
+            SPLASH_BONSAI_STARTUP_MAX_RETRIES="0",
+        )
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assertEqual((self.root / "attempts").read_text(), "1")
+        args = json.loads((self.root / "argv.json").read_text())
+        self.assertEqual(args[args.index("--expert-memory") + 1], "4896M")
 
     def test_option21_streamed_override_note_names_the_pair_it_holds(self):
         # A streamed expert or PLE override keeps the launcher's base cap
