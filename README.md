@@ -197,6 +197,7 @@ ship precompiled, with no Xcode or local tuning required.
 ## More
 
 - [Documentation](docs/README.md): configuration, API, internals, building, and testing.
+- [Qwen4 launcher option 27](docs/qwen4-option27.md): local setup, memory, clients, and logs.
 - [Issues and feedback](https://github.com/incoai/splash/issues)
 - [Apache-2.0](LICENSE). GGUF kernels include MIT-licensed material from
   llama.cpp; see [third-party notices](THIRD_PARTY_NOTICES). Model weights keep their own licenses.

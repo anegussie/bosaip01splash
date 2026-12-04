@@ -2,6 +2,33 @@
 
 [Back to Splash](../README.md#performance)
 
+## Option 27 Qwen4 on a 16 GiB Mac
+
+The December 4, 2026 comparison used Qwen4-35B-A3B UD-IQ3_XXS, its matching
+DFlash2 draft, a 9 GiB Metal cap, a 3 GiB persistent SSD cache quota, INT8 KV,
+BF16 activations, and one request at a time. All profiles kept the n-gram row
+cache at 198.5 MiB (`208,142,336` bytes). Following memory reclamation (~469 MiB
+freed across Qwen4 scratch phases, Q8_0 DFlash2 selector codebooks, and
+GDN/attention/context arena aliasing), `ExpertStore`/`SlotRecycler` streaming
+optimizations, and vectorized Qwen4Exp GPU kernels, the default expert budget
+increased from `2368M` (1,387 slots) to `2880M` (1,752 slots) while preserving
+**139,249 resident KV tokens**:
+
+| Coding workload | Prefill tok/s, prior (`2368M`) → optimized (`2880M`) | Decode tok/s, prior (`2368M`) → optimized (`2880M`) | Expert MB/output token, prior → optimized |
+| --- | ---: | ---: | ---: |
+| 29,956 tokens, cold | 674.2 → **867.1** (+28.6%) | 31.4 → **36.8** (+17.2%) | 174.3 → **142.2** (-18.4%) |
+| 59,921 tokens, follow-up | 471.2 → **493.4** (+4.7%) | 29.8 → **30.3** (+1.7%) | 174.2 → **155.8** (-10.6%) |
+
+The follow-up reused 29,920 tokens on both profiles, and its prefill rate
+covers the newly processed 30,001-token suffix. Earlier baseline (`1,302`
+slots, auto-sized PLE) was `523.7` / `473.1` PP and `28.6` / `29.8` TPS.
+Each row is one matched comparison with thinking off. Expert read counts
+include read-ahead and repeated reads.
+
+[Option 27 setup](qwen4-option27.md) ·
+[Dec 4 optimization report](../dev/benchmarks/qwen4-option27-perf-20261204.md) ·
+[Fixed-PLE trace notes](../dev/benchmarks/qwen4-option27-fixed-ple-20261204.md)
+
 ## Option 20 Mac performance
 
 Updated November 5, 2026 from saved option-20 measurements and planning
