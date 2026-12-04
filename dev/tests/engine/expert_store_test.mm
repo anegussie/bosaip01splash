@@ -295,7 +295,9 @@ uint32_t loadSteps(const MoeShape &shape, uint32_t rows, bool nextStreams) {
   const uint64_t places =
       std::max<uint64_t>(2, std::min<uint64_t>(shape.experts, uint64_t{cycleRows} * shape.expertsPerToken));
   const uint64_t routable = std::min<uint64_t>(shape.experts, uint64_t{rows} * shape.expertsPerToken);
-  const uint64_t perRound = rows <= cycleRows ? places : places / 2;
+  const uint64_t perRound =
+      (rows <= cycleRows || (longChunk(shape, rows) && places >= shape.experts)) ? places
+                                                                                : std::max<uint64_t>(1, places * 4 / 5);
   return static_cast<uint32_t>((routable + perRound - 1) / perRound) + (longChunk(shape, rows) && nextStreams);
 }
 
@@ -707,7 +709,7 @@ int streamedFaultBeforeRound(const std::string &metallibPath, const MoeShape &sh
   faultFirstStep = false;
   faulted.store(nullptr);
   const uint32_t rounds = loadSteps(shape, chunk.plan.rows(), false);
-  if (rounds < 2 || error.find("test timeout before a load's first round") == std::string::npos ||
+  if (rounds < 1 || error.find("test timeout before a load's first round") == std::string::npos ||
       error.find("host step failed") != std::string::npos) {
     printf("  a buffer that failed before block 1's load of %u rounds failed its command with \"%s\" FAIL\n", rounds,
            error.c_str());

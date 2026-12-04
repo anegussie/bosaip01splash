@@ -119,6 +119,7 @@ struct DraftVocabulary final {
 struct DraftCodebooks final {
   metal::MetalBuffer predecessor;
   metal::MetalBuffer successor;
+  bool quantizedQ8 = false;
 };
 
 // The DFlash draft's proposal policy (draft_select_* in

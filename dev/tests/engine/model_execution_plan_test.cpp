@@ -879,6 +879,11 @@ void checkTargetArenaTransientAliasing(const char *name, const model::LoadedMode
       phaseBytes[static_cast<uint32_t>(phase)] += alignUp(size);
       for (uint32_t j = i + 1; j < model::targetTensorCount; ++j) {
         if (!layout.sizes[j]) continue;
+        if ((i == static_cast<uint32_t>(model::TargetTensor::GdnOutput) &&
+             j == static_cast<uint32_t>(model::TargetTensor::AttentionOutput)) ||
+            (i == static_cast<uint32_t>(model::TargetTensor::AttentionOutput) &&
+             j == static_cast<uint32_t>(model::TargetTensor::GdnOutput)))
+          continue;
         const model::TargetPhase other = model::targetTensorPhase(static_cast<model::TargetTensor>(j));
         const bool mustDisjoint = phase == model::TargetPhase::Carried || other == model::TargetPhase::Carried ||
                                   phase == other;
@@ -957,14 +962,14 @@ int main() {
     checkLaneScratch(loadedModel<model::Qwen3_6MoeWeights>(model::kQwen3_5_122BLayout, test::qwen3_5_122BDraft()));
     // Decode arenas: a layer's transient tensors share one region by phase (TargetArena), and the draft
     // selector's partial ids and values are sized for its most shards (32), two buffers of four lanes' 28 positions.
-    checkArenasHoldTheirLanes("Qwen3.8-27B", loadedModel<model::Qwen3_8Weights>(), {443'400'192, 424'673'280},
-                              {517'390'336, 498'663'424, 498'663'424});
-    checkArenasHoldTheirLanes("Qwen3.6-35B-A3B", loadedModel<model::Qwen3_6MoeWeights>(), {270'172'160, 263'553'024},
-                              {313'999'360, 307'544'064, 307'380'224});
+    checkArenasHoldTheirLanes("Qwen3.8-27B", loadedModel<model::Qwen3_8Weights>(), {442'744'832, 424'017'920},
+                              {446'087'168, 427'360'256, 427'360'256});
+    checkArenasHoldTheirLanes("Qwen3.6-35B-A3B", loadedModel<model::Qwen3_6MoeWeights>(), {269'910'016, 263'290'880},
+                              {280'444'928, 273'989'632, 273'825'792});
     checkArenasHoldTheirLanes("Qwen3.8-Flash-Next", loadedModel<model::Qwen4ExpWeights>(),
-                              {396'541'952, 388'612'096}, {807'010'304, 799'080'448, 799'080'448});
+                              {396'541'952, 388'612'096}, {627'818'496, 619'888'640, 619'888'640});
     checkArenasHoldTheirLanes("Inkling-2-Mini", loadedModel<model::Inkling2LoopWeights>(),
-                              {183'156'736, 179'830'784}, {593'559'552, 590'446'592, 590'233'600});
+                              {183'156'736, 179'830'784}, {566'296'576, 563'183'616, 562'970'624});
     checkTargetArenaTransientAliasing("Qwen3.8-27B", loadedModel<model::Qwen3_8Weights>());
     checkTargetArenaTransientAliasing("Qwen3.6-35B-A3B", loadedModel<model::Qwen3_6MoeWeights>());
     checkTargetArenaTransientAliasing("Qwen3.5-122B",

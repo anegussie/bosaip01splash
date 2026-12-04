@@ -128,7 +128,7 @@ private:
   // Recycles a slot of T1 or T2 (ARC's REPLACE, `frequentGhost` when the
   // key T2 gave up claims it): its key becomes a ghost, unless a scan brought
   // it.
-  [[nodiscard]] uint32_t replace(uint64_t load, bool frequentGhost);
+  [[nodiscard]] uint32_t replace(uint64_t load, bool frequentGhost, bool chunk = false);
   // `slot` leaves its list and gives its key up, as a ghost or not.
   void evict(uint32_t slot, bool ghost);
   void addGhost(uint64_t key, List list);

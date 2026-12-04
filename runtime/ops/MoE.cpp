@@ -244,7 +244,7 @@ void addGather(metal::CommandGraph &graph, const MoeBuffers &buffers, const MoeP
   graph.add("moe_gather_rows",
             {buffers.input, scratch.groupedRoutes, scratch.tileDescriptors,
              scratch.tileCount, scratch.groupedInput},
-            MoeGatherParams{shape.hiddenSize, shape.routesPerToken()},
+            MoeGatherParams{shape.hiddenSize, shape.routesPerToken(), MOE_TILES_ALL},
             {plan.maximumTiles(), shape.hiddenSize / 256, 1});
 }
 
@@ -270,7 +270,7 @@ void addInt8Experts(metal::CommandGraph &graph, const MoeBuffers &buffers, const
   graph.add("moe_gather_int8",
             {scratch.inputCodes, scratch.inputScales, scratch.groupedRoutes, scratch.tileDescriptors,
              scratch.tileCount, scratch.groupedCodes, scratch.groupedScales},
-            MoeGatherInt8Params{hidden, shape.routesPerToken(), rows, routes},
+            MoeGatherInt8Params{hidden, shape.routesPerToken(), rows, routes, MOE_TILES_ALL},
             {plan.maximumTiles(), hidden / 256, 1});
   const std::string slices(compiledRouting(shape).slicesSuffix);
   const auto pass = [&](const char *name, const BlockExpertProjection &p, uint32_t k, uint32_t n,
@@ -307,7 +307,7 @@ void addCombine(metal::CommandGraph &graph, const MoeBuffers &buffers, const Moe
   graph.add("moe_combine",
             {scratch.expertOutput, scratch.routeRows, scratch.routingWeights,
              buffers.residual, buffers.output},
-            params, {plan.rows(), shape.hiddenSize / 256, 1});
+            params, {plan.rows(), shape.hiddenSize / 256, 1}, {64, 1, 1});
 }
 
 } // namespace
@@ -411,7 +411,11 @@ void MoE::addRoutes(metal::CommandGraph &graph, const metal::MetalBuffer &input,
   // kernel of that width reads, which weights gated shared slices by the
   // sigmoid of the input's product with the scalar gate.
   const uint32_t width = shape.routerWidth();
-  addGgufFloat(graph, input, router, scores, rows, width, 0, FloatOutput::Float32, routerTile);
+  const FloatTile effectiveRouterTile =
+      routerTile == FloatTile::NeuralAccelerator && std::string_view(router.name()) != "bf16"
+          ? FloatTile::NeuralAccelerator2Part
+          : routerTile;
+  addGgufFloat(graph, input, router, scores, rows, width, 0, FloatOutput::Float32, effectiveRouterTile);
   const MoeRouteParams route{rows, shape.hiddenSize, shape.experts, shape.expertsPerToken};
   const std::string select = routingKernel("moe_route_select_f32", shape, &CompiledMoeRouting::selectSuffix);
   if (shape.selectionBias) {

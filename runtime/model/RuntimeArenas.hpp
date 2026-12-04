@@ -389,20 +389,31 @@ static_assert([] {
 struct TargetArenaLayout final {
   std::array<uint64_t, targetTensorCount> sizes{};
   std::array<uint64_t, targetTensorCount> offsets{};
+  uint64_t persistent = 0;
+  uint64_t phase = 0;
   uint64_t bytes = 0;
 };
 
-// Places carried tensors one after another and overlays each transient phase
-// from the same aligned offset past them.
+// Places carried tensors one after another (with GdnOutput and AttentionOutput
+// aliased since a block is either GDN or Attention, never both) and overlays
+// each transient phase from the same aligned offset past them.
 [[nodiscard]] inline TargetArenaLayout targetArenaLayout(const QwenTargetGeometry &target, const TargetRows &shape) {
   TargetArenaLayout layout;
   layout.sizes = targetTensorBytes(target, shape);
+  const uint32_t gdnOutIdx = static_cast<uint32_t>(TargetTensor::GdnOutput);
+  const uint32_t attnOutIdx = static_cast<uint32_t>(TargetTensor::AttentionOutput);
   uint64_t carried = 0;
   for (uint32_t index = 0; index < targetTensorCount; ++index) {
     if (targetTensorPhase(static_cast<TargetTensor>(index)) != TargetPhase::Carried) continue;
+    if (index == gdnOutIdx || index == attnOutIdx) continue;
     layout.offsets[index] = carried;
     carried = checkedAdd(carried, alignUp(layout.sizes[index]), "target arena");
   }
+  layout.offsets[gdnOutIdx] = carried;
+  layout.offsets[attnOutIdx] = carried;
+  carried = checkedAdd(carried, std::max(alignUp(layout.sizes[gdnOutIdx]), alignUp(layout.sizes[attnOutIdx])),
+                       "target arena");
+  layout.persistent = carried;
   std::array<uint64_t, static_cast<uint32_t>(TargetPhase::Count)> cursors{};
   cursors.fill(carried);
   uint64_t total = carried;
@@ -414,6 +425,7 @@ struct TargetArenaLayout final {
     cursor = checkedAdd(cursor, alignUp(layout.sizes[index]), "target arena");
     total = std::max(total, cursor);
   }
+  layout.phase = total - carried;
   layout.bytes = total;
   return layout;
 }
@@ -551,6 +563,19 @@ prefillTensorBytes(const RuntimeGeometry &geometry,
 [[nodiscard]] uint64_t plannedPrefillBytes(const RuntimeGeometry &geometry,
                                            const ops::ExecutionPlans &operators);
 
+// Draft context projections run after all target layers finish (or standalone
+// on rebuild), so they never overlap with TargetArena's phase-local scratch.
+[[nodiscard]] constexpr bool prefillContextTensor(PrefillTensor tensor) noexcept {
+  switch (tensor) {
+  case PrefillTensor::ContextProjected:
+  case PrefillTensor::ContextHidden:
+  case PrefillTensor::ContextKv:
+    return true;
+  default:
+    return false;
+  }
+}
+
 // The target step tensors (target(), prefillTargetRows) and the prompt's
 // own. A group's tensors (prefillGroupTensor) hold chunk c's rows from c
 // times a chunk's (aligned) bytes on, which get(tensor, c) views.
@@ -562,8 +587,19 @@ public:
         base_(backend.allocateBuffer(bytes_, metal::BufferStorage::Shared, "qwen-shared-prefill")),
         target_(backend, base_, 0, geometry.target, prefillTargetRows(geometry, operators)) {
     const auto sizes = prefillTensorBytes(geometry, operators);
-    uint64_t cursor = TargetArena::bytes(geometry.target, target_.shape());
+    const TargetArenaLayout targetLayout = targetArenaLayout(geometry.target, target_.shape());
+    uint64_t contextCursor = targetLayout.persistent;
+    uint64_t contextBytes = 0;
+    for (uint32_t index = 0; index < sizes.size(); ++index)
+      if (prefillContextTensor(static_cast<PrefillTensor>(index)))
+        contextBytes = checkedAdd(contextBytes, alignUp(sizes[index]), "prefill arena");
+    uint64_t cursor = checkedAdd(targetLayout.persistent, std::max(targetLayout.phase, contextBytes), "prefill arena");
     for (uint32_t index = 0; index < sizes.size(); ++index) {
+      if (prefillContextTensor(static_cast<PrefillTensor>(index))) {
+        if (sizes[index]) tensors_[index] = backend.view(base_, contextCursor, sizes[index]);
+        contextCursor += alignUp(sizes[index]);
+        continue;
+      }
       if (sizes[index]) {
         tensors_[index] = backend.view(base_, cursor, sizes[index]);
         if (chunks_ > 1 && prefillGroupTensor(static_cast<PrefillTensor>(index)))

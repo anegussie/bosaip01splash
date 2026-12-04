@@ -733,7 +733,7 @@ std::vector<ComputeDispatch> fullGridsTwoPasses(const CommandGraph &graph, const
       gathers.add("moe_gather_rows",
                   {dispatch.buffers[0].buffer, dispatch.buffers[12].buffer, dispatch.buffers[1].buffer,
                    dispatch.buffers[2].buffer, grouped},
-                  MoeGatherParams{both.input_size, both.routes_per_row},
+                  MoeGatherParams{both.input_size, both.routes_per_row, MOE_TILES_ALL},
                   {dispatch.threadgroups.y, both.input_size / 256, 1});
       dispatches.push_back(gathers.dispatches().back());
     }

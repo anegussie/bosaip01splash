@@ -273,9 +273,19 @@ bool Engine::tick(double now) {
   }
   progressed = pollRestores() || progressed;
   // The claims that wait for memory on its way back hold room for it; copies
-  // ahead wait for them (WriteBehind::run).
+  // ahead wait for them (WriteBehind::run). On streamed-expert models, also
+  // hold speculative persistent-cache write-behind (when there is no memory
+  // pressure demand) while any prefill is active so SSD writes do not contend
+  // with ExpertStore's NVMe read stream.
   syncClaims(now);
-  progressed = writeBehind_.run(now, copyDemandBytes(), governor().claimWaiting()) || progressed;
+  const uint64_t demandBytes = copyDemandBytes();
+  const bool prefillStreaming =
+      demandBytes == 0 && model_.commandLimits().streamsWeights &&
+      ((pending_ && pending_->plan.kind == WorkKind::Prefill) ||
+       std::ranges::any_of(requests_, [&](const auto &entry) {
+         return !entry.second.finalized && scheduler_.phase(entry.first) == Phase::Prefill;
+       }));
+  progressed = writeBehind_.run(now, demandBytes, governor().claimWaiting() || prefillStreaming) || progressed;
   // The earliest submitted of the lanes with work in flight, and the
   // earliest admitted of them and, while a request waits for the SSD cache's
   // quota, of those that compete for it (competesForQuota).

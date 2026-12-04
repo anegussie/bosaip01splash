@@ -24,11 +24,29 @@ public:
   Builder(const SafetensorsCheckpoint &checkpoint, std::string name, uint32_t layer, uint32_t type)
       : checkpoint_(checkpoint), image_(std::move(name), layer, type) {}
 
-  // A tensor copied as stored: a norm, a convolution's base kernel or a
-  // selector codebook.
+  // A tensor copied as stored: a norm or a convolution's base kernel.
   void stored(const std::string &name, const std::vector<uint64_t> &shape) {
     const SourceTensor &tensor = require(name, shape);
     image_.copy({name, ggml::kBF16, tensor.offset, 1, tensor.bytes, {}, tensor.file});
+  }
+
+  // Released DFlash2 checkpoints store the selector's tables either as
+  // parameters or as embedding weights. Accept both exact spellings, but
+  // refuse two definitions rather than silently choosing different weights.
+  // Quantize the BF16 codebooks to Q8_0 (34 bytes per 32-element block,
+  // 272 bytes/row at rank 256) to halve their RAM footprint (~114 MiB saved).
+  void codebook(const std::string &name, const std::vector<uint64_t> &shape) {
+    const std::string weight = name + ".weight";
+    if (checkpoint_.find(name) && checkpoint_.find(weight))
+      throw WeightStoreError("ambiguous draft codebook: " + name);
+    const std::string &resolved = checkpoint_.find(name) ? name : weight;
+    const SourceTensor &tensor = require(resolved, shape);
+    const QuantFormat &format = kQuantFormats[GGUF_FMT_Q80];
+    gguf::TensorRows rows{resolved, format.ggml_type, tensor.offset, shape[0],
+                          ggufRowBytes(format, shape[1]), {}, tensor.file};
+    rows.float16Type = ggml::kBF16;
+    rows.float16RowBytes = shape[1] * 2;
+    image_.copy(std::move(rows));
   }
 
   // A projection of `columns` inputs: its parts' rows in order, af4g64 planes.
@@ -101,8 +119,8 @@ gguf::Image modelImage(const SafetensorsCheckpoint &checkpoint, const DFlashDraf
   b.stored("hidden_norm.weight", {hidden});
   b.stored("norm.weight", {hidden});
   b.projection({{selector + "hidden_projection", layout.selectorRank}}, hidden);
-  b.stored(selector + "predecessor_codebook", {layout.vocabularySize, layout.selectorRank});
-  b.stored(selector + "successor_codebook", {layout.vocabularySize, layout.selectorRank});
+  b.codebook(selector + "predecessor_codebook", {layout.vocabularySize, layout.selectorRank});
+  b.codebook(selector + "successor_codebook", {layout.vocabularySize, layout.selectorRank});
   if (checkpoint.find(kDraftMaskEmbedding)) b.stored(std::string(kDraftMaskEmbedding), {hidden});
   return b.finish();
 }

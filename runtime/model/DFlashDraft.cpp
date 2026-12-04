@@ -190,7 +190,7 @@ const ops::Projection &DFlashDraft::head(ops::DraftVocabulary vocabulary) const 
 
 void DFlashDraft::addSelection(metal::CommandGraph &graph, const ops::DraftSelectorBuffers &buffers,
                                const DFlashDraftStep &step) const {
-  selector_.add(graph, buffers, {weights_.predecessorCodebook, weights_.successorCodebook}, step.vocabulary,
+  selector_.add(graph, buffers, {weights_.predecessorCodebook, weights_.successorCodebook, true}, step.vocabulary,
                 head(step.vocabulary).outputSize, step.lanes,
                 operators_.draftSelectorShards(static_cast<uint32_t>(step.lanes.size())), finish_.softcap);
 }
@@ -490,11 +490,11 @@ DFlashDraftWeights loadDFlashDraftWeights(metal::MetalBackend &backend,
     result.finalNorm = readNorm(file, layout.hiddenSize, false, "final-norm");
     result.selectorProjection = readBlockProjection(
         file, layout.selectorRank, layout.hiddenSize, "selector");
+    // Codebooks are quantized to Q8_0 (34 bytes per 32-element block).
+    const uint64_t codebookRowBytes = checkedMultiply<WeightStoreError>(
+        layout.selectorRank / 32u, 34u, "draft codebook row bytes");
     const uint64_t codebookBytes = checkedMultiply<WeightStoreError>(
-        checkedMultiply<WeightStoreError>(layout.vocabularySize,
-                                          layout.selectorRank,
-                                          "draft codebook elements"),
-        kBFloat16Bytes, "draft codebook bytes");
+        layout.vocabularySize, codebookRowBytes, "draft codebook bytes");
     result.predecessorCodebook =
         file.section(codebookBytes, "predecessor-codebook");
     result.successorCodebook =

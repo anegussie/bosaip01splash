@@ -693,7 +693,7 @@ void combineConvolutionTest(MetalBackend &backend, bool exact) {
                       tapeBefore = sentinels(size_t{rows} * state.stride);
     CommandGraph before;
     before.add("moe_combine", {expertBuffer, routeBuffer, weightBuffer, sumBuffer, combined}, params,
-               {rows, channels / 256, 1});
+               {rows, channels / 256, 1}, {64, 1, 1});
     ops::ShortConvolution::addConvolution(before, {combined, taps, {}, 0, residual, outputBefore}, shape,
                                           ops::ShortConvOutput::RoundedSum, in, {}, state, layout, layoutRows, {},
                                           treeBuffer, tapeBefore);
