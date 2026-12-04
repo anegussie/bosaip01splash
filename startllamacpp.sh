@@ -50,6 +50,18 @@ SPLASH_BONSAI_ALIAS="bonsai-27b-splash"
 SPLASH_BONSAI_DISPLAY_NAME="Ternary Bonsai 2 27B PTQ1_0 via Splash (non-thinking, int8 KV)"
 SPLASH_HERETIC_MODEL="${SPLASH_HERETIC_MODEL:-$HOME/.cache/huggingface/hub/models--prism-ml--Ternary-Bonsai-2-27B-gguf/snapshots/b072e1d3b35a0a630cece372c2127528e0994386/Ternary-Bonsai-2-27B-Uncensored-Heretic-PTQ1_0.gguf}"
 SPLASH_HERETIC_CACHE_DIR="${SPLASH_HERETIC_CACHE_DIR:-$HOME/Library/Caches/Splash/bonsai-option16}"
+# Qwen4-35B uses the separate upstream build with native Qwen4 support.
+SPLASH_QWEN4_BIN="${SPLASH_QWEN4_BIN:-$HOME/splash/qwen4-option27/splash}"
+SPLASH_QWEN4_MODEL_ID="unsloth/Qwen4-35B-A3B-GGUF:UD-IQ3_XXS"
+SPLASH_QWEN4_REVISION="85a51187d937d87d799be9a10fa30732ee31432c"
+SPLASH_QWEN4_DRAFT="RadixArk/Qwen4-35B-A3B-Dflash2"
+SPLASH_QWEN4_DRAFT_REVISION="cb9d9b21871526620506c9a6fb4d3f5ffff1bdc7"
+SPLASH_QWEN4_ALIAS="qwen4-35b-a3b-iq3-xxs-splash"
+SPLASH_QWEN4_MAX_CONTEXT="${SPLASH_QWEN4_MAX_CONTEXT:-auto}"
+SPLASH_QWEN4_MAX_MEMORY="${SPLASH_QWEN4_MAX_MEMORY:-9G}"
+SPLASH_QWEN4_EXPERT_MEMORY="${SPLASH_QWEN4_EXPERT_MEMORY:-auto}"
+SPLASH_QWEN4_MAX_CACHE_DISK="${SPLASH_QWEN4_MAX_CACHE_DISK:-3G}"
+SPLASH_QWEN4_CACHE_DIR="${SPLASH_QWEN4_CACHE_DIR:-$HOME/Library/Caches/Splash/qwen4-option27-iq3-xxs}"
 SPLASH_QWEN36_MODEL_ID="unsloth/Qwen3.6-35B-A3B-GGUF:UD-Q2_K_XL"
 SPLASH_QWEN36_MAX_CONTEXT="${SPLASH_QWEN36_MAX_CONTEXT:-24K}"
 SPLASH_QWEN36_OPENCODE_CONTEXT="${SPLASH_QWEN36_OPENCODE_CONTEXT:-auto}"
@@ -353,6 +365,9 @@ print_models() {
   echo "25) Inkling 2 Mini UD-IQ3_XXS - Splash Metal (text only)"
   echo "   ${INKLING25_CONTEXT}-token context | ${INKLING25_OUTPUT} output tokens | one request | reasoning ${INKLING25_REASONING}"
   echo "   Source: ${INKLING25_REPO} / ${INKLING25_FILENAME} | 11.66 GB"
+  echo "27) Qwen4-35B-A3B UD-IQ3_XXS - Splash Metal (text only)"
+  echo "   ${SPLASH_QWEN4_MAX_CONTEXT} context tokens | ${SPLASH_QWEN4_MAX_MEMORY} Metal cap | SSD expert and n-gram streaming | one request"
+  echo "   Source: ${SPLASH_QWEN4_MODEL_ID} | two GGUF shards and DFlash2 draft, 29.53 GB"
 
 }
 
@@ -1297,7 +1312,7 @@ usage() {
 Usage:
   startllamacpp.sh                  Select a model, or choose 9 to stop serving
   startllamacpp.sh --watch [1-7|10] Start a watchdog-managed server
-  startllamacpp.sh --direct [1-8|10|14|15|16|17|18|19|20|21|24|25] Start the selected server without the watchdog
+  startllamacpp.sh --direct [1-8|10|14|15|16|17|18|19|20|21|24|25|27] Start the selected server without the watchdog
   startllamacpp.sh --hermes [1-7]  Start a model and its matching Hermes profile
   startllamacpp.sh --list           List model choices
 
@@ -1359,32 +1374,32 @@ if (( DIRECT_LAUNCH == 1 || HERMES_LAUNCH == 1 )) && [[ -n "$DIRECT_CHOICE" ]]; 
   choice="$DIRECT_CHOICE"
 else
   print_models
-  if ! read -r -p "Enter choice (1-10, 14-21, 24-25; 9 stops): " choice; then
+  if ! read -r -p "Enter choice (1-10, 14-21, 24-25, 27; 9 stops): " choice; then
     echo "No model choice received." >&2
     exit 2
   fi
 fi
 
 case "$choice" in
-  1|2|3|4|5|6|7|8|10|14|15|16|17|18|19|20|21|24|25) ;;
+  1|2|3|4|5|6|7|8|10|14|15|16|17|18|19|20|21|24|25|27) ;;
   9)
     stop_llamacpp
     exit $?
     ;;
   *)
-    echo "Invalid choice: $choice (expected 1-10, 14-21 or 24-25; 9 stops)." >&2
+    echo "Invalid choice: $choice (expected 1-10, 14-21, 24-25, or 27; 9 stops)." >&2
     exit 2
     ;;
 esac
 
-if [[ "$choice" == "8" || "$choice" == "10" || "$choice" == "14" || "$choice" == "15" || "$choice" == "16" || "$choice" == "17" || "$choice" == "18" || "$choice" == "19" || "$choice" == "20" || "$choice" == "21" || "$choice" == "24" || "$choice" == "25" ]]; then
+if [[ "$choice" == "27" || "$choice" == "8" || "$choice" == "10" || "$choice" == "14" || "$choice" == "15" || "$choice" == "16" || "$choice" == "17" || "$choice" == "18" || "$choice" == "19" || "$choice" == "20" || "$choice" == "21" || "$choice" == "24" || "$choice" == "25" ]]; then
   if (( HERMES_LAUNCH == 1 )); then
-    echo "Options 8, 10, 14-21 and 24-25 do not use hermeslocal profiles; run them from the interactive menu or with --direct." >&2
+    echo "Options 8, 10, 14-21, 24-25, and 27 do not use hermeslocal profiles; run them from the interactive menu or with --direct." >&2
     exit 2
   fi
   # Keep the reasoning-only profile direct; MTP option 10 is supervised by the
   # watchdog unless the caller explicitly requests --direct.
-  if [[ "$choice" == "8" || "$choice" == "14" || "$choice" == "15" || "$choice" == "16" || "$choice" == "17" || "$choice" == "18" || "$choice" == "19" || "$choice" == "20" || "$choice" == "21" || "$choice" == "24" || "$choice" == "25" ]]; then
+  if [[ "$choice" == "27" || "$choice" == "8" || "$choice" == "14" || "$choice" == "15" || "$choice" == "16" || "$choice" == "17" || "$choice" == "18" || "$choice" == "19" || "$choice" == "20" || "$choice" == "21" || "$choice" == "24" || "$choice" == "25" ]]; then
     DIRECT_LAUNCH=1
   fi
 fi
@@ -1398,6 +1413,35 @@ if (( DIRECT_LAUNCH == 0 )); then
 fi
 
 case "$choice" in
+  27)
+    if [[ ! -x "$SPLASH_QWEN4_BIN" ]]; then
+      echo "Option 27 needs a Qwen4-capable Splash executable. Set SPLASH_QWEN4_BIN (currently $SPLASH_QWEN4_BIN)." >&2
+      exit 1
+    fi
+    prepare_splash_run "$SPLASH_QWEN4_ALIAS" "$SPLASH_QWEN4_BIN"
+    splash_qwen4_monitor_pid=""
+    trap 'splash_stop_monitor "$splash_qwen4_monitor_pid"' EXIT
+    trap 'exit 130' INT
+    trap 'exit 143' TERM
+    if [[ -f "$HOME/monitorsplash.sh" ]]; then
+      LLAMA_HOST="$HOST" LLAMA_PORT="$PORT" SPLASH_MONITOR_QUIET=1 \
+        SPLASH_MONITOR_OWNER_PID="$$" SPLASH_MONITOR_RUN_LOG="$SPLASH_RUN_LOG" \
+        bash "$HOME/monitorsplash.sh" --record "${SPLASH_MONITOR_INTERVAL:-60}" >>"$SPLASH_RUN_LOG" 2>&1 &
+      splash_qwen4_monitor_pid=$!
+    fi
+    "$SPLASH_QWEN4_BIN" serve \
+      --model "$SPLASH_QWEN4_MODEL_ID" --revision "$SPLASH_QWEN4_REVISION" \
+      --draft-model "$SPLASH_QWEN4_DRAFT" --draft-revision "$SPLASH_QWEN4_DRAFT_REVISION" \
+      --served-model-name "$SPLASH_QWEN4_ALIAS" --announce-served-name --language-only \
+      --host "$HOST" --port "$PORT" --max-concurrent-requests 1 \
+      --max-context "$SPLASH_QWEN4_MAX_CONTEXT" --max-memory "$SPLASH_QWEN4_MAX_MEMORY" \
+      --kv-format int8 --default-reasoning-effort low \
+      --expert-memory "$SPLASH_QWEN4_EXPERT_MEMORY" \
+      --max-cache-disk "$SPLASH_QWEN4_MAX_CACHE_DISK" --persistent-cache --cache-dir "$SPLASH_QWEN4_CACHE_DIR" \
+      > >(tee -a "$SPLASH_RUN_LOG") 2>&1
+    exit 0
+    ;;
+
   25)
     if ! splash_uint_in_range "$INKLING25_CONTEXT" 1024 131072 ||
        ! splash_uint_in_range "$INKLING25_OUTPUT" 1 "$INKLING25_CONTEXT" ||

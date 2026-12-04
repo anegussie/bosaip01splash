@@ -7,6 +7,7 @@ STATUS_URL="http://${HOST}:${PORT}/status"
 LOG_DIR="${LLAMA_LOG_DIR:-$HOME/.local/state/llama-server}"
 SNAPSHOTS="$LOG_DIR/splash-status.jsonl"
 LATEST_LOG="$LOG_DIR/splash-latest.log"
+RUN_LOG="${SPLASH_MONITOR_RUN_LOG:-$LATEST_LOG}"
 PERFORMANCE="$LOG_DIR/splash-performance.jsonl"
 SUMMARY_INTERVAL="${SPLASH_SUMMARY_INTERVAL:-300}"
 SUMMARY_BASELINE='{}'
@@ -108,7 +109,8 @@ log_performance_summary() {
        completed:delta("completed"),failed:delta("failed"),cancelled:delta("cancelled"),
        cached_tokens:delta("cached_tokens")},
      lifetime:{pp_tokens_per_second:rate($b.pp_tokens;$b.pp_ms),
-       decode_tokens_per_second:rate($b.output_tokens;$b.decode_ms),completed:$b.completed,
+       decode_tokens_per_second:rate($b.output_tokens;$b.decode_ms),
+       prefill_tokens:$b.pp_tokens,output_tokens:$b.output_tokens,completed:$b.completed,
        kv_allocated_average_bytes:(if $kv.seconds > 0 then $kv.sum/$kv.seconds else null end),
        kv_average_sampled_seconds:$kv.seconds,
        kv_active_capacity_average_tokens:(if $kvt.seconds > 0 then $kvt.sum/$kvt.seconds else null end),
@@ -120,10 +122,10 @@ log_performance_summary() {
   timestamp="$(date -r "$(jq -r '.ts' <<< "$summary")" '+%Y-%m-%dT%H:%M:%S%z')" || return 1
   line="$(jq -r --arg timestamp "$timestamp" '
     def rate: if . == null then "idle" else "\((.*10|round)/10) tok/s" end;
-    "\($timestamp) ===== [PERF] Performance \(.interval_seconds)s (native): average since engine start PP=\(.lifetime.pp_tokens_per_second|rate) TPS=\(.lifetime.decode_tokens_per_second|rate); average KV allocated since monitoring began=\(if .lifetime.kv_allocated_average_bytes == null then "n/a" else "\((.lifetime.kv_allocated_average_bytes/1048576*10|round)/10) MiB" end) (sampled \(.lifetime.kv_average_sampled_seconds)s); average active KV page capacity=\(if .lifetime.kv_active_capacity_average_tokens == null then "n/a" else "\(.lifetime.kv_active_capacity_average_tokens|round) tokens" end) (sampled \(.lifetime.kv_token_average_sampled_seconds)s); interval counts: processed=\(.interval.prefill_tokens) generated=\(.interval.output_tokens) cached=\(.interval.cached_tokens // "n/a"); requests=\(.interval.completed // "n/a") failed=\(.interval.failed // "n/a") cancelled=\(.interval.cancelled // "n/a"); memory=\(.memory_pressure) thermal=\(.thermal_state); engine=\(.instance)/restart\(.restarts)"
+    "\($timestamp) ===== [PERF] Performance \(.interval_seconds)s (native): average since engine start PP=\(.lifetime.pp_tokens_per_second|rate) TPS=\(.lifetime.decode_tokens_per_second|rate); lifetime tokens: processed=\(.lifetime.prefill_tokens) generated=\(.lifetime.output_tokens); average KV allocated since monitoring began=\(if .lifetime.kv_allocated_average_bytes == null then "n/a" else "\((.lifetime.kv_allocated_average_bytes/1048576*10|round)/10) MiB" end) (sampled \(.lifetime.kv_average_sampled_seconds)s); average active KV page capacity=\(if .lifetime.kv_active_capacity_average_tokens == null then "n/a" else "\(.lifetime.kv_active_capacity_average_tokens|round) tokens" end) (sampled \(.lifetime.kv_token_average_sampled_seconds)s); interval counts: processed=\(.interval.prefill_tokens) generated=\(.interval.output_tokens) cached=\(.interval.cached_tokens // "n/a"); requests=\(.interval.completed // "n/a") failed=\(.interval.failed // "n/a") cancelled=\(.interval.cancelled // "n/a"); memory=\(.memory_pressure) thermal=\(.thermal_state); engine=\(.instance)/restart\(.restarts)"
   ' <<< "$summary")" || return 1
   printf '%s\n' "$summary" >> "$PERFORMANCE" || return 1
-  printf '%s\n' "$line" >> "$LATEST_LOG" || return 1
+  printf '%s\n' "$line" >> "$RUN_LOG" || return 1
   SUMMARY_BASELINE="$current"
   if [[ "${SPLASH_MONITOR_QUIET:-0}" != "1" ]]; then
     printf '%s\n' "$line"

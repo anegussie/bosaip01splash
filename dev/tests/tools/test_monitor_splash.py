@@ -145,6 +145,8 @@ class MonitorTests(unittest.TestCase):
         self.assertAlmostEqual(
             first["lifetime"]["pp_tokens_per_second"], 60100 / 20.1, places=6
         )
+        self.assertEqual(first["lifetime"]["prefill_tokens"], 60100)
+        self.assertEqual(first["lifetime"]["output_tokens"], 3010)
         self.assertIsNone(idle["interval"]["pp_tokens_per_second"])
         self.assertIsNone(idle["interval"]["decode_tokens_per_second"])
         log = (self.log / "splash-latest.log").read_text()
@@ -153,14 +155,21 @@ class MonitorTests(unittest.TestCase):
         self.assertEqual(
             log.count("average since engine start PP=2990 tok/s TPS=60.1 tok/s"), 2
         )
+        self.assertIn("lifetime tokens: processed=60100 generated=3010", log)
         self.assertIn("interval counts:", log)
         self.assertNotIn("interval average", log)
 
     def test_quiet_launcher_mirrors_one_summary_to_terminal_with_local_time(self):
         terminal = self.root / "terminal-output"
-        self.env.update(SPLASH_MONITOR_TTY=str(terminal), TZ="America/Toronto")
+        run_log = self.log / "pinned-run.log"
+        self.env.update(
+            SPLASH_MONITOR_TTY=str(terminal),
+            SPLASH_MONITOR_RUN_LOG=str(run_log),
+            TZ="America/Toronto",
+        )
         result = self.summary_steps([(1000, {}), (1300, {})])
-        log = (self.log / "splash-latest.log").read_text()
+        log = run_log.read_text()
+        self.assertFalse((self.log / "splash-latest.log").exists())
         self.assertEqual(result.stdout, "")
         self.assertEqual(terminal.read_text(), log)
         self.assertEqual(log.count("[PERF]"), 1)
