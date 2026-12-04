@@ -59,8 +59,16 @@ SPLASH_QWEN4_DRAFT_REVISION="cb9d9b21871526620506c9a6fb4d3f5ffff1bdc7"
 SPLASH_QWEN4_ALIAS="qwen4-35b-a3b-iq3-xxs-splash"
 SPLASH_QWEN4_MAX_CONTEXT="${SPLASH_QWEN4_MAX_CONTEXT:-auto}"
 SPLASH_QWEN4_MAX_MEMORY="${SPLASH_QWEN4_MAX_MEMORY:-9G}"
-SPLASH_QWEN4_EXPERT_MEMORY="${SPLASH_QWEN4_EXPERT_MEMORY:-auto}"
 SPLASH_QWEN4_MAX_CACHE_DISK="${SPLASH_QWEN4_MAX_CACHE_DISK:-3G}"
+# This split keeps the PLE cache at 198.5 MiB and resident KV above 128K.
+if [[ "$SPLASH_QWEN4_MAX_MEMORY" == 9G && "$SPLASH_QWEN4_MAX_CONTEXT" == auto &&
+      "$SPLASH_QWEN4_MAX_CACHE_DISK" == 3G &&
+      -z "${SPLASH_QWEN4_EXPERT_MEMORY:-}${SPLASH_QWEN4_PLE_MEMORY:-}" ]]; then
+  SPLASH_QWEN4_EXPERT_MEMORY=2368M
+  SPLASH_QWEN4_PLE_MEMORY=208142336
+fi
+SPLASH_QWEN4_EXPERT_MEMORY="${SPLASH_QWEN4_EXPERT_MEMORY:-auto}"
+SPLASH_QWEN4_PLE_MEMORY="${SPLASH_QWEN4_PLE_MEMORY:-auto}"
 SPLASH_QWEN4_CACHE_DIR="${SPLASH_QWEN4_CACHE_DIR:-$HOME/Library/Caches/Splash/qwen4-option27-iq3-xxs}"
 SPLASH_QWEN36_MODEL_ID="unsloth/Qwen3.6-35B-A3B-GGUF:UD-Q2_K_XL"
 SPLASH_QWEN36_MAX_CONTEXT="${SPLASH_QWEN36_MAX_CONTEXT:-24K}"
@@ -1436,7 +1444,7 @@ case "$choice" in
       --host "$HOST" --port "$PORT" --max-concurrent-requests 1 \
       --max-context "$SPLASH_QWEN4_MAX_CONTEXT" --max-memory "$SPLASH_QWEN4_MAX_MEMORY" \
       --kv-format int8 --default-reasoning-effort low \
-      --expert-memory "$SPLASH_QWEN4_EXPERT_MEMORY" \
+      --expert-memory "$SPLASH_QWEN4_EXPERT_MEMORY" --ple-memory "$SPLASH_QWEN4_PLE_MEMORY" \
       --max-cache-disk "$SPLASH_QWEN4_MAX_CACHE_DISK" --persistent-cache --cache-dir "$SPLASH_QWEN4_CACHE_DIR" \
       > >(tee -a "$SPLASH_RUN_LOG") 2>&1
     exit 0
