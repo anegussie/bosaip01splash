@@ -157,7 +157,8 @@ class MonitorTests(unittest.TestCase):
         )
         self.assertIn("lifetime tokens: processed=60100 generated=3010", log)
         self.assertIn("interval counts:", log)
-        self.assertNotIn("interval average", log)
+        self.assertIn("interval average PP=3000 tok/s TPS=60 tok/s", log)
+        self.assertIn("interval average PP=idle TPS=idle", log)
 
     def test_quiet_launcher_mirrors_one_summary_to_terminal_with_local_time(self):
         terminal = self.root / "terminal-output"
@@ -174,6 +175,7 @@ class MonitorTests(unittest.TestCase):
         self.assertEqual(terminal.read_text(), log)
         self.assertEqual(log.count("[PERF]"), 1)
         self.assertIn("1969-12-31T19:21:40-0500", log)
+        self.assertIn("interval average PP=idle TPS=idle", log)
         self.assertIn("average since engine start PP=1000 tok/s", log)
 
     def test_missing_terminal_does_not_interrupt_file_logging(self):

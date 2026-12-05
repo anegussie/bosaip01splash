@@ -22,7 +22,7 @@ client.
 | Setting | Default profile |
 | --- | --- |
 | Metal allocation cap | 9 GiB |
-| Persistent KV and prefix cache on SSD | 3 GiB |
+| Persistent KV and prefix cache on SSD | 8 GiB |
 | KV quantization | Symmetric INT8 |
 | Active requests | 1 |
 | Prefill chunks | 2,048 tokens |
@@ -36,8 +36,8 @@ the updated memory plan has **2,165 expert slots** (up from 1,752, **+23.6%**),
 **90,112 resident KV tokens** (above Pi's 73,728 compaction threshold, with SSD
 KV spill above that), **1,048,576 cached n-gram rows** (exceeding the 940,597
 rows used across a 2-hour live coding session with zero evictions), and
-**zero deficit** under the 9 GiB Metal cap with the full 3 GiB SSD quota
-(284,128 disk-bound server context when 3 GiB is free above the 10.0 GiB
+**zero deficit** under the 9 GiB Metal cap with the default 8 GiB SSD quota
+(up to 311,234 spilled-KV context when 8 GiB is free above the 10.0 GiB
 volume reserve, scaling down automatically if volume free space is tighter).
 The resident figure is a planner limit. Qwen4 also folds rolling decode reply
 checkpoints (`foldsState() == true`, permitted under `warning` memory pressure),
@@ -46,7 +46,7 @@ Check `/status` for the current limits and the KV mode of active requests.
 The persistent cache is stored under
 `~/Library/Caches/Splash/qwen4-option27-iq3-xxs`.
 
-The tuned expert and n-gram split applies to the default 9G Metal cap, 3G
+The tuned expert and n-gram split applies to the default 9G Metal cap, 8G
 SSD quota, and automatic context when both store sizes are unset. Use
 `SPLASH_QWEN4_EXPERT_MEMORY=auto SPLASH_QWEN4_PLE_MEMORY=auto` to reproduce
 the baseline allocation. Memory, SSD quota, and context overrides use
@@ -80,9 +80,17 @@ force more prefill.
 
 With `~/monitorsplash.sh` installed, option 27 starts it automatically. The
 monitor samples every 60 seconds and writes a `[PERF]` report every five
-minutes, starting five minutes after its first ready sample. PP is prefill
-throughput and TPS is decode throughput. Both are cumulative since engine
-startup, with separate interval token and request counts.
+minutes, starting five minutes after its first ready sample. Each `[PERF]`
+line reports both the five-minute interval average (`interval average PP=...
+TPS=...`, or `idle` when no tokens were processed/generated) and the
+cumulative average since engine startup (`average since engine start PP=...
+TPS=...`), along with lifetime and interval token/request counts.
+
+On short cached follow-up turns (`~100–800` uncached tokens), reported PP
+typically reads `~100–350 tok/s` even when TTFT stays around `~2 s`: with
+`2,165 / 10,240` experts resident (`21.1%`), each prefill chunk still streams
+`~8–11 GiB` of missing experts from SSD (`~1.9–2.4 s` floor), whereas
+multi-thousand-token prefills amortize that SSD cost and reach `~600+ tok/s`.
 
 ```bash
 rg -F '[PERF]' ~/.local/state/llama-server/qwen4-35b-a3b-iq3-xxs-splash-latest.log

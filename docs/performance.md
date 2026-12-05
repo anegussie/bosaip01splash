@@ -46,6 +46,8 @@ improved a 4-turn coding conversation benchmark (`reasoning_effort=none`,
 | `2880M / 198.5M` (reply folding active) | **47** / **0** | **0** | 2.18 / 2.96 / 2.64 | 497.4 | 20.69 | 68.23% | 29,689 / 5,620 |
 | **`3456M / 106.5M` (2,165 slots + reply folding)** | **47** / **0** | **0** | **1.98 / 2.04 / 2.00** | **628.6** (+34.8%) | **29.74** (+37.1%) | **72.92%** | **23,757** (-20%) / **2,979** (-47%) |
 
+A 56-request post-deploy live coding session on `3456M / 106.5M` confirmed **25.6 tok/s** decode (**71.6%** decode expert hit rate), **97.4%** prompt cache reuse, and only **2 / 56** `kv_without_state` stops. Lifetime prefill averaged **415.1 tok/s** (`~220–266 tok/s` across 5-minute intervals on short cached suffixes due to the `~1.9–2.4 s` / `8–11 GiB` per-chunk SSD expert streaming floor, and **606.5–608.9 tok/s** on ~27K-token prefills under `warning` memory pressure and `fair` thermal throttling). Following a fix in `Engine::checkpointReclaimable` / `Engine::reserveCaptures` so `HostPressure` on mid-command disposable checkpoints no longer bisects 8,192-token prefill groups (and raising the SSD quota to `8G`), an isolated `15,918`-token prefill under `warning` pressure and `nominal` thermals completed in **80** loads (2 groups, `0` `capture_cuts`, `22.65 GiB` read) at **1,026.1 tok/s** PP, with Turn 2 reusing `16,032` tokens in `572 ms` at **31.6 tok/s** decode.
+
 ## Option 20 Mac performance
 
 Updated November 5, 2026 from saved option-20 measurements and planning

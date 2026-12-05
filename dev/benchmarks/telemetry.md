@@ -12,19 +12,24 @@ are excluded.
 - Splash: the launcher exports `SPLASH_TELEMETRY_PATH` beside the timestamped
   profile log as `<profile>.log.jsonl`. Python server changes and this environment
   variable take effect on the next server launch.
-- Monitor: `~/.local/state/llama-server/splash-status.jsonl`, every 2 seconds
-  when launched by `startllamacpp.sh`. Failed probes go to
+- Monitor: `~/.local/state/llama-server/splash-status.jsonl`. Option 27
+  samples every 60 seconds. The shared launcher monitor for other Splash
+  profiles defaults to 2 seconds. Failed probes go to
   `splash-status-errors.jsonl`. The monitor can be replaced without restarting
   inference. `SPLASH_MONITOR_OWNER_PID` bounds a replacement monitor's lifetime.
 
-The maintained monitor is `dev/tools/monitorsplash.sh`, installed as
-`~/monitorsplash.sh` and `dev/tools/monitorsplash.sh`. Launcher sampling
+The maintained monitor is `dev/tools/monitorsplash.sh`, installed locally as
+`~/monitorsplash.sh` and mirrored in the runtime repository as
+`scripts/monitorsplash.sh`. Launcher sampling
 can be overridden with `SPLASH_MONITOR_INTERVAL` (positive integer seconds).
 
 Every five minutes the monitor also appends a `performance_summary` to
 `splash-performance.jsonl` and a readable `===== [PERF] Performance 300s (native)` line to
-`splash-latest.log` (the active profile log). The readable line shows PP/TPS
-since engine startup and labels the token and request counts as interval counts.
+`SPLASH_MONITOR_RUN_LOG` when the launcher sets it, or `splash-latest.log`
+otherwise. Option 27 sets that path to its timestamped run log. The readable
+line shows the five-minute interval average PP/TPS alongside engine-lifetime
+PP/TPS and cumulative processed and generated tokens.
+It labels the separate token and request deltas as interval counts.
 It also shows the time-weighted sampled average of allocated KV memory since
 monitoring began for the current engine, including free space in allocated pages.
 The previous valid sample is held until the next; stale, missing, or failed
@@ -34,11 +39,11 @@ The line also gives the time-weighted active KV page capacity in tokens,
 calculated from active pages times tokens per page, with its own sampled seconds.
 It is a page-level capacity estimate across the pool, including partly filled
 or shared pages; it is not an exact per-request filled context length.
-The JSON records both interval and engine lifetime PP/TPS, processed/generated/cached token counts, completed/failed/
-cancelled requests, and thermal/memory state. Rates are total native stage
-tokens divided by total stage elapsed time, not averages of request rates or
-tokens divided by five minutes of clock time. Engine lifetime includes startup
-warmup when included in native counters; it is not a production-only average.
+The JSON records both interval and engine lifetime PP/TPS, cumulative prefill
+and decode token counts, interval counts, and thermal and memory state. Rates
+divide total native stage tokens by total stage elapsed time. The monitor
+reads request counters from `/status.metrics`. The model lifetime timings in
+`/status.model_timing` have their own warmup scope.
 Quiet mode writes both files and suppresses stdout, which the launcher redirects
 to its log. Performance summaries are also mirrored directly to the launcher's
 terminal, discovered from the monitor's parent or `SPLASH_MONITOR_OWNER_PID`.
@@ -174,3 +179,10 @@ The installed five-minute monitor was also checked against live `/status`
 without submitting inference. Its readable average was displayed in the active
 launcher's terminal and verified in the profile log using local timestamps;
 the inference process and HTTP instance remained unchanged.
+
+On 2026-12-04, `dev/tools/monitorsplash.sh` (and `~/monitorsplash.sh`) was
+updated so the readable five-minute `[PERF]` line also displays `interval
+average PP=... TPS=...` alongside `average since engine start PP=... TPS=...`.
+All 10 tests in `dev/tests/tools/test_monitor_splash.py` passed, and the running
+option 27 background monitor was hot-swapped cleanly without restarting
+inference.

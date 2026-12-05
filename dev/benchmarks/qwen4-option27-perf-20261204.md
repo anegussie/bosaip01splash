@@ -144,3 +144,30 @@ completed, `0` errors) on `2880M` / `198.5 MiB` (`1,752` expert slots) showed:
   and `reply_state_cold=PASS` (`prompt=200 reply=102 captures=3 resumed_at=288 next_prompt=311 cold_top=830 hit_top=830 kl=0.000971037 bound=0.013`).
   *(Pre-existing spilled-KV retry failure at `model_runtime_oracle_test.mm:6922`
   reproduced identically with `foldsState() == false` and is unrelated.)*
+
+### Post-Deploy Live Session Check (2026-12-04 20:45–22:00, 56 Requests)
+Checked live `/status`, `splash-status.jsonl`, and `splash-performance.jsonl` on the deployed `3456M / 106.5M` profile (`instance c5bc6ab05d6de262b5f765d2`, port `1235`):
+- **Session totals & state folding:** `56` completed requests (`0` failed, `0` cancelled), **97.36%** prompt token reuse (`2,853,824 / 2,931,266` tokens), `1,172` checkpoint publications, `51` state captures, and only `2 / 56` `kv_without_state` stops (down from `88 / 93` before decode folding).
+- **Decode throughput:** **25.64 tok/s** (`37,328` output tokens in `1,455.6 s`, **71.62%** decode expert hit rate vs `65.29%` prior, `71.54%` draft acceptance, TTFT `p50 = 2.05 s`, `p95 = 3.37 s`).
+- **Prefill throughput (PP) behavior:**
+  - Lifetime PP **415.1 tok/s** (`77,442` uncached tokens in `186.5 s`). Recent 5-minute intervals measured **219.5–266.1 tok/s** on normal cached turns (`~485–528` uncached tok/req, TTFT `1.9–2.8 s`) and **578.2 tok/s** in the interval containing two ~27k-token prefills (request 25: `27,474` new tokens in `45.1 s` = **608.9 tok/s**; request 27: `26,699` new tokens in `44.0 s` = **606.5 tok/s**).
+  - With `2,165 / 10,240` resident experts (`21.1%`), 8-of-256 routing activates nearly every expert across all 40 layers even for short `120–800`-token suffixes, streaming `~8–11 GiB` from SSD per chunk (`588.2 GiB` across `78` chunks / `3,120` layer loads, `22.7%` prefill hit rate, `46.0 s` / `24.7%` of prefill wall time in `prefill.host_steps.work_ms`). Dividing small suffixes by that `~1.9–2.4 s` SSD floor yields lower per-token PP despite fast `~2 s` TTFT.
+  - Secondary host pressure during the `21:43–21:59` burst: `memory_pressure=warning`, `thermal=fair`, `host_headroom_bytes=0` (`1,309` denied reservations, `9,888` swapouts across `21:56–21:58`), and persistent disk cache near capacity (`3.09 / 3.22 GiB`, `7,116` blocks reclaimed).
+- **Telemetry update:** Added 5-minute `interval average PP=... TPS=...` to `dev/tools/monitorsplash.sh` and `~/monitorsplash.sh` (all 10 tests in `dev/tests/tools/test_monitor_splash.py` passing; live monitor hot-swapped without restarting inference).
+
+---
+
+## Pass 3: `capture_cuts` Prefill Group Fix & `8G` SSD Cache Verification
+
+### Root Cause & Engine Fixes (`qwen4-option27`, commit `2c5a05b3`)
+Under `MemoryPressure::Warning`, `Optional` checkpoint state captures failed with `HostPressure` and triggered `capture_cuts` inside `Engine::reserveCaptures()`, splitting 8,192-token streamed-expert prefill groups in half (`160` layer loads / `~36.5–37.0 GiB` read on 10K–14K prompts vs `80` loads) and cutting final commands at `promptReplayBoundary`:
+1. **`Engine::checkpointReclaimable()` (`runtime/engine/Engine.cpp`):** Now requires `cache_.stateResident(point.kvBlock)` so disk-only checkpoints do not falsely set `fromLane = true` (`Refusal::SettledOnce`) and bypass host-exemption retry for `promptReplayBoundary`.
+2. **`Engine::reserveCapture()` / `Engine::reserveCaptures()` (`runtime/engine/Engine.hpp`, `runtime/engine/EngineMemory.cpp`):** Added `Reservation::hostPressure` (`allocationFailure == metal::AllocationFailure::HostPressure`) and skipped mid-command disposable checkpoints (`kind == StateClass::Checkpoint && tokens < end && reservation.hostPressure`) rather than cutting streamed-expert prefill groups. Non-disposable boundaries, end-of-command captures, hard model denials, and `EngineBudget` limits keep existing behavior.
+3. **Launcher & disk quota:** Raised `SPLASH_QWEN4_MAX_CACHE_DISK` default from `3G` to `8G` in `startllamacpp.sh` (and `~/startllamacpp.sh`) after freeing ~78 GiB of disposable `build/` scratch directories (`11 GiB` → `89 GiB` free).
+
+### Verification
+- **Engine suites (`qwen4-option27`):** Added `testHostRefusedMidCommandCheckpointCutsNoGroup` in `dev/tests/engine/engine_memory_test.cpp`; `engine` (`526 passed, 0 failed`), `engine-cache`, `memory-governor`, and `engine-memory-plan` all passed.
+- **Isolated live test (port `1239`, temp cache, `3456M / 106.5M`, `8G` SSD quota, `memory_pressure=warning`, `thermal_state=nominal`, `reasoning_effort=none`):**
+  - Plan: `maximum_context_tokens = 311,234` (`bound = memory`, `kv_capacity_tokens = 90,112`, `deficit_bytes = 0`).
+  - **Turn 1 (`15,918` prompt tokens, `128` output):** **`1,026.1 tok/s`** native prefill (`15.51 s`, `TTFT = 15.71 s`), **`80` prefill loads** (2 prefill groups), **`22.65 GiB`** expert reads (`81.8 ms` `host_steps.work_ms`), **`0` `capture_cuts`**, `1` `replay_state_publications`, `26.91 tok/s` native decode.
+  - **Turn 2 (`16,068` input, `16,032` reused = `99.78%`, `34` output):** `0` `kv_without_state` (`state_source = memory`), **`0` `capture_cuts`**, `TTFT = 572.3 ms`, **`31.58 tok/s`** native decode.
