@@ -745,6 +745,10 @@ uint32_t Engine::reserveCaptures(Request &active, const BatchItem &item,
     }
     Reservation reservation = reserveCapture(active, kind, tokens, states.empty(), supersedes);
     if (!reservation.buffers) {
+      // Under host pressure, skip mid-command disposable checkpoints so they
+      // do not bisect streamed-expert prefill groups.
+      if (kind == StateClass::Checkpoint && tokens < end && reservation.hostPressure)
+        return true;
       if (reservation.fromLane)
         captures.push_back({tokens, false, true});
       return false;
@@ -883,6 +887,7 @@ Engine::Reservation Engine::reserveCapture(Request &active, StateClass kind, uin
   const ClaimSpec spec = stateClaim(active, kind, supersedes);
   const auto taken = allocate(attempt, spec, fromLane ? Refusal::SettledOnce : Refusal::Settled);
   result.fromLane = !result.buffers && fromLane;
+  result.hostPressure = !result.buffers && taken.admission.allocationFailure == metal::AllocationFailure::HostPressure;
   result.recycled = result.buffers && taken.freed;
   return result;
 }

@@ -595,6 +595,7 @@ private:
     std::shared_ptr<StateReservation> buffers;
     bool recycled = false;
     bool fromLane = false;
+    bool hostPressure = false;
   };
   struct Pending final {
     BatchPlan plan;

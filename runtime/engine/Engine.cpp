@@ -1388,8 +1388,10 @@ bool Engine::checkpointShared(const Request &active) const {
 
 bool Engine::checkpointReclaimable(const Request &active) const {
   // A pin keeps a state out of every victim choice, in either tier.
+  // Only a resident checkpoint holds RAM buffers a post-command retirement can recycle.
   const StateCheckpoint point = active.latestCheckpoint;
-  return point && cache_.checkpointState(point.kvBlock).publication == point.publication &&
+  return point && cache_.stateResident(point.kvBlock) &&
+         cache_.checkpointState(point.kvBlock).publication == point.publication &&
          !cache_.checkpointPinned(point);
 }
 

@@ -6378,6 +6378,42 @@ void testAHostRefusedReplayPointCutsNoCommand() {
   executor.commandTimed = {};
 }
 
+// Under host warning pressure, mid-command disposable checkpoints are skipped
+// instead of cutting a streamed-expert prefill group in half.
+void testHostRefusedMidCommandCheckpointCutsNoGroup() {
+  test::TestKvStorage storage(1024, 4096, 4);
+  KvPool pool(storage, 0);
+  engine::Cache resources(pool, nullptr, nullptr);
+  Executor executor(1);
+  test::commandShape(4 * model::ExecutionLimits::prefillTokenBudget, 1, true)(executor);
+  executor.time(test::passingTarget());
+  Events events;
+  GovernedHost host;
+  engine::Engine engine(host.connect({}), resources, executor, events);
+  guardReleases(storage, engine);
+  executor.reservationRoom = [&] {
+    executor.reservationFailure = host.reserve(State().bytes()).failure;
+    return executor.reservationFailure == metal::AllocationFailure::None;
+  };
+  host.setPressure(MemoryPressure::Warning);
+  std::vector<uint32_t> rows;
+  executor.commandTimed = [&](const BatchPlan &plan, const test::CommandTimes &) {
+    for (const BatchItem &item : plan.items)
+      if (plan.kind == WorkKind::Prefill && item.requestId == 1)
+        rows.push_back(item.tokenCount);
+  };
+  engine.submit(request(1, std::vector<uint32_t>(10970, 7)));
+  double now = 1;
+  tickUntil(engine, now, [&] { return idle(engine); }, "the request did not finish");
+  require(events.completedCount == 1 && events.failedCount == 0 && rows.size() == 2 &&
+              engine.snapshot().captureCuts == 0 && engine.snapshot().replayStatePublications == 1 &&
+              engine.snapshot().replayStatePublicationFailures == 0,
+          "a host-refused mid-command checkpoint cut a streamed prefill group: commands=" +
+              std::to_string(rows.size()) + ", cuts=" + std::to_string(engine.snapshot().captureCuts));
+  executor.reservationRoom = {};
+  executor.commandTimed = {};
+}
+
 // Priority preemption fires when memory, not width, is what a higher-priority start lacks: it takes the lower
 // lane's memory and runs first.
 void testMemoryNotWidthTriggersPriorityPreemption() {
@@ -6534,6 +6570,8 @@ std::span<const test::TestCase> memoryTests() {
       {"testConcurrencyLimitDoesNotEvictCache", testConcurrencyLimitDoesNotEvictCache},
       {"testHostPressureStillRecyclesLruStateForRefusedBuffers",
        testHostPressureStillRecyclesLruStateForRefusedBuffers},
+      {"testHostRefusedMidCommandCheckpointCutsNoGroup",
+       testHostRefusedMidCommandCheckpointCutsNoGroup},
       {"testRequestInServiceGrowsThroughTheHostPause", testRequestInServiceGrowsThroughTheHostPause},
       {"testAHostRefusedGrowthTakesOnlyWhatFreesNow", testAHostRefusedGrowthTakesOnlyWhatFreesNow},
       {"testFirstRequestStartsThroughTheHostPause", testFirstRequestStartsThroughTheHostPause},
