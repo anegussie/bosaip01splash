@@ -28,9 +28,9 @@ void requireShape(NgramShape shape) {
 uint32_t groups(uint32_t width) { return (width + kThreads - 1) / kThreads; }
 
 NgramEmbeddingParams ngramParams(NgramShape shape, uint32_t rows, bool writeHistory, bool tree = false,
-                                 uint32_t sequences = 0) {
+                                 uint32_t sequences = 0, uint32_t foldRows = 0) {
   return {rows, shape.hidden, shape.streams, shape.taps, shape.dilation, writeHistory ? 1u : 0u, tree ? 1u : 0u,
-          sequences};
+          sequences, foldRows};
 }
 
 // The bytes of `rows` rows of the streams' width, in bf16 (the convolution
@@ -136,6 +136,26 @@ void NgramEmbedding::addCommit(metal::CommandGraph &graph, metal::MetalBuffer co
              std::move(layout)},
             ngramParams(shape, rows.rows, true, false, rows.sequences),
             {shape.history(), groups(shape.width()), rows.sequences}, {kThreads, 1, 1});
+}
+
+void NgramEmbedding::addFold(metal::CommandGraph &graph, metal::MetalBuffer convolutionInput,
+                             metal::MetalBuffer historyIn, metal::MetalBuffer historyOut, metal::MetalBuffer path,
+                             NgramShape shape, metal::MetalBuffer layout, uint32_t stepRows, uint32_t pathRows) {
+  requireShape(shape);
+  if (!stepRows || !pathRows || pathRows > 32)
+    throw std::invalid_argument("invalid n-gram embedding fold");
+  requireBytes(convolutionInput, bfloat16Rows(shape, stepRows), "n-gram embedding convolution input");
+  requireBytes(historyIn, historyBytes(shape), "n-gram embedding history");
+  requireBytes(historyOut, historyBytes(shape), "n-gram embedding next history");
+  requireBytes(path, sizeof(uint32_t), "n-gram embedding accepted path");
+  requireBytes(layout, sizeof(SplashLaneRows), "n-gram embedding layout");
+  const auto in = laneBindings(std::span(&historyIn, 1)), out = laneBindings(std::span(&historyOut, 1));
+  graph.add("ngram_embedding_commit",
+            {std::move(convolutionInput), in[0], in[1], in[2], in[3], in[4], in[5], in[6], in[7],
+             out[0], out[1], out[2], out[3], out[4], out[5], out[6], out[7], std::move(path),
+             std::move(layout)},
+            ngramParams(shape, stepRows, true, false, 1, pathRows),
+            {shape.history(), groups(shape.width()), 1}, {kThreads, 1, 1});
 }
 
 void NgramEmbedding::addHash(metal::CommandGraph &graph, NgramHashBuffers buffers, NgramHashParams params,

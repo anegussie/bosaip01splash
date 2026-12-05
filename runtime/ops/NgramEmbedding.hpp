@@ -76,6 +76,12 @@ struct NgramEmbedding final {
                         std::span<const metal::MetalBuffer> historyIn, std::span<const metal::MetalBuffer> historyOut,
                         metal::MetalBuffer paths, NgramShape shape, metal::MetalBuffer layout,
                         const LayoutRows &rows);
+  // The history after the first `pathRows` rows of one lane's accepted path
+  // (`path`), a row mask of its verify block (`layout`, a SplashLaneRows of
+  // `stepRows`), when the lane retained at least `pathRows` rows.
+  static void addFold(metal::CommandGraph &graph, metal::MetalBuffer convolutionInput, metal::MetalBuffer historyIn,
+                      metal::MetalBuffer historyOut, metal::MetalBuffer path, NgramShape shape,
+                      metal::MetalBuffer layout, uint32_t stepRows, uint32_t pathRows);
   // The table rows of each lane's rows of a verify step (`step`) by the hash
   // `params` describes, whose lane count it sets.
   static void addHash(metal::CommandGraph &graph, NgramHashBuffers buffers, NgramHashParams params,

@@ -306,6 +306,16 @@ kernel void block_indexer_commit(device const bfloat *keys [[buffer(0)]],
                         anchor, end, tid);
 }
 
+// Clears every attention layer's pending keys of a folded state at a block
+// boundary, where no open block remains (threadgroup layer of kDimension).
+kernel void block_indexer_clear_pending(device bfloat *pending_out [[buffer(0)]],
+                                        uint2 group [[threadgroup_position_in_grid]],
+                                        uint tid [[thread_index_in_threadgroup]]) {
+  const ulong base = ulong(group.x) * kPending * kDimension;
+  for (uint slot = 0; slot < kPending; ++slot)
+    pending_out[base + ulong(slot) * kDimension + tid] = bfloat(0.0f);
+}
+
 // The score kernels' tiles: kScoreRows rows of a lane by kScoreBlocks blocks,
 // a threadgroup of kScoreThreads threads each. The tile's query heads and its
 // blocks' pooled keys are gathered into threadgroup memory, every head's dot

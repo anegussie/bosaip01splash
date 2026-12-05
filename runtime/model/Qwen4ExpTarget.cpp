@@ -10,6 +10,7 @@
 #include "ops/HyperConnection.hpp"
 #include "ops/NgramEmbedding.hpp"
 #include "ops/PageStorage.hpp"
+#include "ops/PagedKv.hpp"
 
 #include <algorithm>
 #include <stdexcept>
@@ -440,6 +441,22 @@ void Qwen4ExpTarget::addStateCommit(metal::CommandGraph &graph, QwenTargetCommit
                                        buffers.retainedRows, buffers.laneRows, std::span(positions).first(lanes),
                                        std::span(in).first(lanes), std::span(out).first(lanes),
                                        std::span(buffers.indexTables).first(lanes), buffers.indexLayerBytes});
+}
+
+void Qwen4ExpTarget::addStateFold(metal::CommandGraph &graph, QwenTargetFoldBuffers buffers, uint32_t rows,
+                                  const ops::StepRows &step) const {
+  static_assert(kv::kPageTokens % BLOCK_INDEXER_BLOCK == 0,
+                "decode state fold assumes page boundaries close every QSA block");
+  QwenTarget::addStateFold(graph, buffers, rows, step);
+  const ops::NgramShape shape = ngramShape(geometry_);
+  const Qwen4Scratch scratch = steps_.verifyScratch(step.rows);
+  ops::NgramEmbedding::addFold(graph, rowsOf<uint16_t>(scratch.pleConvolution, 0, step.rows, shape.width()),
+                               std::move(buffers.auxiliaryIn), buffers.foldAuxiliary,
+                               std::move(buffers.retainedRows), shape, std::move(buffers.laneRows), step.rows, rows);
+  if (geometry_.indexerPendingBytes()) {
+    const uint32_t layers = geometry_.kvLayout.attentionLayers;
+    ops::BlockIndexer::addClearPending(graph, steps_.qsaPending(buffers.foldAuxiliary, 0, layers), layers);
+  }
 }
 
 void Qwen4ExpTarget::addPleGather(metal::CommandGraph &graph, const Qwen4Scratch &scratch, uint32_t count) const {

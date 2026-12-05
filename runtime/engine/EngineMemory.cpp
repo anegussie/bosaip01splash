@@ -823,14 +823,14 @@ void Engine::reserveReplyCapture(Request &active, std::vector<StateCapture> &sta
     if (claims && lane.lane && !lane.finalized && lane.latestCheckpoint)
       if (std::optional<CompositeStateLease> pin = cache_.pinState(lane.latestCheckpoint.kvBlock))
         recoveryPoints.push_back(std::move(*pin));
+  ClaimSpec spec = stateClaim(active, StateClass::Checkpoint, supersedes);
+  spec.cls = ClaimClass::InService;
   std::shared_ptr<StateReservation> buffers;
-  static_cast<void>(allocate(
-      [&] {
-        metal::AllocationFailure refusal = metal::AllocationFailure::None;
-        buffers = model_.reserveState(active.request.id, page, refusal);
-        return StateBuffers{.ok = buffers != nullptr, .allocationFailure = refusal};
-      },
-      stateClaim(active, StateClass::Checkpoint, supersedes), claims ? Refusal::Settled : Refusal::SettledOnce));
+  static_cast<void>(allocate([&] {
+    metal::AllocationFailure refusal = metal::AllocationFailure::None;
+    buffers = model_.reserveState(active.request.id, page, refusal);
+    return StateBuffers{.ok = buffers != nullptr, .allocationFailure = refusal};
+  }, spec, claims ? Refusal::Settled : Refusal::SettledOnce));
   active.captureRefusedAt = claims && !buffers ? page : active.captureRefusedAt;
   if (buffers) {
     states.push_back({page, std::move(buffers)});

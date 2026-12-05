@@ -480,6 +480,27 @@ void pleTest(MetalBackend &backend) {
       }
     check(ok, "PLE commit: the history after " + std::to_string(retained) + " retained rows");
     check(okHistory, "PLE history: the history after a sequence's first " + std::to_string(retained) + " rows");
+    // Folding the first k <= retained rows matches addHistory for k rows; k > retained leaves historyOut untouched.
+    const uint32_t k = retained > 1 ? retained - 1 : 1;
+    MetalBuffer folded = scratch(backend, history * width * 2);
+    MetalBuffer guarded = upload(backend, std::vector<uint16_t>(history * width, 0x3c00u));
+    CommandGraph foldGraph;
+    ops::NgramEmbedding::addFold(foldGraph, conv, histIn, folded,
+                                 upload(backend, std::vector<uint32_t>{splash::test::chainPath(retained)}), shape,
+                                 laneRowsOf(backend, sequence), rows, k);
+    ops::NgramEmbedding::addFold(foldGraph, conv, histIn, guarded,
+                                 upload(backend, std::vector<uint32_t>{splash::test::chainPath(retained)}), shape,
+                                 laneRowsOf(backend, sequence), rows, retained + 1);
+    run(backend, foldGraph);
+    const auto gotFold = download<uint16_t>(folded, history * width);
+    const auto gotGuarded = download<uint16_t>(guarded, history * width);
+    bool okFold = true;
+    for (uint32_t j = 0; j < history; ++j)
+      for (uint32_t c = 0; c < width; ++c)
+        okFold &= f32(gotFold[j * width + c]) == input(int(k) - int(history) + int(j), c);
+    check(okFold, "PLE fold: first " + std::to_string(k) + " of " + std::to_string(retained) + " retained rows");
+    check(std::ranges::all_of(gotGuarded, [](uint16_t v) { return v == 0x3c00u; }),
+          "PLE fold guard: leaves history untouched when pathRows > retained");
   }
 }
 
@@ -562,6 +583,21 @@ void pleTreeTest(MetalBackend &backend, std::span<const uint32_t> parents, uint3
       for (uint32_t c = 0; c < width; ++c)
         ok &= f32(got[j * width + c]) == input(leaf, int(tree[leaf].depth) + 1 - int(history) + int(j), c);
     check(ok, scope + ": the history after the accepted path to row " + std::to_string(leaf));
+    const uint32_t retained = static_cast<uint32_t>(std::popcount(tree[leaf].ancestors));
+    const uint32_t partial = retained > 1 ? retained - 1 : 1;
+    MetalBuffer folded = scratch(backend, history * width * 2);
+    CommandGraph fold;
+    ops::NgramEmbedding::addFold(fold, convBuffer, histIn, folded,
+                                 upload(backend, std::vector<uint32_t>{tree[leaf].ancestors}), shape,
+                                 laneRowsOf(backend, block), rows, partial);
+    run(backend, fold);
+    const auto gotFold = download<uint16_t>(folded, history * width);
+    bool okFold = true;
+    for (uint32_t j = 0; j < history; ++j)
+      for (uint32_t c = 0; c < width; ++c)
+        okFold &= f32(gotFold[j * width + c]) == input(leaf, int(partial) - int(history) + int(j), c);
+    check(okFold, scope + ": folded history after first " + std::to_string(partial) + " rows to row " +
+                      std::to_string(leaf));
   }
 }
 
@@ -2251,6 +2287,17 @@ void pleExtentsTest(MetalBackend &backend) {
   check(refused.empty(), "PLE buffers at their extents, and each bf16 norm refused");
 }
 
+void qsaClearPendingTest(MetalBackend &backend) {
+  constexpr uint32_t layers = 5;
+  const MetalBuffer pending = upload(backend, std::vector<uint16_t>(layers * kQsaPendingBytes / 2, 0x3c00u));
+  CommandGraph graph;
+  ops::BlockIndexer::addClearPending(graph, pending, layers);
+  run(backend, graph);
+  const std::vector<uint16_t> got = download<uint16_t>(pending, layers * kQsaPendingBytes / 2);
+  check(std::ranges::all_of(got, [](uint16_t v) { return v == 0; }),
+        "QSA clear pending: zeros every layer's pending keys");
+}
+
 } // namespace
 
 int main(int argc, const char *argv[]) {
@@ -2325,6 +2372,7 @@ int main(int argc, const char *argv[]) {
         qsaScratchCoversWindow(backend);
         qsaRollbackTest(backend);
         qsaSelectRefusesNarrowScratch(backend);
+        qsaClearPendingTest(backend);
         streamMeanTest(backend);
         pleHashTest(backend);
         pleHashPackedLanes(backend);

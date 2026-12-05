@@ -166,6 +166,9 @@ struct BlockIndexer final {
   // the blocks the path's rows complete into each layer's index, and the
   // lane's pending keys of each layer after the path.
   static void addCommit(metal::CommandGraph &graph, const IndexerCommit &commit);
+  // Zeros `layers` layers' pending keys for a state folded at a block
+  // boundary (where every open block is empty).
+  static void addClearPending(metal::CommandGraph &graph, metal::MetalBuffer pendingOut, uint32_t layers);
 };
 
 } // namespace splash::ops

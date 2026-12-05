@@ -234,4 +234,10 @@ void BlockIndexer::addCommit(metal::CommandGraph &graph, const IndexerCommit &co
             params, {commit.layers, lanes, 1}, {BLOCK_INDEXER_DIMENSION, 1, 1});
 }
 
+void BlockIndexer::addClearPending(metal::CommandGraph &graph, metal::MetalBuffer pendingOut, uint32_t layers) {
+  if (!layers) throw std::invalid_argument("invalid indexer pending clear");
+  requireBytes(pendingOut, uint64_t{layers} * kPendingBytes, "indexer pending keys");
+  graph.add("block_indexer_clear_pending", {std::move(pendingOut)}, {layers, 1, 1}, {BLOCK_INDEXER_DIMENSION, 1, 1});
+}
+
 } // namespace splash::ops
