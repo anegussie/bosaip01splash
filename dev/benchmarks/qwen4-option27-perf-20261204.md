@@ -171,3 +171,14 @@ Under `MemoryPressure::Warning`, `Optional` checkpoint state captures failed wit
   - Plan: `maximum_context_tokens = 311,234` (`bound = memory`, `kv_capacity_tokens = 90,112`, `deficit_bytes = 0`).
   - **Turn 1 (`15,918` prompt tokens, `128` output):** **`1,026.1 tok/s`** native prefill (`15.51 s`, `TTFT = 15.71 s`), **`80` prefill loads** (2 prefill groups), **`22.65 GiB`** expert reads (`81.8 ms` `host_steps.work_ms`), **`0` `capture_cuts`**, `1` `replay_state_publications`, `26.91 tok/s` native decode.
   - **Turn 2 (`16,068` input, `16,032` reused = `99.78%`, `34` output):** `0` `kv_without_state` (`state_source = memory`), **`0` `capture_cuts`**, `TTFT = 572.3 ms`, **`31.58 tok/s`** native decode.
+
+### Full 5-Workload Benchmark (2026-12-05, Port 1236, `3456M / 106.5M / 8G`, Commit `2c5a05b3`)
+Same `3456M` expert / `106.5 MiB` PLE / `8G` SSD cache defaults (`build_id = src-4b17678f...`, `maximum_context_tokens = 311,234`, `deficit_bytes = 0`), temp cache dir, `temperature = 0`, and `reasoning_effort = none`. All 5 turns completed with `memory_pressure = warning`, `thermal_state = nominal`, and **`kv_without_state = 0`**:
+
+| Workload | Input tok | Reused tok | New PP tok | PP tok/s | Decode tok/s | TTFT s | Prefill loads | Prefill GiB | Decode hit % | Expert MB/out tok | `capture_cuts` |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Smoke cold | 723 | 0 | 723 | **358.1** | **27.0** | 2.09 | 40 | 11.12 | 77.0% | 152.5 | 0 |
+| Smoke replay | 723 | 704 | 19 | 43.3 | **32.7** | **0.44** | 40 | 2.54 | 79.9% | 124.1 | 0 |
+| **30K cold** | 29,825 | 0 | 29,825 | **997.5** | **29.5** | **30.11** | 160 | 45.52 | 70.5% | 148.8 | 0 |
+| **60K follow-up** | 59,610 | 29,792 | 29,818 | **861.7** | **30.6** | **34.72** | 200 | 49.36 | 69.1% | 145.5 | 1 |
+| **60K warm turn** | 60,144 | 60,096 | 48 | 64.1 | **27.5** | **0.76** | 40 | 3.15 | 68.3% | 165.0 | 0 |
