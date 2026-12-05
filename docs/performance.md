@@ -29,6 +29,23 @@ include read-ahead and repeated reads.
 [Dec 4 optimization report](../dev/benchmarks/qwen4-option27-perf-20261204.md) ·
 [Fixed-PLE trace notes](../dev/benchmarks/qwen4-option27-fixed-ple-20261204.md)
 
+A second December 4 pass addressed three bottlenecks observed across a 2-hour,
+93-request live coding session (`88.1%` decode wall time, `53.3%` of decode
+spent in streamed-expert host steps at a `65.3%` hit rate, `88/93` turns
+stopping prefix reuse at `kv_without_state` for `58,272` re-prefilled tokens,
+and `44.9%` n-gram row-cache utilization with `0` evictions). Enabling Qwen4
+decode state folding (`foldsState() == true`), allowing rolling reply
+checkpoints under `warning` memory pressure, and shifting `92` MiB from PLE +
+unused KV headroom into `--expert-memory` (`2880M` → `3456M`, `2,165` slots)
+improved a 4-turn coding conversation benchmark (`reasoning_effort=none`,
+`max_tokens=384`) as follows:
+
+| Profile (`9G` cap, `3G` SSD quota) | `ckpt_pub` / `kv_without_state` | `dedup_kv` | Turn 2–4 TTFT (s) | Prefill tok/s | Decode tok/s | Decode expert hit rate | Host `work` / `resume` ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `2880M / 198.5M` (reply folding blocked) | `0` / `3` | `1,024` | 2.47 / 3.41 / 3.31 | 466.3 | 21.70 | 66.62% | 29,575 / 5,191 |
+| `2880M / 198.5M` (reply folding active) | **47** / **0** | **0** | 2.18 / 2.96 / 2.64 | 497.4 | 20.69 | 68.23% | 29,689 / 5,620 |
+| **`3456M / 106.5M` (2,165 slots + reply folding)** | **47** / **0** | **0** | **1.98 / 2.04 / 2.00** | **628.6** (+34.8%) | **29.74** (+37.1%) | **72.92%** | **23,757** (-20%) / **2,979** (-47%) |
+
 ## Option 20 Mac performance
 
 Updated November 5, 2026 from saved option-20 measurements and planning

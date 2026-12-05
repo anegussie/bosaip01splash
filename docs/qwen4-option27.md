@@ -27,15 +27,21 @@ client.
 | Active requests | 1 |
 | Prefill chunks | 2,048 tokens |
 | Draft verification | `auto` |
-| Expert store | Requested 2,880 MiB, including staging |
-| N-gram table | 10.73 GiB on SSD, with a 198.5 MiB row cache |
+| Expert store | Requested 3,456 MiB, including staging |
+| N-gram table | 10.73 GiB on SSD, with a 106.5 MiB (`111,673,344` B, `1,048,576`-row) row cache |
 | Server context | `auto` |
 
-On the measured 16 GiB Mac (`qwen4-option27`, branch `option27-perf-20261204`,
-commit `3e2815cd`), the memory plan had **1,752 expert slots**,
-**139,249 resident KV tokens**, and **up to 284,128 tokens of advertised server
-context** with a full 3 GiB SSD quota (227,936 when only 2.4 GiB was available
-above the 10.0 GiB volume reserve). The resident figure is a planner limit.
+On the measured 16 GiB Mac (`qwen4-option27`, branch `option27-perf-20261204`),
+the updated memory plan has **2,165 expert slots** (up from 1,752, **+23.6%**),
+**90,112 resident KV tokens** (above Pi's 73,728 compaction threshold, with SSD
+KV spill above that), **1,048,576 cached n-gram rows** (exceeding the 940,597
+rows used across a 2-hour live coding session with zero evictions), and
+**zero deficit** under the 9 GiB Metal cap with the full 3 GiB SSD quota
+(284,128 disk-bound server context when 3 GiB is free above the 10.0 GiB
+volume reserve, scaling down automatically if volume free space is tighter).
+The resident figure is a planner limit. Qwen4 also folds rolling decode reply
+checkpoints (`foldsState() == true`, permitted under `warning` memory pressure),
+eliminating `kv_without_state` re-prefills across multi-turn replies.
 Check `/status` for the current limits and the KV mode of active requests.
 The persistent cache is stored under
 `~/Library/Caches/Splash/qwen4-option27-iq3-xxs`.
