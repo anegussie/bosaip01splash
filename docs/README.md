@@ -20,6 +20,10 @@ These documents run from using Splash to working on it:
   estimates with prefill and generation TPS, and how they were derived.
 - [Qwen4 launcher option 27](qwen4-option27.md): setup on a 16 GiB Mac, the
   expert and KV memory split, Pi and OpenCode defaults, and performance logs.
+- [Metal Kernel Optimizations & Architecture Tutorial](slides/kernel-optimizations.html):
+  interactive 54-slide deck & searchable codebase directory covering Splash's
+  5-layer stack, Metal register/INT8/MoE/GDN/QSA kernels, Option 27 Passes 1–3,
+  interactive simulators, live-log quiz, and Mac hardware scaling.
 
 Building from source needs Apple Silicon with macOS 26.4+, Xcode 26 or newer,
 Python 3.12–3.14, and a Metal 4 compiler with `uint4b_format` tensor support.
