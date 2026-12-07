@@ -138,7 +138,8 @@ struct SchedulerSnapshot final {
 // experts or whose leader has or may gain Index pages, holds up to the model's
 // command rows and runs in layer passes, contended or not: as many as the last
 // command's measured time at these rows and attention pairs takes of G, every
-// pass before any command was measured. Any other command runs whole: a chunk,
+// pass before any command was measured, or at one lane without G pass-splitting
+// (at most 48 layers per pass). Any other command runs whole: a chunk,
 // or while a lane of its priority or a higher one decodes (contended), the rows
 // the last command ran in G, never fewer than max(512, the model's least rows)
 // but where a layer's attention pairs bound them (cutRows). A lane joins with
@@ -230,11 +231,11 @@ public:
   void complete(const BatchPlan &plan, std::span<const StepResult> results,
                 const model::CommandSample &sample, double now);
   // The pass after `plan`, a completed pass before its command's last: it
-  // runs from the layer `plan` ended at. Once a pass of the command ran its
-  // heaviest attention layer, the layers left are split again into the
-  // fewest passes that fit in G at the time a layer of its heaviest pass so
-  // far took; until then, or where a pass was untimed, the planned passes
-  // stay.
+  // runs from the layer `plan` ended at. At more than one lane, once a pass of
+  // the command ran its heaviest attention layer, the layers left are split
+  // again into the fewest passes that fit in G at the time a layer of its
+  // heaviest pass so far took; until then, at one lane, or where a pass was
+  // untimed, the planned passes stay.
   [[nodiscard]] BatchPlan nextPass(const BatchPlan &plan) const;
   // The command between its passes was abandoned.
   void abandoned();
@@ -320,7 +321,8 @@ private:
   [[nodiscard]] uint64_t layerPairs(std::span<const model::PrefillLane> lanes) const;
   [[nodiscard]] bool withinPairs(std::span<const model::PrefillLane> lanes) const;
   // The passes of a command of `lanes` as its first pass runs: one but for a
-  // group; for a group the fewest whose every pass holds no more layers than
+  // group; at one lane, at most 48 layers per pass without G pass-splitting;
+  // otherwise for a group the fewest whose every pass holds no more layers than
   // fit in G at the time a layer of the last command's heaviest pass took,
   // scaled up by these rows and pairs where more, never down (a command's
   // fixed part does not shrink with its rows); every layer its own pass

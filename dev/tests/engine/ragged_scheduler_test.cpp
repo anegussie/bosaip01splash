@@ -1911,6 +1911,58 @@ void testPassesYieldToAHigherPriority() {
           "an abandoned command's lanes did not run its rows again from a first pass");
 }
 
+// At one lane (lanes == 1), no concurrent decoder can exist, so streamed-expert
+// groups skip decodeGapMilliseconds pass-splitting even after a slow turn and
+// cap passes at 48 layers per pass.
+void testSingleLaneStreamedGroupSkipsDecodeGapPasses() {
+  {
+    Sim sim(test::kM6FlashNextQ2, limits(4096, 48, 1, std::numeric_limits<uint64_t>::max(), 1));
+    sim.lane(1, 0, 20'000);
+    const BatchPlan first = sim.plan();
+    require(first.items[0].tokenCount == 4096 && first.passes == 1,
+            "a single-lane 48-layer group planned " + std::to_string(first.passes) + " passes");
+    sim.run(first);
+    sim.scheduler.cancel(1);
+    sim.scheduler.remove(1);
+    // Run a slow 300-row turn (above G = 500 ms) that would normally force many
+    // passes on a multi-lane scheduler, then verify the next 4K group stays 1 pass.
+    sim.lane(2, 8192, 300);
+    sim.sampled = [](model::CommandSample &sample, const BatchPlan &) { sample.wallMilliseconds = 3500.0; };
+    const BatchPlan turn = sim.plan();
+    require(turn.items[0].requestId == 2 && turn.items[0].tokenCount == 300 && turn.passes == 1,
+            "a single-lane 48-layer turn planned " + std::to_string(turn.passes) + " passes");
+    sim.run(turn);
+    sim.sampled = nullptr;
+    sim.scheduler.cancel(2);
+    sim.scheduler.remove(2);
+    sim.lane(3, 0, 20'000);
+    const BatchPlan next = sim.plan();
+    require(next.items[0].requestId == 3 && next.items[0].tokenCount == 4096 && next.passes == 1,
+            "a single-lane 48-layer group split into " + std::to_string(next.passes) + " passes after a slow turn");
+  }
+  {
+    test::TimingProfile deep = test::kM6FlashNextQ2;
+    deep.layers = 78;
+    Sim sim(deep, limits(4096, 78, 1, std::numeric_limits<uint64_t>::max(), 1));
+    sim.lane(1, 0, 20'000);
+    const BatchPlan first = sim.plan();
+    require(first.items[0].tokenCount == 4096 && first.passes == 2,
+            "a single-lane 78-layer group planned " + std::to_string(first.passes) + " passes");
+    // Pass 0 takes well over G with attended=true; nextPass must still keep passes == 2.
+    sim.sampled = [](model::CommandSample &sample, const BatchPlan &) {
+      sample.wallMilliseconds = 5000.0;
+      sample.work.layerAttentionPairs = 1;
+      sample.work.attentionPairs = 1;
+    };
+    sim.run(first);
+    require(sim.passes.has_value() && sim.passes->plan.pass == 1 && sim.passes->plan.passes == 2 &&
+                sim.passes->plan.layer == 39,
+            "nextPass re-split a single-lane 78-layer group after pass 0");
+    sim.run(sim.passes->plan);
+    require(!sim.passes.has_value(), "a 2-pass single-lane command did not finish after pass 1");
+  }
+}
+
 constexpr test::TestCase kTests[] = {
     {"testRealDecodeWidths", testRealDecodeWidths},
     {"testRejectedCommitCountsNothing", testRejectedCommitCountsNothing},
@@ -1976,6 +2028,7 @@ constexpr test::TestCase kTests[] = {
     {"testCommandBetweenPassesHoldsItsLanes", testCommandBetweenPassesHoldsItsLanes},
     {"testAnAbandonedCommandsRowsCountOnce", testAnAbandonedCommandsRowsCountOnce},
     {"testPassesYieldToAHigherPriority", testPassesYieldToAHigherPriority},
+    {"testSingleLaneStreamedGroupSkipsDecodeGapPasses", testSingleLaneStreamedGroupSkipsDecodeGapPasses},
 };
 
 } // namespace

@@ -14,6 +14,12 @@ constexpr uint32_t kMinimumPrefillRows = 64;
 // where more (the Neural Engine FFN split's least chunk): smaller cuts lose
 // prefill throughput (17% fewer rows a second on an M6 below 512 rows).
 constexpr uint32_t kFloorRows = 512;
+// At one lane (lanes <= 1) no concurrent decoder can exist, so splitting a
+// group by decodeGapMilliseconds only adds GPU/host resume boundaries without
+// protecting a decode gap. Capping a pass at 48 layers keeps event-step command
+// buffers safely under MetalBackend's kMaximumCommandBuffers (512): up to
+// 48 * 8 expert-store buffers + 12 * 2 spilled-KV buffers + 2 PLE + 1 <= 409.
+constexpr uint32_t kSingleLanePassLayers = 48;
 
 // A command excludes at most the lanes of a full batch: a linear search.
 bool listed(std::span<const uint64_t> ids, uint64_t id) noexcept {
@@ -476,6 +482,8 @@ uint32_t Scheduler::passesFor(std::span<const model::PrefillLane> lanes, bool gr
   if (!group)
     return 1;
   const uint32_t layers = config_.limits.maximumPasses;
+  if (config_.limits.lanes <= 1)
+    return (layers + kSingleLanePassLayers - 1) / kSingleLanePassLayers;
   if (!measured_)
     return layers;
   const double scale = std::max({1.0, double(rowsOf(lanes)) / measured_->rows,
@@ -496,7 +504,7 @@ BatchPlan Scheduler::nextPass(const BatchPlan &plan) const {
     throw std::logic_error("no pass follows the last");
   const uint32_t layers = config_.limits.maximumPasses;
   BatchPlan next = followingPass(plan, layers);
-  if (command_.timed && command_.attended)
+  if (config_.limits.lanes > 1 && command_.timed && command_.attended)
     next.passes = next.pass + passesOver(layers - next.layer, command_.layerMilliseconds);
   return next;
 }
