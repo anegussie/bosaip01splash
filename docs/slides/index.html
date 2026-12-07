@@ -35,7 +35,7 @@
   main{max-width:1120px;margin:0 auto;padding:36px 24px 64px}
   h1{font-size:38px;margin:0 0 8px}
   .sub{color:var(--dim);font-size:18px;margin:0 0 28px}
-  .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin:18px 0 32px}
+  .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin:18px 0 32px}
   .card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:20px;display:flex;flex-direction:column;justify-content:space-between;gap:14px}
   .card:hover{border-color:var(--acc)}
   .card-k{font-size:12px;text-transform:uppercase;letter-spacing:.5px;color:var(--acc);font-weight:650}
@@ -73,7 +73,7 @@
       <div>
         <div class="card-k">Deck 01 &middot; 54 Slides &middot; Master Reference</div>
         <h2>Metal Kernel Optimizations &amp; Architecture</h2>
-        <p>Start here for Splash's 5-layer stack, Qwen4 hybrid layer dataflow, tile ladder, GDN 2-row scan, MoE combine, <code>ExpertStore</code> staging, decode state folding, <code>capture_cuts</code>, and Mac hardware scaling.</p>
+        <p>Splash's 5-layer stack, Qwen4 hybrid layer dataflow, tile ladder, GDN 2-row scan, MoE combine, <code>ExpertStore</code> staging, decode state folding, <code>capture_cuts</code>, and Mac hardware scaling.</p>
         <div class="badges">
           <span class="badge lab">Lab: Tile Ladder</span>
           <span class="badge lab">Lab: 16-Down Walk</span>
@@ -89,13 +89,29 @@
 
     <article class="card">
       <div>
+        <div class="card-k">Workshop 01 &middot; 12 Slides &middot; Hands-On + Linear Algebra</div>
+        <h2>Write Your First Metal Kernel in Splash</h2>
+        <p>Step-by-step developer workflow paired with exact Linear Algebra alongside the code: dual-side ABI structs, RMSNorm &amp; GDN equations, <code>CommandGraph</code> C++ ops, fp64 oracle tests, and <code>decode-profile</code>.</p>
+        <div class="badges">
+          <span class="badge lab">Lab: 32 KiB TGM Occupancy</span>
+          <span class="badge">Linear Algebra + Code</span>
+          <span class="badge">7-Step PR Guide</span>
+        </div>
+      </div>
+      <div>
+        <a class="btn" href="metal-kernel-workshop.html">Open Kernel Workshop &rarr;</a>
+      </div>
+    </article>
+
+    <article class="card">
+      <div>
         <div class="card-k">Tutorial 02 &middot; 10 Slides &middot; Bit-Level + Roofline</div>
         <h2>Quantization Formats &amp; In-Register Decode</h2>
         <p>Inspect bit layouts inside <span class="mono">quant_formats.h</span>: <span class="mono">FmtIQ3XXS</span> parity signs, <span class="mono">FmtAF4G64</span> affine scales, <span class="mono">FmtQ4K</span> shift decoding, <span class="mono">FmtQ80</span> 34-byte blocks, and E4M3 FP8 bit-twiddling.</p>
         <div class="badges">
           <span class="badge lab">Lab: Bit Block Inspector</span>
           <span class="badge lab">Lab: Bandwidth Roofline</span>
-          <span class="badge">6 QuantKind Families</span>
+          <span class="badge">Dequant Equations</span>
         </div>
       </div>
       <div>
@@ -123,9 +139,9 @@
   <section class="order-box">
     <h2>Recommended Reading Order (100% Offline / <code>file://</code> Safe)</h2>
     <ol>
-      <li><b>New to Splash?</b> Open <a href="kernel-optimizations.html#4" style="color:var(--acc)">Deck 01 (Slides 4&ndash;7)</a> or pick a Guided Path on Slide 1, then run the live simulators on Slides 51&ndash;52.</li>
-      <li><b>Studying GPU kernels &amp; memory bandwidth?</b> Work through <b>Tutorial 02</b> (<a href="quantization-and-roofline-tutorial.html" style="color:var(--acc)">quantization-and-roofline-tutorial.html</a>) to see how zero-materialization dequant works at the bit level.</li>
-      <li><b>Working on speculative decode or 16 GB residency/caching?</b> Complete <b>Tutorials 03 &amp; 04</b> (<a href="speculative-and-memory-tutorial.html" style="color:var(--acc)">speculative-and-memory-tutorial.html</a>) and toggle <code>scan_</code> protection in the ARC Cache Simulator.</li>
+      <li><b>New to Splash?</b> Start with <a href="kernel-optimizations.html#4" style="color:var(--acc)">Deck 01 (Slides 4&ndash;7)</a> for Splash's 5-layer architecture &amp; Qwen4 layer flow.</li>
+      <li><b>Ready to write or modify a Metal kernel?</b> Follow <b>Workshop 01</b> (<a href="metal-kernel-workshop.html" style="color:var(--acc)">metal-kernel-workshop.html</a>) to connect the linear algebra directly to ABI headers, Metal SIMD shaders, C++ wrappers, and oracle tests.</li>
+      <li><b>Deep-diving bandwidth or residency?</b> Explore <b>Tutorial 02</b> (<a href="quantization-and-roofline-tutorial.html" style="color:var(--acc)">quantization-and-roofline-tutorial.html</a>) and <b>Tutorials 03 &amp; 04</b> (<a href="speculative-and-memory-tutorial.html" style="color:var(--acc)">speculative-and-memory-tutorial.html</a>).</li>
     </ol>
   </section>
 </main>

@@ -71,6 +71,10 @@
   .plain{background:rgba(63,185,80,.08);border:1px solid rgba(63,185,80,.30);border-left:4px solid var(--acc2);
     border-radius:8px;padding:8px 16px;margin:2px 0 12px;font-size:14px}
   .plain b{color:var(--acc2);text-transform:uppercase;letter-spacing:.4px;font-size:12px}
+  .math-box{background:rgba(247,120,186,.08);border:1px solid rgba(247,120,186,.32);border-left:4px solid var(--pink);
+    border-radius:8px;padding:8px 16px;margin:2px 0 12px;font-size:14px;color:var(--ink)}
+  .math-box b{color:var(--pink);text-transform:uppercase;letter-spacing:.4px;font-size:11.5px}
+  .eq{font-family:"SF Mono",Menlo,Consolas,monospace;color:var(--ink);font-size:13px}
   .src-strip{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:-8px 0 12px}
   .src-lbl{font-size:11px;text-transform:uppercase;letter-spacing:.4px;color:var(--dim)}
   .src-path,.src-sym,.src-test{font-family:"SF Mono",Menlo,monospace;font-size:11.5px;border-radius:6px;padding:2px 8px;border:1px solid var(--line)}
@@ -212,6 +216,7 @@ enum QuantKind : ushort {
   <h2>Bit Anatomy (I): <code>FmtIQ3XXS</code> (~3.06 bits/weight)</h2>
   <div class="src-strip"><span class="src-lbl">Code</span><span class="src-path">runtime/metal/kernels/common/quant_formats.h</span><span class="src-sym">FmtIQ3XXS / quant_signs7 / quant_chunk_signs7</span></div>
   <div class="why"><b>Why <code>IQ3_XXS</code> punches above 3 bits:</b> each 4-weight quad shares an 8-bit grid index (2 bits/weight effective index into a pre-trained Gaussian codebook <code>kIQ3XXSGrid</code>), while 8 signs pack into just <b>7 bits</b> because the 8th sign bit is recovered from even popcount parity!</div>
+  <div class="math-box"><b>Dequantization Algebra:</b> <span class="eq">w<sub>i</sub> = (&minus;1)<sup>sign<sub>i</sub></sup> &middot; g<sub>grid[i/4], i mod 4</sub> &middot; [d &middot; (1 + 2 &middot; sc<sub>4b</sub>) / 4]</span>, where <span class="eq">sign<sub>7</sub> = &bigoplus;<sub>b=0..6</sub> sign<sub>b</sub></span>.</div>
   <svg viewBox="0 0 880 86" width="100%" aria-label="IQ3_XXS plane layout" style="background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px;margin-bottom:10px">
     <rect x="16" y="16" width="320" height="52" rx="6" fill="#0d1117" stroke="#58a6ff"/>
     <text x="176" y="38" fill="#58a6ff" font-size="12" font-weight="700" text-anchor="middle">plane0: uint2 (8 bytes = 8 grid bytes)</text>
@@ -243,6 +248,7 @@ struct FmtIQ3XXS {
   <h2>Bit Anatomy (II): MLX <code>FmtAF4G64</code> &amp; <code>quant_k4_coef</code></h2>
   <div class="src-strip"><span class="src-lbl">Code</span><span class="src-path">runtime/metal/kernels/common/quant_formats.h</span><span class="src-sym">FmtAffine / quant_k4_coef</span></div>
   <div class="why"><b>Real Metal compiler insight in <code>quant_k4_coef</code>:</b> when decoding Q4_K / Q5_K headers, subgroup index <code>j</code> is runtime-varying across chunks. Indexing a local byte array by <code>j</code> caused register spills that cost <b>~8%</b> on Apple10 — pure bit-shifts eliminated it completely.</div>
+  <div class="math-box"><b>Affine &amp; Q4_K Dot Algebra:</b> <span class="eq">w<sub>i</sub> = s<sub>j</sub> &middot; q<sub>i</sub> + m<sub>j</sub></span> &rArr; inner product <span class="eq">&langle;x, w&rangle; = s<sub>j</sub>&langle;x, q&rangle; + m<sub>j</sub>(&Sigma;x<sub>i</sub>)</span> factors the offset sum once per 64-weight group!</div>
   <div class="pair">
     <div class="col">
       <p class="lab after"><code>FmtAffine&lt;Bits, Groups&gt;</code> (AF4G64 = 4b, 64 el/group)</p>
@@ -286,6 +292,7 @@ inline QuantCoef quant_k4_coef(uint4 hdr, ushort j) {
   <h2>Bit Anatomy (III): <code>FmtQ80</code> &amp; <code>quant_e4m3_pair</code> bit-twiddling</h2>
   <div class="src-strip"><span class="src-lbl">Code</span><span class="src-path">runtime/metal/kernels/common/quant_formats.h</span><span class="src-path">runtime/metal/kernels/decode/sampling.metal</span><span class="src-sym">FmtQ80 / quant_e4m3_pair</span></div>
   <div class="why"><b>Two clever tricks for 8-bit formats:</b> (1) Q8_0 (32 int8 codes + 2B half scale = 34 B) shrinks DFlash2 selector codebooks ~1.88&times; with near-zero accuracy loss; and (2) FP8 E4M3 weights convert two bytes at once into IEEE <code>half2</code> with just two bitwise shifts and zero lookup tables!</div>
+  <div class="math-box"><b>Floating Bit Algebra:</b> <span class="eq">w<sub>E4M3</sub> = (&minus;1)<sup>S</sup> &middot; 2<sup>E&minus;7</sup> &middot; (1 + M/8) = 2<sup>&minus;8</sup> &middot; [(&minus;1)<sup>S</sup> &middot; 2<sup>(E+8)&minus;15</sup> &middot; (1 + M&middot;2<sup>7</sup>/2<sup>10</sup>)]</span>, which is literally an IEEE-754 <code>half</code> scaled by <span class="eq">2<sup>&minus;8</sup></span>!</div>
   <div class="pair">
     <div class="col">
       <p class="lab after"><code>FmtQ80</code> (34 B per 32 weights)</p>

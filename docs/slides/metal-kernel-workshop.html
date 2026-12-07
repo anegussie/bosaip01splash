@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Splash - Metal Kernel &amp; Linear Algebra Workshop</title>
+<style>
+  :root{
+    --bg:#0d1117; --surface:#0f141c; --panel:#161b22; --ink:#e6edf3; --dim:#8b949e;
+    --acc:#58a6ff; --acc2:#3fb950; --warn:#d29922; --pink:#f778ba; --code:#c9d1d9;
+    --line:#30363d;
+  }
+  html[data-theme="light"]{
+    --bg:#ffffff; --surface:#f6f8fa; --panel:#eaeef2; --ink:#1f2328; --dim:#57606a;
+    --acc:#0969da; --acc2:#1a7f37; --warn:#9a6700; --pink:#bf3989; --code:#24292f;
+    --line:#d0d7de;
+  }
+  html[data-theme="light"] .topbar,
+  html[data-theme="light"] .navfoot{background:rgba(255,255,255,.94)}
+  html[data-theme="light"] .copy-btn{background:rgba(246,248,250,.92)}
+  html[data-theme="light"] svg rect[fill="#0d1117"]{fill:#ffffff}
+  html[data-theme="light"] svg text[fill="#e6edf3"]{fill:#1f2328}
+  html[data-theme="light"] svg text[fill="#c9d1d9"]{fill:#24292f}
+  html[data-theme="light"] svg text[fill="#8b949e"]{fill:#57606a}
+
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);
+    font:16px/1.45 -apple-system,"SF Pro Text","Segoe UI",Helvetica,Arial,sans-serif}
+  .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+  .topbar{position:fixed;top:0;left:0;right:0;z-index:20;height:48px;background:rgba(13,17,23,.92);backdrop-filter:blur(8px);
+    border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 20px}
+  .brand{display:flex;align-items:center;gap:10px;min-width:0}
+  .brand-title{font-size:14px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .pill{display:inline-flex;align-items:center;gap:6px;background:var(--panel);border:1px solid var(--line);
+    border-radius:999px;padding:2px 10px;font-size:12px;color:var(--acc);white-space:nowrap}
+  .top-actions{display:flex;align-items:center;gap:8px}
+  .btn{appearance:none;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:5px 11px;
+    font-size:13px;font-weight:550;cursor:pointer;display:inline-flex;align-items:center;gap:6px;line-height:1.2;text-decoration:none}
+  .btn:hover{border-color:var(--acc);color:var(--acc)}
+  .btn:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+  .btn:disabled{opacity:.42;cursor:not-allowed}
+  kbd{background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:1px 5px;font:11px/1.2 "SF Mono",Menlo,monospace;color:var(--dim)}
+
+  .deck{height:100%;padding-top:48px}
+  .slide{display:none;height:100%;padding:28px 60px 80px;overflow:auto;flex-direction:column}
+  .slide.on{display:flex}
+  body.reading-mode{height:auto;overflow:auto}
+  body.reading-mode .deck{height:auto;max-width:1120px;margin:0 auto;padding:64px 20px 88px}
+  body.reading-mode .slide{display:flex;height:auto;overflow:visible;background:var(--surface);border:1px solid var(--line);
+    border-radius:14px;padding:32px 38px;margin-bottom:28px;scroll-margin-top:64px}
+  body.reading-mode .slide::before{content:attr(data-slide-label);align-self:flex-start;margin-bottom:10px;font-size:12px;
+    font-weight:600;color:var(--dim);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:2px 10px}
+
+  h1{font-size:40px;margin:0 0 8px} h2{font-size:29px;margin:0 0 16px;color:var(--acc)} h3{font-size:19px;margin:12px 0 6px}
+  p,li{color:var(--code)} ul,ol{margin:6px 0;padding-left:22px} li{margin:4px 0}
+  .sub{color:var(--dim);font-size:18px;margin-bottom:18px}
+  .cols{display:flex;gap:26px;flex:1;min-height:0} .col{flex:1;min-width:0}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 18px;margin:10px 0}
+  code,pre{font-family:"SF Mono",Menlo,Consolas,monospace;font-size:13px;color:var(--warn)}
+  pre{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 16px;overflow:auto;position:relative;margin:0}
+  .pre-wrap{position:relative}
+  .copy-btn{position:absolute;top:8px;right:8px;z-index:2;background:rgba(13,17,23,.85);color:var(--dim);border:1px solid var(--line);
+    border-radius:6px;padding:3px 8px;font-size:11px;cursor:pointer}
+  .copy-btn:hover,.copy-btn.copied{color:var(--acc2);border-color:var(--acc2)}
+  .why{background:rgba(88,166,255,.10);border:1px solid rgba(88,166,255,.35);border-left:4px solid var(--acc);
+    border-radius:8px;padding:10px 16px;margin:2px 0 12px;font-size:15px}
+  .why b{color:var(--acc);text-transform:uppercase;letter-spacing:.4px;font-size:12px}
+  .math-box{background:rgba(247,120,186,.08);border:1px solid rgba(247,120,186,.32);border-left:4px solid var(--pink);
+    border-radius:8px;padding:9px 16px;margin:2px 0 12px;font-size:14.5px;color:var(--ink)}
+  .math-box b{color:var(--pink);text-transform:uppercase;letter-spacing:.4px;font-size:11.5px}
+  .eq{font-family:"SF Mono",Menlo,Consolas,monospace;color:var(--ink);font-size:13.5px}
+  .src-strip{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:-8px 0 12px}
+  .src-lbl{font-size:11px;text-transform:uppercase;letter-spacing:.4px;color:var(--dim)}
+  .src-path,.src-test,.src-sym{font-family:"SF Mono",Menlo,monospace;font-size:11.5px;border-radius:6px;padding:2px 8px;border:1px solid var(--line)}
+  .src-path{background:rgba(88,166,255,.10);border-color:rgba(88,166,255,.32);color:var(--acc)}
+  .src-sym{background:rgba(63,185,80,.10);border-color:rgba(63,185,80,.32);color:var(--acc2)}
+  .src-test{background:rgba(210,153,34,.10);border-color:rgba(210,153,34,.32);color:var(--warn)}
+  table{border-collapse:collapse;width:100%}
+  th,td{border:1px solid var(--line);padding:6px 10px;text-align:left;font-size:14px}
+  th{background:var(--panel);color:var(--acc)}
+  .g{color:var(--acc2)} .w{color:var(--warn)} .k{color:var(--acc)} .d{color:var(--dim)} .mono{font-family:"SF Mono",Menlo,monospace}
+  .small{font-size:13.5px;color:var(--dim)} .center{align-items:center;justify-content:center;text-align:center}
+
+  .roadmap{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;max-width:880px;margin:18px auto 0;text-align:left}
+  .roadmap-item{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px;cursor:pointer;color:var(--ink);text-align:left}
+  .roadmap-item:hover{border-color:var(--acc)}
+  .roadmap-item .rm-k{font-size:11px;text-transform:uppercase;color:var(--acc);display:block}
+  .roadmap-item .rm-t{font-size:14px;font-weight:600;display:block}
+  .roadmap-item .rm-s{font-size:12px;color:var(--dim);display:block}
+
+  .lab-card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin:8px 0}
+  .lab-controls{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:8px 0 12px}
+  .lab-controls label{font-size:13px;color:var(--code);display:flex;align-items:center;gap:6px}
+  .lab-controls select,.lab-controls input{accent-color:var(--acc);background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:4px 8px}
+  .lab-output{background:var(--bg);border:1px solid var(--line);border-left:4px solid var(--acc2);border-radius:8px;padding:10px 14px;font-size:14px}
+  .metric-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0}
+  .metric-box{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+  .metric-box .ml{display:block;font-size:11px;text-transform:uppercase;color:var(--dim)}
+  .metric-box .mv{display:block;font-size:18px;font-weight:700;color:var(--acc2)}
+  .meter{height:18px;background:var(--bg);border:1px solid var(--line);border-radius:999px;overflow:hidden;margin:8px 0}
+  .meter-fill{height:100%;background:linear-gradient(90deg,var(--acc),var(--acc2));transition:width .2s}
+
+  dialog.toc-dialog{width:min(700px,94vw);max-height:84vh;padding:0;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink)}
+  dialog.toc-dialog::backdrop{background:rgba(1,4,9,.72);backdrop-filter:blur(4px)}
+  .toc-head{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--line)}
+  .toc-search{padding:10px 18px;border-bottom:1px solid var(--line);background:var(--panel)}
+  .toc-search input{width:100%;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+  .toc-list{padding:12px 18px;overflow:auto;max-height:60vh}
+  .toc-link{width:100%;text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 10px;color:var(--code);cursor:pointer;margin-bottom:6px;display:flex;gap:8px}
+  .toc-link:hover{border-color:var(--acc)}
+
+  .navfoot{position:fixed;bottom:0;left:0;right:0;z-index:20;background:rgba(13,17,23,.94);backdrop-filter:blur(8px);
+    border-top:1px solid var(--line);padding:8px 20px 10px;display:flex;align-items:center;justify-content:space-between}
+  .bar{position:fixed;bottom:0;left:0;height:3px;background:var(--acc);transition:width .2s;z-index:25}
+  @media (max-width:900px){.slide{padding:20px 18px 82px}.cols{flex-direction:column}.roadmap,.metric-row{grid-template-columns:1fr}.brand-title{display:none}}
+  @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-title">Workshop 01 &middot; Write a Metal Kernel + Linear Algebra</span>
+    <span class="pill" id="chapter-pill">Math &amp; ABI</span>
+  </div>
+  <div class="top-actions">
+    <a class="btn" href="index.html">&larr; Hub</a>
+    <button type="button" class="btn" id="toc-btn">Contents <kbd>T</kbd></button>
+    <button type="button" class="btn" id="mode-btn" aria-pressed="false">Reading Mode <kbd>M</kbd></button>
+    <button type="button" class="btn" id="theme-btn" aria-pressed="false">Light <kbd>L</kbd></button>
+  </div>
+</header>
+
+<dialog id="toc-dialog" class="toc-dialog" closedby="any" aria-labelledby="toc-title">
+  <div class="toc-head"><h2 id="toc-title" style="margin:0;font-size:18px">Workshop Contents</h2><form method="dialog"><button type="submit" class="btn">Close <kbd>Esc</kbd></button></form></div>
+  <div class="toc-search"><search><input type="search" id="toc-filter" placeholder="Filter slides (e.g. ABI, GDN, RMSNorm, CommandGraph, TGM)..."></search></div>
+  <nav class="toc-list" id="toc-list" aria-label="Slide list"></nav>
+</dialog>
+
+<main class="deck">
+
+<!-- 01 TITLE -->
+<section class="slide center">
+  <h1>Write Your First Metal Kernel in Splash</h1>
+  <p class="sub">Workshop 01: from exact linear algebra equations &rarr; dual-side ABI structs &rarr; vectorized Metal SIMD kernels &rarr; <code>CommandGraph</code> C++ wrappers &rarr; fp64 Metal oracle tests &amp; <code>decode-profile</code>.</p>
+  <div class="roadmap">
+    <button type="button" class="roadmap-item" data-jump="1"><span class="rm-k">Slides 2&ndash;3</span><span class="rm-t">Linear Algebra Dictionary &amp; Dual-Side ABI</span><span class="rm-s">Map equations to exact 36B ABI structs</span></button>
+    <button type="button" class="roadmap-item" data-jump="3"><span class="rm-k">Slides 4&ndash;6</span><span class="rm-t">Metal Shaders + Math + C++ CommandGraph</span><span class="rm-s">RMSNorm, 2-row GDN delta rule &amp; HyperConnection.cpp</span></button>
+    <button type="button" class="roadmap-item" data-jump="6"><span class="rm-k">Slides 7&ndash;9</span><span class="rm-t">Selection, Warmup, Oracle Tests &amp; A/B Gate</span><span class="rm-s">KernelSelection, qwen4_kernels_test.mm &amp; decode-profile</span></button>
+    <button type="button" class="roadmap-item" data-jump="9"><span class="rm-k">Slides 10&ndash;12</span><span class="rm-t">TGM Occupancy Lab, Cheat Sheet &amp; PR Checklist</span><span class="rm-s">Interactive 32 KiB Apple GPU budget calculator</span></button>
+  </div>
+</section>
+
+<!-- 02 LINEAR ALGEBRA DICTIONARY -->
+<section class="slide">
+  <h2>Linear Algebra Dictionary for Splash Kernels</h2>
+  <div class="src-strip"><span class="src-lbl">Docs &amp; Code</span><span class="src-path">docs/internals.md</span><span class="src-path">runtime/metal/kernels/common/quant_formats.h</span><span class="src-path">runtime/ops/KernelSelection.cpp</span></div>
+  <div class="why"><b>Every kernel is a hardware-shaped linear-algebra equation:</b> knowing the exact matrix shapes, inner reductions, and non-linearities tells you whether an operator is DRAM bandwidth-bound, reduction-bound, or compute/ALU-bound before you write a single line of Metal.</div>
+  <table>
+    <tr><th>Operator</th><th>Linear Algebra Equation &amp; Shapes</th><th>Bottleneck &amp; Metal Primitive</th></tr>
+    <tr><td><b>Decode GEMV</b> (<code>M&le;2</code>)</td><td><span class="eq">y = W&middot;x</span> &nbsp;(<code>W &isin; &Ropf;<sup>N&times;K</sup>, x &isin; &Ropf;<sup>K</sup></code>)</td><td>DRAM BW &rarr; register <code>simd_sum</code> column tile</td></tr>
+    <tr><td><b>Prefill / Verify GEMM</b></td><td><span class="eq">Y = X&middot;W<sup>T</sup></span> &nbsp;(<code>X &isin; &Ropf;<sup>M&times;K</sup></code>)</td><td>Tile reuse &rarr; TGM stage + Apple10 <code>matmul2d</code></td></tr>
+    <tr><td><b>Per-Stream RMSNorm</b></td><td><span class="eq">y<sub>s,i</sub> = x<sub>s,i</sub>&middot;(&Vert;x<sub>s</sub>&Vert;<sub>2</sub>/&radic;H)<sup>&minus;1</sup>&middot;&gamma;<sub>s,i</sub></span></td><td>Coalesced <code>float2</code> loads + fixed-order sum</td></tr>
+    <tr><td><b>GDN Rank-1 State Update</b></td><td><span class="eq">S<sub>t</sub> = d<sub>t</sub>S<sub>t&minus;1</sub> + &beta;<sub>t</sub>(v<sub>t</sub>&minus;d<sub>t</sub>S<sub>t&minus;1</sub>k<sub>t</sub>)k<sub>t</sub><sup>T</sup>; o<sub>t</sub> = S<sub>t</sub>q<sub>t</sub></span></td><td>Register <code>S &isin; &Ropf;<sup>128&times;128</sup></code> + 2-row <code>simd_shuffle_xor</code></td></tr>
+    <tr><td><b>Online Softmax Attn</b></td><td><span class="eq">m'=max(m,s); &ell;'=e<sup>m&minus;m'</sup>&ell;+&Sigma;e<sup>s&minus;m'</sup>; o'=e<sup>m&minus;m'</sup>o+P&middot;V</span></td><td>Paged 32-tok KV tiles + split-KV reduce</td></tr>
+    <tr><td><b>MoE Combine</b></td><td><span class="eq">y<sub>r</sub> = res<sub>r</sub> + &Sigma;<sub>e=0..K-1</sub> w<sub>r,e</sub> E<sub>g(r,e)</sub>(x<sub>r</sub>)</span></td><td>Strict fp32 summation order + <code>bfloat4</code> 4-way load</td></tr>
+    <tr><td><b>DFlash2 Bilinear Edge</b></td><td><span class="eq">Score(u,v) = &langle;(d<sub>u</sub>q<sub>u</sub>)&odot;h<sub>t</sub>, d<sub>v</sub>q<sub>v</sub>&rangle;</span></td><td>34 B Q8_0 codebook decode + <code>simd_sum</code></td></tr>
+  </table>
+</section>
+
+<!-- 03 STEP 1: ABI HEADER -->
+<section class="slide">
+  <h2>Step 1: Define the dual-side ABI struct (C++ &amp; Metal)</h2>
+  <div class="src-strip"><span class="src-lbl">Code</span><span class="src-path">runtime/metal/abi/NgramEmbedding.h</span><span class="src-path">runtime/metal/abi/HyperConnection.h</span><span class="src-sym">static_assert(sizeof(NgramEmbeddingParams) == 36)</span></div>
+  <div class="why"><b>Why dual-side headers matter:</b> Metal shaders and C++ op dispatchers share the exact same constant-buffer structs. Prefix every ABI struct with <code>static_assert(sizeof(...))</code> so field padding can never silently shift GPU reads out of alignment.</div>
+  <pre><span class="d">// runtime/metal/abi/NgramEmbedding.h (verbatim)</span>
+#ifdef __METAL_VERSION__
+#include &lt;metal_stdlib&gt;
+#else
+#include &lt;stdint.h&gt;
+#endif
+
+struct NgramEmbeddingParams {
+  uint32_t rows;          <span class="d">// M tokens in command batch</span>
+  uint32_t hidden;        <span class="d">// H channels per stream</span>
+  uint32_t streams;       <span class="d">// S parallel hyper-connection streams</span>
+  uint32_t taps;          <span class="d">// 1D causal conv filter length T</span>
+  uint32_t dilation;      <span class="d">// conv dilation &delta;</span>
+  uint32_t write_history; <span class="d">// emit ring history after sequence</span>
+  uint32_t tree;          <span class="d">// 1 if speculative VerifyTree ancestors apply</span>
+  uint32_t sequences;     <span class="d">// batch width</span>
+  uint32_t fold_rows;     <span class="d">// &gt; 0 when folding accepted verify path onto page</span>
+};
+
+static_assert(sizeof(NgramEmbeddingParams) == 36,
+              "n-gram embedding parameters are 36 bytes on both sides");</pre>
+</section>
+
+<!-- 04 STEP 2: VECTORIZED KERNEL + MATH -->
+<section class="slide">
+  <h2>Step 2: Write vectorized Metal + guard associativity</h2>
+  <div class="src-strip"><span class="src-lbl">Code</span><span class="src-path">runtime/metal/kernels/shared/hyper_connection.metal</span><span class="src-sym">hyper_connection_norm_loaded_2048</span></div>
+  <div class="math-box"><b>Linear Algebra (Per-Stream RMSNorm):</b> for each token row <span class="eq">r &isin; [0, M)</span> and stream <span class="eq">s &isin; {0,1,2,3}</span> of hidden width <span class="eq">H = 2048</span>:<br>
+  <span class="eq">&sigma;<sub>s</sub> = (&Sigma;<sub>i=0..H-1</sub> x<sub>r,s,i</sub><sup>2</sup>) / H + &epsilon;</span> &nbsp;&rarr;&nbsp; <span class="eq">y<sub>r,s,i</sub> = (x<sub>r,s,i</sub> &middot; &sigma;<sub>s</sub><sup>&minus;1/2</sup>) &middot; &gamma;<sub>s,i</sub></span> &nbsp;(accumulated in strict left-to-right pair order via <code>fp reassociate(off)</code>).</div>
+  <pre><span class="d">// runtime/metal/kernels/shared/hyper_connection.metal (Pass 1 commit 3e2815cd)</span>
+#pragma clang fp reassociate(off)
+const uint hidden2 = kNormHidden / 2, width2 = kStreams * hidden2;
+device const float2 *x = reinterpret_cast&lt;device const float2 *&gt;(streams) + ulong(row) * width2;
+float2 xs[kStreams][kNormPairs];
+for (uint s = 0; s &lt; kStreams; ++s)
+  for (uint i = 0; i &lt; kNormPairs; ++i)
+    xs[s][i] = x[s * hidden2 + tid + i * kRowThreads];
+float sums[kStreams] = {0.0f, 0.0f, 0.0f, 0.0f};
+for (uint s = 0; s &lt; kStreams; ++s)
+  for (uint i = 0; i &lt; kNormPairs; ++i) {
+    sums[s] += xs[s][i].x * xs[s][i].x; <span class="d">// Vectorized 64-bit loads,</span>
+    sums[s] += xs[s][i].y * xs[s][i].y; <span class="d">// exact scalar reduction order!</span>
+  }</pre>
+</section>
+
+<!-- 05 STEP 3: GDN REDUCTIONS + MATH -->
+<section class="slide">
+  <h2>Step 3: Map matrix recurrences onto SIMD shuffles</h2>
+  <div class="src-strip"><span class="src-lbl">Code</span><span class="src-path">runtime/metal/kernels/prefill/gdn.metal</span><span class="src-sym">gdn_scan_prefill_phase / simd_shuffle_xor</span><span class="src-test">dev/tests/engine/gdn_metal_test.mm</span></div>
+  <div class="math-box"><b>Linear Algebra (GDN Delta Rule on <span class="eq">S<sub>t</sub> &isin; &Ropf;<sup>128&times;128</sup></span>):</b> each token <span class="eq">t</span> applies decay <span class="eq">d<sub>t</sub></span>, projects memory <span class="eq">m<sub>t</sub> = S<sub>t</sub>k<sub>t</sub></span> (dot product across 128 cols = 8 lanes &times; 16 cols), updates <span class="eq">S<sub>t</sub> &larr; S<sub>t</sub> + &beta;<sub>t</sub>(v<sub>t</sub>&minus;m<sub>t</sub>)k<sub>t</sub><sup>T</sup></span>, and reads output <span class="eq">o<sub>t</sub> = S<sub>t</sub>q<sub>t</sub></span>. Holding <b>2 rows (<code>row0</code>, <code>row1</code>)</b> per lane reuses <span class="eq">k<sub>t</sub>, q<sub>t</sub></span> twice and overlaps shuffle latency!</div>
+  <pre><span class="d">// runtime/metal/kernels/prefill/gdn.metal (1 lane = 16 cols &times; 2 rows, 8 lanes/row)</span>
+for (uint c = 0; c &lt; Columns / 4; ++c) {
+  kv[c] = float4(key[c]);               <span class="d">// k_t[col..col+15] staged bf16 &rarr; fp32</span>
+  state0[c] *= d;  state1[c] *= d;      <span class="d">// S_t = d_t * S_{t-1} for row0 &amp; row1</span>
+  p0 = fma(state0[c], kv[c], p0);       <span class="d">// partial dot S[row0] &middot; k_t</span>
+  p1 = fma(state1[c], kv[c], p1);       <span class="d">// partial dot S[row1] &middot; k_t</span>
+}
+mem0 += simd_shuffle_xor(mem0, 1); mem1 += simd_shuffle_xor(mem1, 1);
+mem0 += simd_shuffle_xor(mem0, 2); mem1 += simd_shuffle_xor(mem1, 2);
+mem0 += simd_shuffle_xor(mem0, 4); mem1 += simd_shuffle_xor(mem1, 4);
+const float delta0 = (float(values[t * Rows + row0]) - mem0) * b; <span class="d">// &beta;_t(v_t - m_t)</span>
+const float delta1 = (float(values[t * Rows + row1]) - mem1) * b;</pre>
+</section>
+
+<!-- 06 STEP 4: C++ OP WRAPPER -->
+<section class="slide">
+  <h2>Step 4: Wire the C++ op onto <code>CommandGraph</code></h2>
+  <div class="src-strip"><span class="src-lbl">Code</span><span class="src-path">runtime/ops/HyperConnection.cpp</span><span class="src-path">runtime/ops/NgramEmbedding.cpp</span><span class="src-path">runtime/metal/CommandGraph.hpp</span></div>
+  <div class="why"><b>Strict host validation before GPU dispatch:</b> every op wrapper validates tensor extents with <code>requireBytes(...)</code> before appending to <code>metal::CommandGraph</code>. Out-of-bounds buffer slices fail loudly in C++ unit tests rather than corrupting Metal memory.</div>
+  <pre><span class="d">// runtime/ops/HyperConnection.cpp (verbatim excerpt)</span>
+void HyperConnection::addNorm(metal::CommandGraph &amp;graph, metal::MetalBuffer streams,
+    const NormWeights &amp;norm, metal::MetalBuffer inject, metal::MetalBuffer normalized,
+    metal::MetalBuffer weights, HyperShape shape, uint32_t rows) {
+  requireShape(shape);
+  requireBytes(streams, streamBytes(shape, rows), "hyper-connection streams");
+  requireBytes(norm.buffer, norm.bytes(shape.width()), "hyper-connection norm");
+  requireBytes(normalized, bfloat16Bytes(rows, shape.width()), "hyper-connection normalized");
+  const bool quarters = static_cast&lt;bool&gt;(inject) &amp;&amp; rows &lt;= HYPER_CONNECTION_NORM_QUARTER_ROWS;
+  graph.add(hyperNormKernel(quarters, shape.hidden), std::move(bindings),
+            hyperParams(shape, rows, static_cast&lt;bool&gt;(inject)),
+            {rows, 1, 1}, {quarters ? HYPER_CONNECTION_NORM_QUARTER_THREADS : kThreads, 1, 1});
+}</pre>
+</section>
+
+<!-- 07 STEP 5: SELECTION & WARMUP -->
+<section class="slide">
+  <h2>Step 5: Register selection rules, warmup &amp; golden hash</h2>
+  <div class="src-strip"><span class="src-lbl">Code</span><span class="src-path">runtime/ops/KernelSelection.cpp</span><span class="src-path">runtime/ops/ExecutionPlans.hpp</span><span class="src-path">runtime/engine/Bootstrap.mm</span><span class="src-test">dev/tests/engine/kernel_selection_golden.txt</span></div>
+  <div class="why"><b>If it's not warmed up and golden-pinned, it regresses silently:</b> new row-threshold or tile-variant rules go into <code>KernelSelection.cpp</code>, pre-compile at server start in <code>ServingRuntime::requireWarmup</code>, and lock all 15 Apple Silicon device classes in <code>kernel_selection_golden.txt</code>.</div>
+  <div class="cols">
+    <div class="col"><div class="panel"><h3>1. Calibrated Selection</h3><p class="small">Record empirical M-row crossovers per <code>DeviceClass</code> in <code>KernelSelection.cpp</code> — never approximate with hand-waved FLOP formulas.</p></div></div>
+    <div class="col"><div class="panel"><h3>2. Startup PSO Warmup</h3><p class="small"><code>Bootstrap.mm</code> compiles every reachable row class &amp; batch width during startup so requests never hit 50 ms JIT stalls.</p></div></div>
+    <div class="col"><div class="panel"><h3>3. Golden Hash Check</h3><p class="small"><code>dev/tests/engine/kernel_selection_test.cc</code> hashes the full selection matrix across all 15 GPU targets in CI.</p></div></div>
+  </div>
+</section>
+
+<!-- 08 STEP 6: ORACLE UNIT TEST -->
+<section class="slide">
+  <h2>Step 6: Verify bit-exactness against an fp64 Metal oracle</h2>
+  <div class="src-strip"><span class="src-lbl">Test</span><span class="src-test">dev/tests/engine/qwen4_kernels_test.mm</span><span class="src-test">dev/tests/engine/model_runtime_oracle_test.mm</span></div>
+  <div class="why"><b>Oracle pattern used across Splash tests:</b> compute the exact mathematical equation in <b>fp64 on the CPU</b> (using explicit round-to-nearest-even <code>bf16(float)</code>), run the actual Metal <code>CommandGraph</code> on test buffers, and assert both exact edge bounds (1 element short fails!) and numeric parity.</div>
+  <pre><span class="d">// dev/tests/engine/qwen4_kernels_test.mm (verbatim excerpt)</span>
+uint16_t bf16(float v) {
+  uint32_t bits; std::memcpy(&amp;bits, &amp;v, 4);
+  bits += 0x7FFF + ((bits &gt;&gt; 16) &amp; 1); <span class="d">// exact RNE rounding</span>
+  return uint16_t(bits &gt;&gt; 16);
+}
+template &lt;class T&gt; MetalBuffer upload(MetalBackend &amp;backend, const std::vector&lt;T&gt; &amp;values) {
+  MetalBuffer buffer = backend.allocateBuffer(
+      std::max&lt;uint64_t&gt;(values.size() * sizeof(T), 16), BufferStorage::Shared, "qwen4-test");
+  std::memcpy(buffer.contents(), values.data(), values.size() * sizeof(T));
+  return buffer;
+}</pre>
+</section>
+
+<!-- 09 STEP 7: PROFILING & A/B GATE -->
+<section class="slide">
+  <h2>Step 7: Measure with <code>decode-profile</code> &amp; gate on whole-system A/B</h2>
+  <div class="src-strip"><span class="src-lbl">Bench &amp; Tools</span><span class="src-path">dev/benchmarks/decode_profile.mm</span><span class="src-path">dev/benchmarks/qwen4-option27-perf-20261204.md</span></div>
+  <div class="why"><b>Microbenchmark wins don't auto-merge:</b> after editing a kernel, measure isolated GPU pipeline ms via <code>decode-profile</code> <em>and</em> full end-to-end 4-turn + 30K/60K serving throughput. Both `--activations auto` int8 and top-12 decode read-ahead won micro-tests and lost end-to-end — so both were reverted!</div>
+  <pre>make -C /Users/mymac/splash/qwen4-option27 -j8 \
+  build/engine-tests/decode-profile \
+  build/engine-tests/qwen4-kernels \
+  build/engine-tests/engine
+/Users/mymac/splash/qwen4-option27/build/engine-tests/qwen4-kernels
+/Users/mymac/splash/qwen4-option27/build/engine-tests/decode-profile</pre>
+</section>
+
+<!-- 10 LAB: TGM OCCUPANCY CALCULATOR -->
+<section class="slide">
+  <h2>Interactive Lab &middot; Apple GPU Threadgroup Memory (TGM) Calculator</h2>
+  <p class="sub">See why shrinking staged tensors from <code>fp32</code> (4B) to <code>bf16</code> (2B) or halving block rows keeps kernels inside Apple Silicon's 32 KiB fast TGM budget.</p>
+  <div class="lab-card">
+    <div class="lab-controls">
+      <label>HeadDim:
+        <select id="tgm-dim">
+          <option value="64">64</option>
+          <option value="128" selected>128 (Qwen4 GDN/QSA)</option>
+          <option value="256">256</option>
+        </select>
+      </label>
+      <label>Block Tokens:
+        <select id="tgm-blk">
+          <option value="8">8</option>
+          <option value="16" selected>16 (GdnScanBlock)</option>
+          <option value="32">32</option>
+        </select>
+      </label>
+      <label>State Rows:
+        <select id="tgm-rows">
+          <option value="16">16</option>
+          <option value="32" selected>32</option>
+          <option value="64">64</option>
+        </select>
+      </label>
+      <label>q/k/v Element:
+        <select id="tgm-el">
+          <option value="2" selected>bfloat16 (2 B &mdash; Pass 1)</option>
+          <option value="4">float32 (4 B &mdash; Before)</option>
+        </select>
+      </label>
+      <label><input type="checkbox" id="tgm-outstage" checked> Include <code>out_stage</code> (<code>bfloat4</code> coalesce)</label>
+    </div>
+    <div class="metric-row">
+      <div class="metric-box"><span class="ml">Total Threadgroup Bytes</span><span class="mv" id="tgm-tot">-</span></div>
+      <div class="metric-box"><span class="ml">vs 32 KiB Fast TGM Cap</span><span class="mv" id="tgm-pct">-</span></div>
+      <div class="metric-box"><span class="ml">Est. Concurrent TGs / Core</span><span class="mv" id="tgm-occ">-</span></div>
+    </div>
+    <div class="meter"><div class="meter-fill" id="tgm-meter" style="width:30%"></div></div>
+    <div class="lab-output" id="tgm-out"></div>
+  </div>
+</section>
+
+<!-- 11 MATH-TO-METAL CHEAT SHEET -->
+<section class="slide">
+  <h2>Linear Algebra &rarr; Metal Primitives Cheat Sheet</h2>
+  <table>
+    <tr><th>Mathematical Operation</th><th>Exact Splash Implementation Trick</th><th>File Path</th></tr>
+    <tr><td>Dot product <span class="eq">&langle;a, b&rangle;</span> across sub-row</td><td><code>fma(v0, v1, acc)</code> + <code>simd_shuffle_xor(s, 1/2/4)</code></td><td><code>runtime/metal/kernels/prefill/gdn.metal</code></td></tr>
+    <tr><td>Variance norm <span class="eq">&Sigma; x<sub>i</sub><sup>2</sup></span></td><td><code>float2</code> loads + <code>#pragma clang fp reassociate(off)</code></td><td><code>runtime/metal/kernels/shared/hyper_connection.metal</code></td></tr>
+    <tr><td>Tile matrix mult <span class="eq">X&middot;W<sup>T</sup></span></td><td>MPP <code>matmul2d</code> fed from 16-down-column TGM stage</td><td><code>runtime/metal/kernels/common/gguf_staged.h</code></td></tr>
+    <tr><td>Quantized affine <span class="eq">s&middot;q + z</span></td><td>Fold <span class="eq">z &Sigma; q<sub>x</sub></span> once/group in int8 prefill</td><td><code>runtime/metal/kernels/prefill/gguf_prefill_int8.metal</code></td></tr>
+    <tr><td>Sparse gather <span class="eq">X&#771; = P&middot;X</span></td><td>Cache <code>src_rows[64]</code> in TGM once, then <code>uint4</code> copy</td><td><code>runtime/metal/kernels/shared/moe.metal</code></td></tr>
+    <tr><td>Weighted sum <span class="eq">&Sigma; w<sub>e</sub> E<sub>e</sub></span></td><td>4-way parallel load + sequential fp32 accumulate</td><td><code>runtime/metal/kernels/shared/moe.metal</code></td></tr>
+    <tr><td>1D causal conv <span class="eq">&Sigma; &alpha;<sub>j</sub> x<sub>t&minus;j&delta;</sub></span></td><td><code>popcount(path)</code> bitmask + bounded <code>p.fold_rows</code></td><td><code>runtime/metal/kernels/shared/ngram_embedding.metal</code></td></tr>
+    <tr><td>Rank-1 state clear at block</td><td>Zero 4-key pending buffer at 32-tok page end</td><td><code>runtime/metal/kernels/shared/block_indexer.metal</code></td></tr>
+  </table>
+</section>
+
+<!-- 12 CHECKLIST -->
+<section class="slide">
+  <h2>Practitioner PR Checklist &amp; Next Tutorials</h2>
+  <div class="cols">
+    <div class="col">
+      <div class="panel">
+        <h3>Before you mark a kernel change done</h3>
+        <ol>
+          <li>Dual-side ABI struct has <code>static_assert(sizeof(...))</code>.</li>
+          <li>Reductions touching router/sums keep <code>#pragma clang fp reassociate(off)</code>.</li>
+          <li>C++ wrapper validates buffer byte sizes via <code>requireBytes</code>.</li>
+          <li>Threshold updates pass <code>kernel_selection_test.cc</code> golden hash.</li>
+          <li>fp64 Metal oracle test passes + edge bounds tested.</li>
+          <li>End-to-end 30K/60K + 4-turn A/B improves (not just micro-tests!).</li>
+        </ol>
+      </div>
+    </div>
+    <div class="col">
+      <h3>More in this interactive tutorial series</h3>
+      <ul>
+        <li><a href="index.html" style="color:var(--acc)">Splash Interactive Tutorial Hub</a></li>
+        <li><a href="kernel-optimizations.html" style="color:var(--acc)">Deck 01: 54-Slide Master Kernel &amp; Architecture Deck</a></li>
+        <li><a href="quantization-and-roofline-tutorial.html" style="color:var(--acc)">Tutorial 02: Quantization Formats &amp; Roofline</a></li>
+        <li><a href="speculative-and-memory-tutorial.html" style="color:var(--acc)">Tutorials 03 &amp; 04: DFlash2 Tree &amp; ARC Memory Governor</a></li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+</main>
+<div class="bar" id="bar"></div>
+<footer class="navfoot">
+  <div><button type="button" class="btn" id="prev-btn">&larr; Prev</button> <button type="button" class="btn" id="next-btn">Next &rarr;</button></div>
+  <div class="small"><span id="live-status" class="sr-only" aria-live="polite"></span>Slide <strong id="num">1</strong> of <span id="tot"></span></div>
+</footer>
+
+<script>
+(() => {
+  const slides = [...document.querySelectorAll('.slide')];
+  const tot = document.getElementById('tot'), num = document.getElementById('num'), bar = document.getElementById('bar');
+  const prevBtn = document.getElementById('prev-btn'), nextBtn = document.getElementById('next-btn');
+  const tocBtn = document.getElementById('toc-btn'), modeBtn = document.getElementById('mode-btn'), themeBtn = document.getElementById('theme-btn');
+  const tocDialog = document.getElementById('toc-dialog'), tocList = document.getElementById('toc-list'), tocFilter = document.getElementById('toc-filter');
+  const pill = document.getElementById('chapter-pill'), liveStatus = document.getElementById('live-status');
+  const chapters = [[0,'Math & ABI'],[3,'Metal Shaders & C++ Ops'],[6,'Selection, Oracle & Profiling'],[9,'TGM Lab & Checklist']];
+  let current = 0;
+
+  function chapterFor(i){ let c = chapters[0][1]; for(const [s,l] of chapters) if(i>=s) c=l; return c; }
+  function titleFor(s,i){ const h = s.querySelector('h1,h2'); return h ? h.textContent.trim() : `Slide ${i+1}`; }
+  slides.forEach((s,i)=>{ s.dataset.slideLabel = `Slide ${i+1} · ${chapterFor(i)}`; s.id = `slide-${i+1}`; });
+  tot.textContent = slides.length;
+
+  function show(n, scroll=false){
+    current = Math.max(0, Math.min(slides.length-1, n));
+    slides.forEach((s,k)=>s.classList.toggle('on', k===current));
+    num.textContent = current+1;
+    bar.style.width = ((current+1)/slides.length*100)+'%';
+    pill.textContent = chapterFor(current);
+    prevBtn.disabled = current===0; nextBtn.disabled = current===slides.length-1;
+    liveStatus.textContent = `Slide ${current+1} of ${slides.length}: ${titleFor(slides[current], current)}`;
+    history.replaceState(null, '', `#${current+1}`);
+    if(document.body.classList.contains('reading-mode') && scroll) slides[current].scrollIntoView({behavior:'smooth',block:'start'});
+  }
+  function renderToc(q=''){
+    const needle = q.trim().toLowerCase(); tocList.textContent = '';
+    slides.forEach((s,i)=>{
+      const t = titleFor(s,i);
+      if(needle && !(t + ' ' + s.textContent).toLowerCase().includes(needle)) return;
+      const b = document.createElement('button'); b.type='button'; b.className='toc-link';
+      b.innerHTML = `<span class="mono" style="color:var(--dim)">${String(i+1).padStart(2,'0')}</span><span>${t}</span>`;
+      b.addEventListener('click', ()=>{ show(i,true); if(tocDialog.open) tocDialog.close(); });
+      tocList.appendChild(b);
+    });
+  }
+  function applyTheme(t){
+    const light = t==='light';
+    if(light) document.documentElement.dataset.theme='light'; else document.documentElement.removeAttribute('data-theme');
+    themeBtn.setAttribute('aria-pressed', light?'true':'false');
+    themeBtn.innerHTML = light ? 'Dark <kbd>L</kbd>' : 'Light <kbd>L</kbd>';
+    try{ localStorage.setItem('splash-deck-theme', light?'light':'dark'); }catch{}
+  }
+  function toggleTheme(){ applyTheme(document.documentElement.dataset.theme==='light'?'dark':'light'); }
+  function toggleMode(){
+    const on = document.body.classList.toggle('reading-mode');
+    modeBtn.setAttribute('aria-pressed', on?'true':'false');
+    modeBtn.innerHTML = on ? 'Slide Mode <kbd>M</kbd>' : 'Reading Mode <kbd>M</kbd>';
+    if(on) slides[current].scrollIntoView({behavior:'auto',block:'start'});
+  }
+
+  prevBtn.addEventListener('click', ()=>show(current-1,true));
+  nextBtn.addEventListener('click', ()=>show(current+1,true));
+  modeBtn.addEventListener('click', toggleMode);
+  themeBtn.addEventListener('click', toggleTheme);
+  tocBtn.addEventListener('click', ()=>{ renderToc(tocFilter.value); tocDialog.showModal(); tocFilter.focus(); });
+  tocFilter.addEventListener('input', ()=>renderToc(tocFilter.value));
+  document.addEventListener('click', e=>{ const b = e.target.closest('[data-jump]'); if(b) show(parseInt(b.dataset.jump,10), true); });
+  addEventListener('keydown', e=>{
+    const tag = (document.activeElement && document.activeElement.tagName)||'';
+    if(tag==='INPUT'||tag==='SELECT'||tocDialog.open) return;
+    if(['ArrowRight','ArrowDown','PageDown',' '].includes(e.key)){ e.preventDefault(); show(current+1,true); }
+    else if(['ArrowLeft','ArrowUp','PageUp'].includes(e.key)){ e.preventDefault(); show(current-1,true); }
+    else if(e.key==='t'||e.key==='T'||e.key==='/'){ e.preventDefault(); renderToc(tocFilter.value); tocDialog.showModal(); tocFilter.focus(); }
+    else if(e.key==='m'||e.key==='M'){ e.preventDefault(); toggleMode(); }
+    else if(e.key==='l'||e.key==='L'){ e.preventDefault(); toggleTheme(); }
+  });
+
+  document.querySelectorAll('pre').forEach(pre=>{
+    const wrap = document.createElement('div'); wrap.className='pre-wrap'; pre.parentNode.insertBefore(wrap,pre); wrap.appendChild(pre);
+    const c = document.createElement('button'); c.type='button'; c.className='copy-btn'; c.textContent='Copy';
+    c.addEventListener('click', async ()=>{ try{ await navigator.clipboard.writeText(pre.innerText); }catch{} c.textContent='Copied'; setTimeout(()=>c.textContent='Copy',1200); });
+    wrap.appendChild(c);
+  });
+
+  // Lab: TGM & Occupancy Calculator
+  const tDim = document.getElementById('tgm-dim'), tBlk = document.getElementById('tgm-blk');
+  const tRows = document.getElementById('tgm-rows'), tEl = document.getElementById('tgm-el'), tOutStage = document.getElementById('tgm-outstage');
+  const tTot = document.getElementById('tgm-tot'), tPct = document.getElementById('tgm-pct'), tOcc = document.getElementById('tgm-occ');
+  const tMeter = document.getElementById('tgm-meter'), tOut = document.getElementById('tgm-out');
+  function updateTgm(){
+    const dim = parseInt(tDim.value,10), blk = parseInt(tBlk.value,10), rows = parseInt(tRows.value,10);
+    const elB = parseInt(tEl.value,10), useOut = tOutStage.checked;
+    const keysB = blk * dim * elB, queriesB = blk * dim * elB, valuesB = blk * rows * elB;
+    const gatesB = 2 * blk * 4, outStageB = useOut ? blk * rows * 2 : 0;
+    const totalB = keysB + queriesB + valuesB + gatesB + outStageB;
+    const kib = totalB / 1024, pct = (kib / 32) * 100;
+    const maxTgs = totalB <= 32768 ? Math.min(8, Math.floor(32768 / totalB)) : 0;
+    tTot.textContent = `${kib.toFixed(2)} KiB`;
+    tPct.textContent = `${pct.toFixed(1)}%`;
+    tPct.style.color = kib > 32 ? 'var(--warn)' : 'var(--acc2)';
+    tOcc.textContent = maxTgs > 0 ? `${maxTgs} TGs/core` : 'EXCEEDS 32 KiB!';
+    tOcc.style.color = maxTgs > 0 ? 'var(--acc2)' : 'var(--warn)';
+    tMeter.style.width = Math.min(100, pct) + '%';
+    tOut.innerHTML = `<strong class="${kib<=32?'g':'w'}">keys ${(keysB/1024).toFixed(1)} + queries ${(queriesB/1024).toFixed(1)} + values ${(valuesB/1024).toFixed(1)} + gates ${(gatesB/1024).toFixed(2)} + out_stage ${(outStageB/1024).toFixed(1)} = ${kib.toFixed(2)} KiB</strong><br><span class="small">${elB===2?'Notice how Pass 1 keeping bf16 in TGM cuts keys/queries/values in half (~9.1 KiB at 128/16/32), letting more threadgroups co-reside per GPU core!':'Storing fp32 (4B) doubles TGM pressure and halves concurrent threadgroup occupancy on Apple GPUs.'}</span>`;
+  }
+  [tDim,tBlk,tRows,tEl,tOutStage].forEach(el=>{ el.addEventListener('input', updateTgm); el.addEventListener('change', updateTgm); });
+  updateTgm();
+
+  try{ if(localStorage.getItem('splash-deck-theme')==='light') applyTheme('light'); }catch{}
+  const h = parseInt(location.hash.slice(1),10); show(Number.isNaN(h)?0:h-1);
+})();
+</script>
+</body>
+</html>

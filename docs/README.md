@@ -25,7 +25,10 @@ These documents run from using Splash to working on it:
   - [Metal Kernel Optimizations & Architecture Tutorial](slides/kernel-optimizations.html):
     54-slide deck & searchable 31-file codebase directory covering Splash's
     5-layer stack, Metal register/INT8/MoE/GDN/QSA kernels, Option 27 Passes 1–3,
-    and Mac hardware scaling.
+    linear algebra callouts, and Mac hardware scaling.
+  - [Write Your First Metal Kernel Workshop](slides/metal-kernel-workshop.html):
+    12-slide practitioner walkthrough with Linear Algebra paired alongside ABI
+    structs, Metal SIMD kernels, C++ `CommandGraph` ops, and TGM Occupancy Lab.
   - [Quantization Formats & In-Register Decode Tutorial](slides/quantization-and-roofline-tutorial.html):
     10-slide bit-level walkthrough of `quant_formats.h` + interactive Bit Block
     Inspector & Apple Silicon Bandwidth Roofline Calculator.

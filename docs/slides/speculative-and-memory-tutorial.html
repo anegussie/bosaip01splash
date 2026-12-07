@@ -72,6 +72,10 @@
   .plain{background:rgba(63,185,80,.08);border:1px solid rgba(63,185,80,.30);border-left:4px solid var(--acc2);
     border-radius:8px;padding:8px 16px;margin:2px 0 12px;font-size:14px}
   .plain b{color:var(--acc2);text-transform:uppercase;letter-spacing:.4px;font-size:12px}
+  .math-box{background:rgba(247,120,186,.08);border:1px solid rgba(247,120,186,.32);border-left:4px solid var(--pink);
+    border-radius:8px;padding:8px 16px;margin:2px 0 12px;font-size:14px;color:var(--ink)}
+  .math-box b{color:var(--pink);text-transform:uppercase;letter-spacing:.4px;font-size:11.5px}
+  .eq{font-family:"SF Mono",Menlo,Consolas,monospace;color:var(--ink);font-size:13px}
   .src-strip{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:-8px 0 12px}
   .src-lbl{font-size:11px;text-transform:uppercase;letter-spacing:.4px;color:var(--dim)}
   .src-path,.src-test,.src-sym{font-family:"SF Mono",Menlo,monospace;font-size:11.5px;border-radius:6px;padding:2px 8px;border:1px solid var(--line)}
@@ -181,6 +185,7 @@
   <h2>DFlash2 Stage 1: Q8_0 edge scoring (<code>draft_select_edges_q80</code>)</h2>
   <div class="src-strip"><span class="src-lbl">Code</span><span class="src-path">runtime/metal/kernels/decode/sampling.metal</span><span class="src-path">runtime/ops/DraftSelector.cpp</span><span class="src-sym">draft_select_edges_q80</span></div>
   <div class="why"><b>Memory + compute win together:</b> standard bf16 selector codebooks consume ~2&times; RAM inside the 9 GiB cap. Quantizing both predecessor and successor codebooks to Q8_0 (34 B per 32 dims) frees hundreds of MiB for permanent MoE experts while simdgroups decode inline before calling <code>simd_sum</code>.</div>
+  <div class="math-box"><b>Linear Algebra (Bilinear Edge Compatibility):</b> <span class="eq">edge(u, v) = &Sigma;<sub>i=0..Dims&minus;1</sub> &Sigma;<sub>&ell;=0..31</sub> [(d<sub>u,i</sub> q<sub>u,i,&ell;</sub>) &middot; h<sub>t,32i+&ell;</sub>] &middot; (d<sub>v,i</sub> q<sub>v,i,&ell;</sub>)</span> reduced across 32 lanes via <code>simd_sum</code>.</div>
   <pre><span class="d">// runtime/metal/kernels/decode/sampling.metal (Pass 1 commit 3e2815cd)</span>
 constexpr uint Q8BlockBytes = 34u; <span class="d">// 2B half scale d + 32 int8 codes</span>
 constexpr uint Q8RowBytes = (Rank / 32) * Q8BlockBytes;
@@ -203,6 +208,7 @@ for (uint j = 0; j &lt; TaskCandidates; ++j) {
   <h2>DFlash2 Stage 2: Best-first candidate tree (<code>draft_select_tree</code>)</h2>
   <div class="src-strip"><span class="src-lbl">Code</span><span class="src-path">runtime/metal/kernels/decode/sampling.metal</span><span class="src-path">runtime/metal/abi/VerifyTree.h</span><span class="src-sym">draft_select_tree / SplashTreeRow</span></div>
   <div class="why"><b>Why trees beat linear draft chains:</b> when draft entropy rises on code tokens (e.g., <code>if</code> vs <code>for</code> vs <code>return</code>), branching the top children at uncertain positions keeps acceptance high without running extra target passes.</div>
+  <div class="math-box"><b>Probability Algebra (Softcapped Softmax &amp; Expected Yield):</b> <span class="eq">z<sub>i</sub> = c &middot; tanh((u<sub>i</sub> + edge<sub>i</sub>) / c); &nbsp;p<sub>i</sub> = exp(z<sub>i</sub> &minus; max z) / &Sigma;<sub>j</sub> exp(z<sub>j</sub> &minus; max z)</span>, giving expected path yield <span class="eq">E[L] &approx; 1 + &Sigma;<sub>d=1..D</sub> &alpha;<sup>d</sup></span>.</div>
   <pre><span class="d">// runtime/metal/kernels/decode/sampling.metal (lines 1749-1765)</span>
 const float softcap = params.softcap;
 float score[Candidates];
