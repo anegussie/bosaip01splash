@@ -1,0 +1,924 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Splash Step 10 - Model Architecture Math</title>
+<style>
+  :root{
+    --bg:#0d1117; --surface:#0f141c; --panel:#161b22; --ink:#e6edf3; --dim:#8b949e;
+    --acc:#58a6ff; --acc2:#3fb950; --warn:#d29922; --pink:#f778ba; --code:#c9d1d9;
+    --line:#30363d;
+  }
+  html[data-theme="light"]{
+    --bg:#ffffff; --surface:#f6f8fa; --panel:#eaeef2; --ink:#1f2328; --dim:#57606a;
+    --acc:#0969da; --acc2:#1a7f37; --warn:#9a6700; --pink:#bf3989; --code:#24292f;
+    --line:#d0d7de;
+  }
+  *{box-sizing:border-box}
+  .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);overflow:hidden;
+    font:16px/1.5 -apple-system,"SF Pro Text","Segoe UI",Helvetica,Arial,sans-serif}
+
+  .topbar{
+    position:fixed;top:0;left:0;right:0;z-index:20;height:48px;
+    background:rgba(13,17,23,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);
+    display:flex;align-items:center;justify-content:space-between;padding:0 16px;gap:12px;
+  }
+  html[data-theme="light"] .topbar{background:rgba(255,255,255,.94)}
+  html[data-theme="light"] .navfoot{background:rgba(255,255,255,.95)}
+  html[data-theme="light"] .copy-btn{background:rgba(255,255,255,.92)}
+  .brand{display:flex;align-items:center;gap:10px;min-width:0}
+  .brand-title{font-size:14px;font-weight:650;white-space:nowrap}
+  .pill{display:inline-flex;align-items:center;background:var(--panel);border:1px solid var(--line);
+    border-radius:999px;padding:2px 10px;font-size:12px;color:var(--acc);white-space:nowrap}
+  .top-actions{display:flex;align-items:center;gap:6px}
+  .btn{
+    appearance:none;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;
+    padding:5px 10px;font-size:12.5px;font-weight:550;cursor:pointer;display:inline-flex;align-items:center;gap:5px;text-decoration:none
+  }
+  .btn:hover{border-color:var(--acc);color:var(--acc)}
+  .btn:focus-visible,a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+  .btn[aria-pressed="true"]{background:rgba(88,166,255,.16);border-color:var(--acc);color:var(--acc)}
+  .btn:disabled{opacity:.38;cursor:default}
+  kbd{background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:1px 5px;font:11px/1.2 "SF Mono",Menlo,monospace;color:var(--dim)}
+
+  .deck{width:100vw;height:100vh}
+  .slide{display:none;width:100%;height:100%;padding:64px 56px 76px;flex-direction:column;justify-content:flex-start;overflow:auto}
+  .slide.on{display:flex}
+  body.reading-mode{height:auto;overflow:auto}
+  body.reading-mode .deck{height:auto;max-width:1120px;margin:0 auto;padding:64px 20px 88px}
+  body.reading-mode .slide{display:flex;height:auto;overflow:visible;background:var(--surface);border:1px solid var(--line);
+    border-radius:14px;padding:32px 38px;margin-bottom:28px;scroll-margin-top:64px}
+  body.reading-mode .slide::before{content:attr(data-slide-label);align-self:flex-start;margin-bottom:10px;font-size:12px;
+    font-weight:600;color:var(--dim);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:2px 10px}
+
+  h1{font-size:38px;margin:0 0 8px} h2{font-size:27px;margin:0 0 12px;color:var(--acc)} h3{font-size:17px;margin:8px 0 5px}
+  p,li{color:var(--code)} ul,ol{margin:6px 0;padding-left:22px} li{margin:4px 0}
+  .sub{color:var(--dim);font-size:16.5px;margin-bottom:14px}
+  .cols{display:flex;gap:20px;flex:0 0 auto} .col{flex:1;min-width:0}
+  .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:6px 0}
+  .grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:6px 0}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 15px;margin:6px 0}
+  code,pre{font-family:"SF Mono",Menlo,Consolas,monospace;font-size:13px;color:var(--warn)}
+  pre{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px;overflow:auto;position:relative;margin:0}
+  .pre-wrap{position:relative;margin:6px 0}
+  .copy-btn{position:absolute;top:8px;right:8px;z-index:2;background:rgba(13,17,23,.85);color:var(--dim);border:1px solid var(--line);
+    border-radius:6px;padding:3px 8px;font-size:11px;cursor:pointer}
+  .copy-btn:hover,.copy-btn.copied{color:var(--acc2);border-color:var(--acc2)}
+  .swe-box{background:rgba(88,166,255,.08);border:1px solid rgba(88,166,255,.32);border-left:4px solid var(--acc);
+    border-radius:8px;padding:9px 15px;margin:6px 0 10px;font-size:13.5px;color:var(--code);line-height:1.5}
+  .swe-box b{color:var(--acc);text-transform:uppercase;letter-spacing:.4px;font-size:11.5px}
+  .math-box{background:rgba(247,120,186,.08);border:1px solid rgba(247,120,186,.32);border-left:4px solid var(--pink);
+    border-radius:8px;padding:9px 15px;margin:4px 0 10px;font-size:13.5px;color:var(--ink);line-height:1.5}
+  .math-box b{color:var(--pink);text-transform:uppercase;letter-spacing:.4px;font-size:11.5px}
+  .eq-line{font-family:"SF Mono",Menlo,Consolas,monospace;font-size:13.5px;color:var(--ink);background:var(--bg);
+    border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:6px 0;overflow:auto}
+  .src-strip{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:-6px 0 10px}
+  .src-lbl{font-size:11px;text-transform:uppercase;letter-spacing:.4px;color:var(--dim)}
+  .src-path,.src-test,.src-sym{font-family:"SF Mono",Menlo,monospace;font-size:11.5px;border-radius:6px;padding:2px 8px;border:1px solid var(--line)}
+  .src-path{background:rgba(88,166,255,.10);border-color:rgba(88,166,255,.32);color:var(--acc)}
+  .src-test{background:rgba(210,153,34,.10);border-color:rgba(210,153,34,.32);color:var(--warn)}
+  details.contract-box{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--acc);border-radius:10px;padding:9px 14px;margin:8px 0 0;flex-shrink:0}
+  details.contract-box summary{cursor:pointer;font-weight:600;color:var(--acc);font-size:13.5px}
+  details.contract-box[open] summary{margin-bottom:8px}
+  details.contract-box pre{font-size:12px;background:var(--bg)}
+  body.math-only .pre-wrap,body.math-only pre,body.math-only details.contract-box{display:none}
+  table{border-collapse:collapse;width:100%}
+  th,td{border:1px solid var(--line);padding:6px 10px;text-align:left;font-size:12.5px}
+  th{background:var(--panel);color:var(--acc)}
+  .g{color:var(--acc2)} .w{color:var(--warn)} .k{color:var(--acc)} .p{color:var(--pink)} .d{color:var(--dim)} .mono{font-family:"SF Mono",Menlo,monospace}
+  .small{font-size:13px;color:var(--dim)} .center{align-items:center;justify-content:center;text-align:center}
+
+  .kpi-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;max-width:920px;margin:12px auto 0;text-align:left}
+  .kpi{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px}
+  .kpi .kv{font-size:24px;font-weight:750;color:var(--acc);display:block}
+  .kpi .kl{font-size:12px;color:var(--dim);display:block}
+  .roadmap{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;max-width:920px;margin:14px auto 0;text-align:left}
+  .roadmap-item{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px;cursor:pointer;color:var(--ink);text-align:left}
+  .roadmap-item:hover{border-color:var(--acc)}
+  .roadmap-item .rm-k{font-size:11px;text-transform:uppercase;color:var(--acc);display:block}
+  .roadmap-item .rm-t{font-size:14px;font-weight:600;display:block}
+  .roadmap-item .rm-s{font-size:12px;color:var(--dim);display:block}
+
+  .lab-card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:13px 16px;margin:6px 0}
+  .lab-output{background:var(--bg);border:1px solid var(--line);border-left:4px solid var(--acc2);border-radius:8px;padding:10px 14px;font-size:13.5px}
+  .metric-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:8px 0}
+  .metric-box{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+  .metric-box .ml{display:block;font-size:11px;text-transform:uppercase;color:var(--dim)}
+  .metric-box .mv{display:block;font-size:15px;font-weight:700;color:var(--acc2)}
+  .tab-bar{display:flex;flex-wrap:wrap;gap:7px;margin:6px 0 8px}
+  .tab-btn{appearance:none;background:var(--bg);color:var(--code);border:1px solid var(--line);border-radius:8px;padding:6px 11px;font-size:12.5px;font-weight:550;cursor:pointer}
+  .tab-btn:hover{border-color:var(--acc);color:var(--acc)}
+  .tab-btn.active{background:rgba(88,166,255,.16);border-color:var(--acc);color:var(--acc)}
+  .ctl-row{display:flex;align-items:center;gap:10px;margin:6px 0;font-size:13px}
+  .ctl-row label{min-width:165px;color:var(--code)}
+  .ctl-row input[type="range"]{flex:1;accent-color:var(--acc)}
+  .ctl-val{min-width:68px;text-align:right;font-family:"SF Mono",Menlo,monospace;color:var(--acc2);font-weight:650}
+
+  .micro-quiz{margin-top:8px;background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--pink);border-radius:10px;padding:10px 14px}
+  .mq-q{font-size:13.5px;font-weight:650;margin-bottom:7px;color:var(--ink)}
+  .mq-opts{display:flex;flex-wrap:wrap;gap:6px}
+  .mq-btn{appearance:none;background:var(--panel);color:var(--code);border:1px solid var(--line);border-radius:8px;padding:6px 11px;font-size:12.5px;font-weight:550;cursor:pointer}
+  .mq-btn:hover{border-color:var(--acc);color:var(--acc)}
+  .mq-btn.ok{border-color:var(--acc2);background:rgba(63,185,80,.16);color:var(--acc2);font-weight:650}
+  .mq-btn.bad{border-color:var(--warn);background:rgba(210,153,34,.16);color:var(--warn)}
+  .mq-fb{margin-top:7px;font-size:12.5px;color:var(--code);min-height:18px}
+
+  dialog.toc-dialog{width:min(700px,94vw);max-height:84vh;padding:0;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink)}
+  dialog.toc-dialog::backdrop{background:rgba(1,4,9,.72);backdrop-filter:blur(4px)}
+  .toc-head{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--line)}
+  .toc-search{padding:10px 18px;border-bottom:1px solid var(--line);background:var(--panel)}
+  .toc-search input{width:100%;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+  .toc-list{padding:12px 18px;overflow:auto;max-height:60vh}
+  .toc-link{width:100%;text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 10px;color:var(--code);cursor:pointer;margin-bottom:6px;display:flex;gap:8px}
+  .toc-link:hover{border-color:var(--acc)}
+
+  .navfoot{position:fixed;bottom:0;left:0;right:0;z-index:20;background:rgba(13,17,23,.94);backdrop-filter:blur(8px);
+    border-top:1px solid var(--line);padding:8px 20px 10px;display:flex;align-items:center;justify-content:space-between}
+  .bar{position:fixed;bottom:0;left:0;height:3px;background:var(--acc);transition:width .2s;z-index:25}
+  @media (max-width:900px){.slide{padding:20px 18px 82px}.cols,.grid2,.grid3{flex-direction:column;grid-template-columns:1fr}.kpi-row,.roadmap,.metric-row{grid-template-columns:1fr}.brand-title{display:none}}
+  @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+  @media print{
+    :root,html[data-theme="light"]{--bg:#ffffff;--surface:#ffffff;--panel:#f6f8fa;--ink:#1f2328;--dim:#57606a;--acc:#0969da;--acc2:#1a7f37;--warn:#9a6700;--pink:#bf3989;--code:#24292f;--line:#d0d7de}
+    html,body{height:auto!important;overflow:visible!important;background:#fff!important;color:#1f2328!important}
+    .topbar,.navfoot,.bar,.copy-btn,dialog{display:none!important}
+    .deck{height:auto!important;padding:0!important;max-width:none!important}
+    .slide{display:flex!important;height:auto!important;overflow:visible!important;page-break-after:always;break-after:page;padding:18px 14px!important;border:0!important}
+    pre{white-space:pre-wrap;word-break:break-word}
+  }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-title">Step 10 &middot; Model Architecture Math</span>
+    <span class="pill" id="chapter-pill">Overview &amp; 5 Model Families</span>
+  </div>
+  <div class="top-actions">
+    <a class="btn" href="index.html">&larr; Hub</a>
+    <button type="button" class="btn" id="toc-btn">Contents <kbd>T</kbd></button>
+    <button type="button" class="btn" id="code-btn" aria-pressed="false">Hide Code <kbd>C</kbd></button>
+    <button type="button" class="btn" id="mode-btn" aria-pressed="false">Reading Mode <kbd>M</kbd></button>
+    <button type="button" class="btn" id="theme-btn" aria-pressed="false">Light <kbd>L</kbd></button>
+    <button type="button" class="btn" id="kbd-btn" title="Keyboard shortcuts">?</button>
+  </div>
+</header>
+
+<dialog id="kbd-dialog" class="toc-dialog" closedby="any" aria-labelledby="kbd-title">
+  <div class="toc-head"><h2 id="kbd-title" style="margin:0;font-size:18px">Keyboard Shortcuts</h2><form method="dialog"><button type="submit" class="btn">Close <kbd>Esc</kbd></button></form></div>
+  <div class="toc-list">
+    <table>
+      <tr><td><kbd>&rarr;</kbd> <kbd>Space</kbd> <kbd>PgDn</kbd></td><td>Next slide</td></tr>
+      <tr><td><kbd>&larr;</kbd> <kbd>PgUp</kbd></td><td>Previous slide</td></tr>
+      <tr><td><kbd>T</kbd> or <kbd>/</kbd></td><td>Open &amp; search Table of Contents</td></tr>
+      <tr><td><kbd>C</kbd></td><td>Hide / Show code blocks</td></tr>
+      <tr><td><kbd>M</kbd></td><td>Slide Mode / Continuous Reading Mode</td></tr>
+      <tr><td><kbd>L</kbd></td><td>Dark / Light theme</td></tr>
+    </table>
+  </div>
+</dialog>
+
+<dialog id="toc-dialog" class="toc-dialog" closedby="any" aria-labelledby="toc-title">
+  <div class="toc-head"><h2 id="toc-title" style="margin:0;font-size:18px">Contents (12 Slides)</h2><form method="dialog"><button type="submit" class="btn">Close <kbd>Esc</kbd></button></form></div>
+  <div class="toc-search"><input type="search" id="toc-filter" placeholder="Filter slides by family, equation, op header..."></div>
+  <div class="toc-list" id="toc-list"></div>
+</dialog>
+
+<main class="deck" id="deck">
+
+<section class="slide on center" data-chapter="Overview &amp; 5 Model Families" data-slide-label="Slide 01 · Title">
+  <span class="pill" style="margin:0 auto 10px">Step 10 &middot; Architecture Equations &rarr; C++ / Metal Operators &middot; Offline Interactive</span>
+  <h1>Model Architecture Math</h1>
+  <p class="sub" style="max-width:780px">How Splash's 5 model families diverge beyond standard <code>x + f(norm(x))</code> Transformers: multi-stream residuals, depth attention, cross-pass message gates, n-gram PLE convs, 5 attention formulations, 3 compiled MoE routings, and logit softcaps.</p>
+  <div class="kpi-row">
+    <div class="kpi"><span class="kv">5</span><span class="kl">Architecture Layouts (<code>Qwen3_8</code>, <code>Qwen3_6Moe</code>, <code>Qwen4Exp</code>, <code>Flint</code>, <code>Inkling2Loop</code>)</span></div>
+    <div class="kpi"><span class="kv">3</span><span class="kl">Residual Topologies (Pre-Norm, 4-Stream Hyper, Block Mix + Msg Gate)</span></div>
+    <div class="kpi"><span class="kv">5</span><span class="kl">Attention Variants (GQA, QSA, NoPE+Sinks, Relative, DFlash2 Draft)</span></div>
+    <div class="kpi"><span class="kv">3</span><span class="kl">Compiled MoE Routings (Softmax, Sigmoid+2&times;, Biased Softcap)</span></div>
+  </div>
+  <div class="roadmap">
+    <button type="button" class="roadmap-item" data-jump="1">
+      <span class="rm-k">Slides 02&ndash;05</span>
+      <span class="rm-t">5-Family Matrix, Residuals &amp; PLE N-grams</span>
+      <span class="rm-s">Hyper-Connections, Block Residual Mix, Message Gates, Dilated Convs</span>
+    </button>
+    <button type="button" class="roadmap-item" data-jump="5">
+      <span class="rm-k">Slides 06&ndash;09</span>
+      <span class="rm-t">Attention Variants, MoE Zoo &amp; Sampling</span>
+      <span class="rm-s">GDN, QSA, NoPE+Sinks, Relative Bias, 3 MoE Routings, LogitFinish</span>
+    </button>
+    <button type="button" class="roadmap-item" data-jump="9">
+      <span class="rm-k">Slide 10 &middot; Lab 1</span>
+      <span class="rm-t">5-Family End-to-End Forward-Pass Explorer</span>
+      <span class="rm-s">Step any family from Token-In to Logits with exact equations &amp; shapes</span>
+    </button>
+    <button type="button" class="roadmap-item" data-jump="10">
+      <span class="rm-k">Slide 11 &middot; Lab 2</span>
+      <span class="rm-t">Residual, Gating &amp; Attention-Variant Simulator</span>
+      <span class="rm-s">Live numeric sliders for injection weights, sinks, log-scale &amp; softcap</span>
+    </button>
+  </div>
+  <div class="src-strip" style="justify-content:center;margin:14px 0 0">
+    <span class="src-lbl">Prereq:</span>
+    <a class="src-path" href="math-foundations-tutorial.html#3" style="text-decoration:none">Step 01 · Token Shapes &rarr;</a>
+    <a class="src-path" href="vision-looped-and-hybrid-models-tutorial.html#2" style="text-decoration:none">Step 08 · Non-Dense Systems &rarr;</a>
+  </div>
+</section>
+
+<section class="slide" data-chapter="1. 5-Family Matrix" data-slide-label="Slide 02 · Five Splash Architectures">
+  <h2>1. The Five Splash Model Architectures at a Glance</h2>
+  <div class="src-strip">
+    <span class="src-lbl">Layouts:</span>
+    <span class="src-path">runtime/model/Qwen3_8.hpp</span>
+    <span class="src-path">runtime/model/Qwen3_6Moe.hpp</span>
+    <span class="src-path">runtime/model/Qwen4Exp.hpp</span>
+    <span class="src-path">runtime/model/Flint.hpp</span>
+    <span class="src-path">runtime/model/Inkling2Loop.hpp</span>
+  </div>
+  <div class="math-box"><b>Same Engine, Different Equations:</b> One compiled Metal backend runs dense pre-norm hybrids, 4-stream hyper-connected sparse QSA models, NoPE+sink models, and depth-looped relative-attention decoders simply by binding different <code>runtime/ops/</code> compositions.</div>
+  <table>
+    <tr>
+      <th>Layout (Family Example)</th>
+      <th>Depth &amp; Hidden</th>
+      <th>Residual Topology</th>
+      <th>Sequence Mixers</th>
+      <th>FFN / MoE &amp; Head</th>
+    </tr>
+    <tr>
+      <td><b>Qwen3_8Layout</b><br><span class="small">Qwen3.8-27B</span></td>
+      <td><code>64</code> L<br><code>d = 5120</code></td>
+      <td>Standard FP32 Pre-Norm (<code>RMSNorm</code> 1+w)</td>
+      <td><b>3:1 Hybrid</b>: 48 GDN (<code>16K/48V&times;128</code>) + 16 Full (<code>24Q/4KV&times;256</code>, 32 RoPE pairs, <code>&theta;=1e7</code>) + output gate</td>
+      <td>Dense SwiGLU (<code>d_ff = 17,408</code>)<br>Standard RMSNorm + vocab head</td>
+    </tr>
+    <tr>
+      <td><b>Qwen3_6MoeLayout</b><br><span class="small">Qwen3.6-35B / 122B</span></td>
+      <td><code>40</code> / <code>48</code> L<br><code>d = 2048</code> / <code>3072</code></td>
+      <td>Standard FP32 Pre-Norm (<code>RMSNorm</code> 1+w)</td>
+      <td><b>3:1 Hybrid</b>: GDN (<code>32V</code>/<code>64V</code>) + Full (<code>16Q</code>/<code>32Q / 2KV&times;256</code>, 32 RoPE pairs) + output gate</td>
+      <td>Softmax MoE (<code>8/256</code>, <code>d_ff = 512/1024</code>) + 1 gated shared expert</td>
+    </tr>
+    <tr>
+      <td><b>Qwen4ExpLayout</b><br><span class="small">Flash-Next / Qwen4-35B</span></td>
+      <td><code>48</code> / <code>40</code> L<br><code>d = 2560</code> / <code>2048</code></td>
+      <td><b>4-Stream Hyper-Connections</b> (<code>rank = 320 / 256</code>) + Layer 1 PLE 3-gram</td>
+      <td><b>3:1 Hybrid</b>: GDN (<code>gdnSigmoidGate = true</code>) + <b>QSA Sparse</b> Full (top <code>512&times;4</code>-tok blocks, 4-head indexer)</td>
+      <td>Softmax MoE (<code>10/512</code> or <code>8/256</code>) + 1 gated shared; final HC mix (no output norm)</td>
+    </tr>
+    <tr>
+      <td><b>FlintLayout</b><br><span class="small">Flint</span></td>
+      <td><code>49</code> L<br><code>d = 2048</code></td>
+      <td>Plain Pre-Norm (<code>w</code> stored directly, FP32)</td>
+      <td><b>All Attn</b> (<code>32Q/4KV&times;128</code>, no out gate): 35 sliding (<code>513</code>, 64 RoPE <code>&theta;=1e4</code>) + 14 Full <b>NoPE</b> + per-head <b>sinks</b></td>
+      <td>2 dense SwiGLU (<code>6144</code>) + 47 <code>SigmoidNormalized</code> MoE (<code>6/256</code>) + 2 ungated shared</td>
+    </tr>
+    <tr>
+      <td><b>Inkling2LoopLayout</b><br><span class="small">Inkling-2-Mini</span></td>
+      <td><code>24</code> wt &rarr; <code>48</code> apps<br><code>d = 2304</code></td>
+      <td><b>Block Residual Mix</b> (period 6) + Pass 2&ndash;3 <b>Message Gates</b> (<code>rank = 64</code>)</td>
+      <td><b>All Relative Attn</b> (<code>24Q/8KV&times;128</code>, No RoPE, QK clip <code>22.63</code>, log scale, rel bias <code>1024</code>, sinks) + 4 short convs</td>
+      <td>Biased Sigmoid MoE (<code>8/128</code>, softcap 4/25, 0 shared) + Logit softcap <code>30.0</code></td>
+    </tr>
+  </table>
+</section>
+
+<section class="slide" data-chapter="2. Hyper-Connections" data-slide-label="Slide 03 · Hyper-Connections (Qwen4)">
+  <h2>2. Hyper-Connections: Multi-Stream Residual Math (Qwen4)</h2>
+  <div class="src-strip">
+    <span class="src-lbl">C++ / Metal:</span>
+    <span class="src-path">runtime/ops/HyperConnection.hpp</span>
+    <span class="src-path">runtime/ops/HyperConnection.cpp</span>
+    <span class="src-path">runtime/metal/kernels/shared/hyper_connection.metal</span>
+  </div>
+  <div class="swe-box"><b>Systems Analogy:</b> Instead of a single 1-lane highway (<code>x[row][d]</code>) where every layer bottlenecks through one normalized vector, Qwen4 widens the residual bus to <b><code>S = 4</code> parallel FP32 lanes</b> (<code>[rows][4][hidden]</code>). A learned lightweight router mixes lanes into a single BF16 block input and scales each lane's write-back independently.</div>
+  <div class="cols">
+    <div class="col">
+      <div class="panel">
+        <h3>Five Exact Kernel Operations per Sub-Block</h3>
+        <ol style="font-size:13.5px">
+          <li><b>Init (once at token entry):</b><br><code>streams[r][s][d] = float(embedding[r][d])</code> for <code>s &isin; {0,1,2,3}</code>.</li>
+          <li><b>Per-Stream RMSNorm + Injection Weights (FP32 &rarr; BF16):</b>
+            <div class="eq-line">norm_s = bfloat( (x_s / sqrt(mean(x_s^2) + eps)) * norm_weight_s )<br>w_j &nbsp;&nbsp; = 2.0 * sigmoid( dot(W_inject[j], concat_s(norm_s)) / S )</div>
+          </li>
+          <li><b>Low-Rank Mix Gate &rarr; Block Input:</b>
+            <div class="eq-line">low &nbsp;= silu( (W_down * normalized) / S ) &nbsp;&nbsp;// [rank=320 or 256]<br>x_in = (1/S) * sum_{s=0}^{S-1} ( norm_s * sigmoid(W_up * low)_s )</div>
+          </li>
+          <li><b>Branch Combine (FP32 Write-Back):</b>
+            <div class="eq-line">streams[s] += w_s * branch_output &nbsp;&nbsp;&nbsp;// branch_output = Mixer or MoE</div>
+          </li>
+          <li><b>Final Readout:</b> last mix runs with <code>inject = false</code> directly into the vocabulary head (no separate final RMSNorm).</li>
+        </ol>
+      </div>
+    </div>
+    <div class="col">
+      <div class="panel">
+        <h3>Why <code>2.0 * sigmoid(... / S)</code>?</h3>
+        <p style="font-size:13.5px">At initialization (or when <code>W_inject = 0</code>), <code>sigmoid(0) = 0.5</code>, so multiplying by <code>2.0</code> makes <code>w_s = 1.0</code> cleanly recover a standard residual add across all 4 streams while keeping per-stream gains bounded in <code>(0, 2)</code>.</p>
+      </div>
+      <div class="math-box"><b>What Breaks Without FP32 &amp; Order Locks:</b> Accumulating <code>streams</code> in BF16 loses small expert updates over 48&times;2 blocks, and omitting <code>#pragma clang fp reassociate(off)</code> changes RMS reduction bit-patterns vs the quarters decode kernel.</div>
+      <details class="contract-box">
+        <summary>Exact Metal kernel excerpt: <code>hyper_connection.metal</code></summary>
+        <pre>const float2 v = xs[s][i] * scale[s] * ns[i];
+out[c] = bfloat2(v);
+if (p.inject)
+  for (uint j = 0; j &lt; kStreams; ++j)
+    dots[j] += w.x * v.x + w.y * v.y;
+...
+if (tid &lt; kStreams)
+  weights[row * kStreams + tid] = 2.0f * splash_sigmoid(dots[tid] / kStreams);</pre>
+      </details>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-chapter="3. Block Mix &amp; Message Gate" data-slide-label="Slide 04 · Depth Mix &amp; Message Gates">
+  <h2>3. Block Residual Mix &amp; Looped Message Gates (Inkling-2-Mini)</h2>
+  <div class="src-strip">
+    <span class="src-lbl">C++ / Metal:</span>
+    <span class="src-path">runtime/ops/BlockResidualMix.hpp</span>
+    <span class="src-path">runtime/ops/MessageGate.hpp</span>
+    <span class="src-path">runtime/metal/kernels/shared/block_residual_mix.metal</span>
+    <span class="src-path">runtime/metal/kernels/shared/message_gate.metal</span>
+  </div>
+  <div class="cols">
+    <div class="col">
+      <div class="panel">
+        <h3>A. Block Residual Mix (Depth-Wise Softmax Attention)</h3>
+        <p style="font-size:13.5px">Every 6 layers (<code>0, 6, 12, 18</code>), Inkling-2-Mini pushes its block boundary hidden state onto a stack <code>H[0..k-1]</code>. Before every mixer, FFN, and the head, learned FP32 queries <code>q</code> attend over <b>depth</b> instead of tokens:</p>
+        <div class="eq-line">inv_s &nbsp; = rsqrt( mean(H_s^2) + eps ) &nbsp;&nbsp;// weightless RMS norm per state<br>alpha_s = softmax_s( dot(q, H_s) * inv_s )<br>mix_out = sum_{s} alpha_s * (H_s * inv_s) &nbsp;&nbsp;// in fp32</div>
+        <p class="small">Fused kernels compute <code>sum(H_s^2)</code> and <code>dot(q, H_s)</code> in a single pass over <code>d=2304</code> and write both FP32 (for residual) and BF16 normalized (for <code>MessageGate</code>).</p>
+      </div>
+    </div>
+    <div class="col">
+      <div class="panel">
+        <h3>B. Message Gate (Cross-Pass Loop Communication)</h3>
+        <p style="font-size:13.5px">Inkling-2-Mini loops weight layers <code>6..17</code> three times. Passes 2 and 3 restart from pre-loop state before layer 6 and fuse the prior pass's parallel output <code>m</code> into current state <code>x</code> via rank-64 gates (for Q, K, V, and FFN inputs):</p>
+        <div class="eq-line">x_n = bfloat(RMSNorm0(x)), &nbsp; m_n = bfloat(RMSNorm0(m))<br>g &nbsp; = bfloat( W_down * [x_n || m_n] ) &nbsp;&nbsp;&nbsp;&nbsp;// [2*2304] -&gt; [rank=64]<br>y &nbsp; = (1 - tanh(W_forget * g)) * x + tanh(W_gain * g) * m &nbsp;// fp32<br>out = bfloat( RMSNormWeighted(y) )</div>
+        <p class="small">Why <code>1 - tanh(W_forget * g)</code>? Forget/gain stay strictly bounded in <code>[-1, 1]</code>, acting like a continuous residual bypass + damped recurrent update across loop passes.</p>
+      </div>
+    </div>
+  </div>
+  <div class="micro-quiz" data-quiz="mma-q1">
+    <div class="mq-q">Quick Check: In Qwen4 Hyper-Connections, why are injection weights computed as <code>2.0 * sigmoid(dot / S)</code> instead of plain <code>sigmoid</code>?</div>
+    <div class="mq-opts">
+      <button type="button" class="mq-btn" data-why="Incorrect: softmax-like normalization across streams is not performed by HyperConnection::addNorm.">So weights across streams always sum to 1.0</button>
+      <button type="button" class="mq-btn" data-correct="1" data-why="Correct! At W_inject = 0, sigmoid(0) = 0.5, so multiplying by 2 gives w_s = 1.0 — recovering exact identity residual addition across all 4 streams.">So zero initialization yields w_s = 1.0 (exact identity residual)</button>
+      <button type="button" class="mq-btn" data-why="Incorrect: streams accumulate in FP32 and convert via bfloat() elsewhere.">To map FP32 values into INT8 range</button>
+    </div>
+    <div class="mq-fb"></div>
+  </div>
+</section>
+
+<section class="slide" data-chapter="4. PLE N-grams &amp; Short Convs" data-slide-label="Slide 05 · N-gram PLE &amp; Causal Convs">
+  <h2>4. N-gram PLE Embeddings &amp; Short Causal Convolutions</h2>
+  <div class="src-strip">
+    <span class="src-lbl">C++ / Metal:</span>
+    <span class="src-path">runtime/ops/NgramEmbedding.hpp</span>
+    <span class="src-path">runtime/ops/ShortConvolution.hpp</span>
+    <span class="src-path">runtime/metal/kernels/shared/ngram_embedding.metal</span>
+    <span class="src-path">runtime/metal/kernels/shared/short_convolution.metal</span>
+  </div>
+  <div class="cols">
+    <div class="col">
+      <div class="panel">
+        <h3>A. Qwen4 PLE: Sparse N-gram + Signed-Sqrt Gate + Dilated Conv</h3>
+        <p style="font-size:13.5px">Feeds Layer 1 of <code>Qwen4Exp</code> (<code>pleNgram = 3</code>, <code>8 heads</code> per 2/3-gram, <code>4 taps</code>, backed on SSD via <code>SparseRowStore</code>):</p>
+        <ol style="font-size:13px">
+          <li><b>Hash Window:</b> Look up 2-gram &amp; 3-gram token hashes (stopping at <code>pleEosToken</code>, collapsing image pads to <code>248056</code>) into sparse embeddings <code>k</code> (key) and <code>v</code> (value).</li>
+          <li><b>Signed-Sqrt Similarity Gate (per stream <code>s</code>):</b>
+            <div class="eq-line">score_s = dot(RMSNorm_k(k_s), RMSNorm_q(x_s)) / sqrt(d)<br>g_s &nbsp;&nbsp;&nbsp; = sigmoid( sign(score_s) * sqrt(max(|score_s|, 1e-6)) )</div>
+          </li>
+          <li><b>Gated Value + Dilated Causal Conv into Streams:</b>
+            <div class="eq-line">gv_s = v * g_s, &nbsp;&nbsp; conv_in_s = bfloat(RMSNorm_c(gv_s))<br>streams[s] += gv_s + silu( sum_{k=0}^{3} taps[k] * conv_in_s[t - (3-k)*dil] )</div>
+          </li>
+        </ol>
+      </div>
+    </div>
+    <div class="col">
+      <div class="panel">
+        <h3>B. Short Causal Convolutions (Qwen GDN &amp; Inkling-2-Mini)</h3>
+        <p style="font-size:13.5px">Instead of full attention alone, local token-to-token bigram/4-gram feature mixing runs via depthwise 1D causal convolutions (<code>SHORT_CONVOLUTION_TAPS = 4</code>):</p>
+        <div class="eq-line">y_t[c] = b[c] + sum_{k=0}^{3} w[c][k] * x_{t-(3-k)}[c]<br>// Qwen GDN: z_t = silu(y_t) over packed QKV (d_conv = 8192 or 10240)<br>// Inkling-2: K, V, Mixer-out, FFN-out (full layers add linear skip on K/V taps)</div>
+      </div>
+      <div class="swe-box"><b>Tree Verify Matters Here Too:</b> Both <code>NgramEmbedding::addConvolution</code> and <code>ShortConvolution</code> accept <code>SplashTreeRow</code> ancestor maps so speculative tree branches read causal taps along their <b>path ancestors</b> rather than linear buffer neighbors.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-chapter="5. Sequence Mixers Compared" data-slide-label="Slide 06 · GDN, GQA, QSA &amp; NoPE+Sinks">
+  <h2>5. Sequence Mixers Compared: GDN, GQA, QSA &amp; NoPE+Sinks</h2>
+  <div class="src-strip">
+    <span class="src-lbl">Mixers:</span>
+    <span class="src-path">runtime/ops/GDN.hpp</span>
+    <span class="src-path">runtime/ops/PagedAttention.hpp</span>
+    <span class="src-path">runtime/ops/BlockIndexer.hpp</span>
+    <span class="src-path">runtime/metal/abi/RoPE.h</span>
+  </div>
+  <div class="grid2">
+    <div class="panel">
+      <h3>1. Gated DeltaNet (GDN) — Linear Recurrent State</h3>
+      <p class="small">Used in 3 of every 4 layers in Qwen3.8, Qwen3.6, and Qwen4:</p>
+      <div class="eq-line">q_t, k_t = L2Norm(q_conv, k_conv)<br>g_t &nbsp;&nbsp;&nbsp;&nbsp; = -exp(A_log) * softplus(a_t + dt_bias)<br>S_t &nbsp;&nbsp;&nbsp;&nbsp; = exp(g_t)*S_{t-1} + beta_t * (v_t - S_{t-1}^T k_t) k_t^T<br>o_t &nbsp;&nbsp;&nbsp;&nbsp; = RMSNorm(S_t^T q_t) * silu(z_t) &nbsp;(or sigmoid on Qwen4)</div>
+    </div>
+    <div class="panel">
+      <h3>2. Qwen Partial RoPE + QK-Norm + Output Gate</h3>
+      <p class="small"><code>SPLASH_TARGET_ROPE_PAIRS = 32</code> rotates only 64 of 256 dims (25%):</p>
+      <div class="eq-line">q = RoPE_64(RMSNorm(W_q x), &theta;=1e7, yarn_scale)<br>k = RoPE_64(RMSNorm(W_k x)) &nbsp;&nbsp;// dims 64..255 unrotated (NoPE tail)<br>o = sigmoid(W_gate x) * Attn(q, k, v)</div>
+    </div>
+    <div class="panel">
+      <h3>3. QSA Two-Stage Sparse Attention (Qwen4 Full Layers)</h3>
+      <p class="small">Skips irrelevant long-context pages past top blocks:</p>
+      <div class="eq-line">score_block(b) = sum_{h=0..3} w_h * max_{t in b}( relu(q_idx · k_idx) )<br>active_blocks &nbsp;= Top-512(4-token blocks) U current_block<br>o = ExactPagedAttn(q, k[active_blocks], v[active_blocks])</div>
+      <p class="small">Compresses 262K&ndash;1M token history to at most <b>2,048 indexed keys + current block</b> per step.</p>
+    </div>
+    <div class="panel">
+      <h3>4. NoPE + Sliding Window + Learned Sinks (Flint)</h3>
+      <p class="small">35 sliding (<code>W=513</code>, full 64-pair RoPE <code>&theta;=1e4</code>) + 14 global NoPE layers:</p>
+      <div class="eq-line">alpha_j = exp(s_j) / ( sum_{i in win} exp(s_i) + exp(z_sink[h]) )<br>o &nbsp;&nbsp;&nbsp;&nbsp;&nbsp; = sum_{j in win} alpha_j * v_j &nbsp;&nbsp;// sink adds 0 to value sum!</div>
+      <p class="small">Unrotated global layers need no YaRN stretching; <code>exp(z_sink[h])</code> absorbs excess probability mass cleanly.</p>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-chapter="6. Relative &amp; Draft Attention" data-slide-label="Slide 07 · Relative &amp; DFlash2 Attention">
+  <h2>6. Relative Attention (Inkling-2) &amp; DFlash2 Draft Attention</h2>
+  <div class="src-strip">
+    <span class="src-lbl">C++ / Metal:</span>
+    <span class="src-path">runtime/ops/RelativeAttention.hpp</span>
+    <span class="src-path">runtime/ops/DraftAttention.hpp</span>
+    <span class="src-path">runtime/metal/kernels/shared/relative_attention.metal</span>
+    <span class="src-path">runtime/model/Inkling2Loop.hpp</span>
+  </div>
+  <div class="cols">
+    <div class="col">
+      <div class="panel">
+        <h3>A. Inkling-2-Mini Relative Attention (Zero RoPE)</h3>
+        <p style="font-size:13.5px">Replaces rotary embeddings with L2-clipped heads + rank-16 learned backward distance biases + position log scaling:</p>
+        <div class="eq-line">q_h = Clip_L2(q_proj * query_scale[h], 22.6274) &nbsp;&nbsp;// 16*sqrt(2)<br>k_h = Clip_L2(k_conv, 22.6274), &nbsp;&nbsp; v_h = RMSNorm0(v_conv)<br>r_h = Clip_L2(r_proj * rel_scale[h], 8.0) &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;// rank = 16</div>
+        <p style="font-size:13px">Full layers (5, 11, 17, 23) multiply <code>q_h</code> and <code>r_h</code> by <b>log-position scaling</b>:</p>
+        <div class="eq-line">&lambda;(pos) = 1 + 0.1 * ln( max((pos + 1) / 8192, 1.0) )<br>score(i,j) = &lambda;(i)*(q_i · k_j)/sqrt(128) + &lambda;(i)*(r_i · Bias[min(i-j, 1024)])<br>attn_out &nbsp; = sigmoid(gate) * SoftmaxWithSink(score(i,.), sink_i) * V</div>
+        <p class="small">Sliding layers (20 of 24 weight layers) use <code>window = 1024</code> and <code>&lambda;(pos) = 1</code>.</p>
+      </div>
+    </div>
+    <div class="col">
+      <div class="panel">
+        <h3>B. DFlash2 Cross-Attention Draft Model</h3>
+        <p style="font-size:13.5px">Unlike standalone autoregressive drafts, DFlash2 conditions directly on captured <b>target hidden states</b>:</p>
+        <ul style="font-size:13px">
+          <li><b>Target Feature Capture:</b>
+            <br>&bull; Flash-Next: <code>HyperConnection::addStreamMean</code>
+            <br>&bull; Qwen4-35B: next layer's mixed input (<code>draftReadsNextMix</code>)
+            <br>&bull; Inkling-2: applications 5, 23, 41 + final norm</li>
+          <li><b>Parallel Block Masking:</b> Mask tokens attend both ring history (KV from target hidden features + committed tokens) and block candidate rows (causal or all-to-all when <code>causal=false</code>), predicting multi-token candidates in a single forward pass.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-chapter="7. MoE Routing Zoo" data-slide-label="Slide 08 · MoE Routings &amp; Softcap">
+  <h2>7. MoE Routing Zoo &amp; Softcapped SwiGLU (3 Compiled Routings)</h2>
+  <div class="src-strip">
+    <span class="src-lbl">MoE Ops:</span>
+    <span class="src-path">runtime/ops/MoE.hpp</span>
+    <span class="src-path">runtime/ops/MoE.cpp</span>
+    <span class="src-path">runtime/metal/kernels/shared/moe.metal</span>
+  </div>
+  <p style="margin:0 0 6px;font-size:14px"><code>kCompiledMoeRoutings</code> in <code>runtime/ops/MoE.hpp</code> compiles exactly three mathematical router + activation variants:</p>
+  <div class="grid3">
+    <div class="panel">
+      <h3>1. Softmax + Gated Shared</h3>
+      <p class="small">Qwen3.6-35B/122B &amp; Qwen4Exp (<code>256</code> or <code>512</code> experts)</p>
+      <div class="eq-line">Top-k (8 or 10) by raw score s_i<br>w_i = exp(s_i) / sum_{j in topk} exp(s_j)<br>shared_w = sigmoid(dot(w_g, x))<br>y = sum w_i E_i(x) + shared_w * E_sh(x)</div>
+      <p class="small">Standard SwiGLU activation: <code>silu(gate) * up</code>.</p>
+    </div>
+    <div class="panel">
+      <h3>2. SigmoidNorm + 2&times; Ungated</h3>
+      <p class="small">Flint layers 2..48 (<code>6/256</code> experts + <code>2</code> shared slices)</p>
+      <div class="eq-line">Top-6 by score s_i (monotone in &sigma;)<br>a_i = sigmoid(s_i)<br>w_i = a_i / (sum_{j in top6} a_j + 1e-20)<br>y = sum w_i E_i(x) + 1.0 * E_sh[0..1](x)</div>
+      <p class="small"><code>sharedGate = false</code>; layers 0..1 use dense SwiGLU.</p>
+    </div>
+    <div class="panel">
+      <h3>3. Biased Sigmoid + Softcap</h3>
+      <p class="small">Inkling-2-Mini (<code>8/128</code>, <code>0</code> shared experts)</p>
+      <div class="eq-line">Top-8 by (s_i + bias_i) &nbsp;// tie: lowest ID<br>w_i = 8 * &sigma;(s_i) / (sum &sigma;(s_j) + 1e-20)<br>g_c = 4 * tanh(gate / 4)<br>u_c = 25 * tanh(up / 25)<br>act = silu(g_c) * u_c</div>
+      <p class="small">Load bias guides selection only; weights come purely from <code>&sigma;(s_i)</code>.</p>
+    </div>
+  </div>
+  <div class="micro-quiz" data-quiz="mma-q2">
+    <div class="mq-q">Quick Check: In Flint and Inkling-2-Mini, what does a per-head / per-row attention sink logit <code>z_sink</code> add to the softmax?</div>
+    <div class="mq-opts">
+      <button type="button" class="mq-btn" data-why="Incorrect: sinks absorb excess probability mass without contributing a vector to the output sum.">A learnable value vector v_sink scaled by exp(z_sink)</button>
+      <button type="button" class="mq-btn" data-correct="1" data-why="Correct! It adds exp(z_sink) to the softmax denominator while adding 0 to the value sum, so attention weights on real keys can smoothly stay below 1.">exp(z_sink) to the denominator and 0 to the value sum</button>
+      <button type="button" class="mq-btn" data-why="Incorrect: z_sink is decoupled from RoPE frequency base.">A constant phase offset to every RoPE pair</button>
+    </div>
+    <div class="mq-fb"></div>
+  </div>
+</section>
+
+<section class="slide" data-chapter="8. Head, Softcap &amp; Sampling" data-slide-label="Slide 09 · Vocabulary Head &amp; Sampling">
+  <h2>8. Vocabulary Head, Logit Softcap &amp; Exact Sampling Math</h2>
+  <div class="src-strip">
+    <span class="src-lbl">Logit &amp; Sampling:</span>
+    <span class="src-path">runtime/ops/LogitFinish.hpp</span>
+    <span class="src-path">runtime/metal/kernels/shared/logit_finish.metal</span>
+    <span class="src-path">runtime/ops/Sampling.hpp</span>
+    <span class="src-path">runtime/metal/kernels/decode/sampling.metal</span>
+  </div>
+  <div class="cols">
+    <div class="col">
+      <div class="panel">
+        <h3>1. LogitFinish (Softcap + Padding Mask)</h3>
+        <div class="eq-line">for t &lt; tokens: &nbsp;logits[t] = c * tanh(logits[t] / c) &nbsp;// c=30 on Inkling-2<br>for t &gt;= tokens: logits[t] = -infinity &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;// e.g. rows 200,058..201,023</div>
+        <p class="small">Prevents unbounded logit drift on long sequences and guarantees padded weight rows receive zero probability mass and never win greedy argmax.</p>
+      </div>
+      <div class="panel">
+        <h3>2. Penalty Rewriting (<code>SamplingPenalties</code>)</h3>
+        <div class="eq-line">if seen_in_prompt_or_output: l[t] = (l[t] &gt; 0 ? l[t]/rep : l[t]*rep)<br>if count_out[t] &gt; 0: &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; l[t] -= presence + frequency * count_out[t]</div>
+      </div>
+    </div>
+    <div class="col">
+      <div class="panel">
+        <h3>3. Filter Cascade (<code>SamplingPolicy</code>)</h3>
+        <ol style="font-size:13.5px">
+          <li><b>Greedy Shortcut:</b> if <code>T == 0 || minP &gt;= 1 || topK == 1</code> &rarr; <code>argmax(logits)</code> (lowest token ID wins ties).</li>
+          <li><b>Scale &amp; Softmax:</b> compute <code>p_i = exp((l_i - m)/T) / Z</code> in FP32.</li>
+          <li><b>Min-P Filter:</b> drop any token with <code>p_i &lt; minP * max_j(p_j)</code>.</li>
+          <li><b>Top-K Cap:</b> retain at most the highest <code>topK</code> survivors.</li>
+          <li><b>Top-P Nucleus:</b> retain smallest sorted prefix with cumulative probability <code>&ge; topP</code>, then renormalize and draw from <code>[0, 1)</code>.</li>
+          <li><b>ThinkingCutoff:</b> past reasoning budget row <code>r</code>, override draft/logits with deterministic <code>&lt;/think&gt;</code> closing sequence.</li>
+        </ol>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-chapter="Lab 1 · Forward Explorer" data-slide-label="Slide 10 · 5-Family Explorer Lab">
+  <h2>Interactive Lab 1 &middot; 5-Family End-to-End Forward-Pass Explorer</h2>
+  <p style="margin:0 0 6px;font-size:14px">Pick a Splash model family and execution stage to inspect its exact mathematical transformation, tensor shapes, and active source files:</p>
+  <div class="tab-bar" id="fam-tabs" role="tablist" aria-label="Model families"></div>
+  <div class="tab-bar" id="stg-tabs" role="tablist" aria-label="Forward-pass stages"></div>
+  <div class="lab-card">
+    <div class="metric-row">
+      <div class="metric-box"><span class="ml">Active Operator</span><span class="mv" id="fx-op">-</span></div>
+      <div class="metric-box"><span class="ml">Tensor Shapes</span><span class="mv" id="fx-shape">-</span></div>
+      <div class="metric-box"><span class="ml">Precision / State</span><span class="mv" id="fx-prec">-</span></div>
+    </div>
+    <div class="eq-line" id="fx-eq">-</div>
+    <div class="lab-output" id="fx-note">-</div>
+  </div>
+</section>
+
+<section class="slide" data-chapter="Lab 2 · Math Simulator" data-slide-label="Slide 11 · Interactive Math Lab">
+  <h2>Interactive Lab 2 &middot; Residual, Gating &amp; Attention-Variant Simulator</h2>
+  <div class="tab-bar" id="sim-tabs" role="tablist" aria-label="Math simulators">
+    <button type="button" class="tab-btn active" data-sim="hc">A. Hyper-Connections &amp; Message Gate</button>
+    <button type="button" class="tab-btn" data-sim="sink">B. Attention Sink &amp; Log-Position Scale</button>
+    <button type="button" class="tab-btn" data-sim="moe">C. MoE Router &amp; Softcap Explorer</button>
+  </div>
+
+  <div class="lab-card" id="sim-hc">
+    <div class="grid2">
+      <div>
+        <div class="ctl-row"><label for="hc-dot">HC Inject Dot <code>d</code></label><input type="range" id="hc-dot" min="-8" max="8" step="0.5" value="0"><span class="ctl-val" id="hc-dot-v">0.0</span></div>
+        <div class="ctl-row"><label for="mg-f">Msg Forget <code>W_f·g</code></label><input type="range" id="mg-f" min="-2.5" max="2.5" step="0.1" value="0.4"><span class="ctl-val" id="mg-f-v">0.4</span></div>
+        <div class="ctl-row"><label for="mg-g">Msg Gain <code>W_g·g</code></label><input type="range" id="mg-g" min="-2.5" max="2.5" step="0.1" value="0.6"><span class="ctl-val" id="mg-g-v">0.6</span></div>
+      </div>
+      <div class="lab-output" id="hc-out"></div>
+    </div>
+  </div>
+
+  <div class="lab-card" id="sim-sink" style="display:none">
+    <div class="grid2">
+      <div>
+        <div class="ctl-row"><label for="sk-k0">Max Key Logit <code>s_max</code></label><input type="range" id="sk-k0" min="-4" max="8" step="0.25" value="2"><span class="ctl-val" id="sk-k0-v">2.00</span></div>
+        <div class="ctl-row"><label for="sk-z">Sink Logit <code>z_sink</code></label><input type="range" id="sk-z" min="-4" max="8" step="0.25" value="4"><span class="ctl-val" id="sk-z-v">4.00</span></div>
+        <div class="ctl-row"><label for="sk-pos">Token Position (K)</label><input type="range" id="sk-pos" min="1" max="1000" step="10" value="128"><span class="ctl-val" id="sk-pos-v">128K</span></div>
+      </div>
+      <div class="lab-output" id="sink-out"></div>
+    </div>
+  </div>
+
+  <div class="lab-card" id="sim-moe" style="display:none">
+    <div class="grid2">
+      <div>
+        <div class="ctl-row"><label for="moe-s0">Top-1 Logit <code>s_0</code></label><input type="range" id="moe-s0" min="-2" max="6" step="0.2" value="2.4"><span class="ctl-val" id="moe-s0-v">2.4</span></div>
+        <div class="ctl-row"><label for="moe-s1">Top-2 Logit <code>s_1</code></label><input type="range" id="moe-s1" min="-2" max="6" step="0.2" value="1.2"><span class="ctl-val" id="moe-s1-v">1.2</span></div>
+        <div class="ctl-row"><label for="moe-x">Raw Pre-Softcap <code>x</code></label><input type="range" id="moe-x" min="0" max="60" step="1" value="16"><span class="ctl-val" id="moe-x-v">16</span></div>
+      </div>
+      <div class="lab-output" id="moe-out"></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-chapter="Oracles &amp; Next Steps" data-slide-label="Slide 12 · Verification &amp; Reading Map">
+  <h2>Verification Oracles, Test Suites &amp; Next Tutorials</h2>
+  <div class="src-strip">
+    <span class="src-lbl">Oracles:</span>
+    <span class="src-test">dev/tests/engine/qwen4_kernels_test.mm</span>
+    <span class="src-test">dev/tests/engine/convolution_mix_kernels_test.mm</span>
+    <span class="src-test">dev/tests/engine/relative_attention_metal_test.mm</span>
+    <span class="src-test">dev/tests/engine/inkling2_target_test.mm</span>
+  </div>
+  <table>
+    <tr><th>Equation Family</th><th>Operator &amp; Kernel</th><th>Oracle Test Suite</th></tr>
+    <tr><td>Hyper-Connections, PLE N-grams &amp; QSA</td><td><code>ops::HyperConnection</code>, <code>ops::NgramEmbedding</code>, <code>ops::BlockIndexer</code></td><td><code>dev/tests/engine/qwen4_kernels_test.mm</code></td></tr>
+    <tr><td>Block Residual Mix, Message Gates &amp; Convs</td><td><code>ops::BlockResidualMix</code>, <code>ops::MessageGate</code>, <code>ops::ShortConvolution</code></td><td><code>dev/tests/engine/convolution_mix_kernels_test.mm</code></td></tr>
+    <tr><td>Relative Attention (Clipping, Bias, Log Scale)</td><td><code>ops::RelativeAttention</code> &amp; <code>relative_attention.metal</code></td><td><code>dev/tests/engine/relative_attention_metal_test.mm</code></td></tr>
+    <tr><td>Sliding Windows, NoPE &amp; Attention Sinks</td><td><code>ops::PagedAttention</code> &amp; <code>dense_attention.metal</code></td><td><code>dev/tests/engine/attention_variants_metal_test.mm</code></td></tr>
+    <tr><td>DFlash2 Draft Attention</td><td><code>ops::DraftAttention</code></td><td><code>dev/tests/engine/draft_attention_metal_test.mm</code></td></tr>
+    <tr><td>All 3 MoE Routings &amp; Softcapped SwiGLU</td><td><code>ops::MoE</code> &amp; <code>moe.metal</code> / <code>moe_gguf.metal</code></td><td><code>dev/tests/engine/gguf_moe_test.mm</code></td></tr>
+    <tr><td>LogitFinish Softcap &amp; Sampling Filter Cascade</td><td><code>ops::LogitFinish</code>, <code>ops::Sampling</code></td><td><code>dev/tests/engine/target_sampling_metal_test.mm</code></td></tr>
+    <tr><td>End-to-End 48-App Inkling-2-Mini Loop</td><td><code>model::Inkling2LoopTarget</code></td><td><code>dev/tests/engine/inkling2_target_test.mm</code></td></tr>
+  </table>
+  <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:14px">
+    <a class="btn" href="math-foundations-tutorial.html">&larr; Step 01: Kernel Math Foundations</a>
+    <a class="btn" href="vision-looped-and-hybrid-models-tutorial.html">Step 08: Non-Dense Systems &amp; Vision &rarr;</a>
+    <a class="btn" href="all.html">Open All-in-One Reader &rarr;</a>
+    <a class="btn" href="index.html">Back to Hub</a>
+  </div>
+</section>
+
+</main>
+
+<div class="bar" id="bar"></div>
+<footer class="navfoot">
+  <div style="display:flex;align-items:center;gap:8px">
+    <button type="button" class="btn" id="prev-btn">&larr; Prev</button>
+    <button type="button" class="btn" id="next-btn">Next &rarr;</button>
+  </div>
+  <span class="mono small" id="counter">01 / 12</span>
+</footer>
+
+<script>
+(() => {
+  const slides = [...document.querySelectorAll('.slide')];
+  const bar = document.getElementById('bar'), counter = document.getElementById('counter'), pill = document.getElementById('chapter-pill');
+  const prevBtn = document.getElementById('prev-btn'), nextBtn = document.getElementById('next-btn');
+  const tocBtn = document.getElementById('toc-btn'), codeBtn = document.getElementById('code-btn'), modeBtn = document.getElementById('mode-btn'), themeBtn = document.getElementById('theme-btn'), kbdBtn = document.getElementById('kbd-btn');
+  const tocDialog = document.getElementById('toc-dialog'), tocFilter = document.getElementById('toc-filter'), tocList = document.getElementById('toc-list'), kbdDialog = document.getElementById('kbd-dialog');
+  let current = 0;
+
+  function titleFor(s,i){ const h = s.querySelector('h1,h2'); return h ? h.textContent.trim() : `Slide ${i+1}`; }
+  function show(n, scroll=false){
+    current = Math.max(0, Math.min(slides.length-1, n));
+    slides.forEach((s,i)=>s.classList.toggle('on', i===current));
+    pill.textContent = slides[current].dataset.chapter || '';
+    counter.textContent = `${String(current+1).padStart(2,'0')} / ${String(slides.length).padStart(2,'0')}`;
+    bar.style.width = `${((current+1)/slides.length)*100}%`;
+    prevBtn.disabled = current === 0; nextBtn.disabled = current === slides.length-1;
+    if(location.hash !== `#${current+1}`) history.replaceState(null, '', `#${current+1}`);
+    try{
+      const key = 'model-math-architecture-tutorial.html';
+      const store = JSON.parse(localStorage.getItem('splash-progress-v1') || '{}');
+      const prev = store[key] || { visited: [] };
+      const set = new Set(prev.visited); set.add(current + 1);
+      store[key] = { last: current + 1, total: slides.length, visited: [...set].sort((a,b)=>a-b), updatedAt: Date.now() };
+      localStorage.setItem('splash-progress-v1', JSON.stringify(store));
+    }catch{}
+    if(document.body.classList.contains('reading-mode') && scroll) slides[current].scrollIntoView({behavior:'smooth',block:'start'});
+  }
+  function renderToc(q=''){
+    const needle = q.trim().toLowerCase(); tocList.textContent = '';
+    slides.forEach((s,i)=>{
+      const t = titleFor(s,i);
+      if(needle && !(t + ' ' + s.textContent).toLowerCase().includes(needle)) return;
+      const b = document.createElement('button'); b.type='button'; b.className='toc-link';
+      b.innerHTML = `<span class="mono" style="color:var(--dim)">${String(i+1).padStart(2,'0')}</span><span>${t}</span>`;
+      b.addEventListener('click', ()=>{ show(i,true); if(tocDialog.open) tocDialog.close(); });
+      tocList.appendChild(b);
+    });
+  }
+  function applyTheme(t){
+    const light = t==='light';
+    if(light) document.documentElement.dataset.theme='light'; else document.documentElement.removeAttribute('data-theme');
+    themeBtn.setAttribute('aria-pressed', light?'true':'false');
+    themeBtn.innerHTML = light ? 'Dark <kbd>L</kbd>' : 'Light <kbd>L</kbd>';
+    try{ localStorage.setItem('splash-deck-theme', light?'light':'dark'); }catch{}
+  }
+  function toggleTheme(){ applyTheme(document.documentElement.dataset.theme==='light'?'dark':'light'); }
+  function toggleMode(){
+    const on = document.body.classList.toggle('reading-mode');
+    modeBtn.setAttribute('aria-pressed', on?'true':'false');
+    modeBtn.innerHTML = on ? 'Slide Mode <kbd>M</kbd>' : 'Reading Mode <kbd>M</kbd>';
+    if(on) slides[current].scrollIntoView({behavior:'auto',block:'start'});
+  }
+  function toggleMathOnly(){
+    const on = document.body.classList.toggle('math-only');
+    codeBtn.setAttribute('aria-pressed', on?'true':'false');
+    codeBtn.innerHTML = on ? 'Show Code <kbd>C</kbd>' : 'Hide Code <kbd>C</kbd>';
+  }
+
+  prevBtn.addEventListener('click', ()=>show(current-1,true));
+  nextBtn.addEventListener('click', ()=>show(current+1,true));
+  codeBtn.addEventListener('click', toggleMathOnly);
+  modeBtn.addEventListener('click', toggleMode);
+  themeBtn.addEventListener('click', toggleTheme);
+  tocBtn.addEventListener('click', ()=>{ renderToc(tocFilter.value); tocDialog.showModal(); tocFilter.focus(); });
+  kbdBtn.addEventListener('click', ()=>kbdDialog.showModal());
+  tocFilter.addEventListener('input', ()=>renderToc(tocFilter.value));
+  document.addEventListener('click', e=>{ const b = e.target.closest('[data-jump]'); if(b) show(parseInt(b.dataset.jump,10), true); });
+  addEventListener('keydown', e=>{
+    const tag = (document.activeElement && document.activeElement.tagName)||'';
+    if(tag==='INPUT'||tag==='SELECT'||tocDialog.open||kbdDialog.open) return;
+    if(['ArrowRight','ArrowDown','PageDown',' '].includes(e.key)){ e.preventDefault(); show(current+1,true); }
+    else if(['ArrowLeft','ArrowUp','PageUp'].includes(e.key)){ e.preventDefault(); show(current-1,true); }
+    else if(e.key==='t'||e.key==='T'||e.key==='/'){ e.preventDefault(); renderToc(tocFilter.value); tocDialog.showModal(); tocFilter.focus(); }
+    else if(e.key==='?'){ e.preventDefault(); kbdDialog.showModal(); }
+    else if(e.key==='c'||e.key==='C'){ e.preventDefault(); toggleMathOnly(); }
+    else if(e.key==='m'||e.key==='M'){ e.preventDefault(); toggleMode(); }
+    else if(e.key==='l'||e.key==='L'){ e.preventDefault(); toggleTheme(); }
+  });
+
+  document.querySelectorAll('pre').forEach(pre=>{
+    const wrap = document.createElement('div'); wrap.className='pre-wrap'; pre.parentNode.insertBefore(wrap,pre); wrap.appendChild(pre);
+    const c = document.createElement('button'); c.type='button'; c.className='copy-btn'; c.textContent='Copy';
+    c.addEventListener('click', async ()=>{ try{ await navigator.clipboard.writeText(pre.innerText); }catch{} c.textContent='Copied'; setTimeout(()=>c.textContent='Copy',1200); });
+    wrap.appendChild(c);
+  });
+
+  // Lab 1: 5-Family Forward-Pass Explorer
+  const FAMILIES = [
+    {
+      name:'Qwen3.8-27B',
+      stages:[
+        { op:'ops::Embedding', shape:'x: [M, 5120] (fp32)', prec:'FP32 residual', eq:'x = float(embed_tokens[token_id])', note:'Single-stream FP32 hidden state across 64 dense layers (48 GDN + 16 Full).' },
+        { op:'ops::Normalization (1+w)', shape:'x_in: [M, 5120] (bf16)', prec:'FP32 sum -> BF16 out', eq:'x_in = bfloat((x / sqrt(mean(x^2)+eps)) * (1 + w))', note:'Pre-norm applied before mixer and before dense FFN.' },
+        { op:'GDN (48L) / PagedAttn (16L)', shape:'GDN 16K/48V x 128 | Attn 24Q/4KV x 256', prec:'Partial RoPE 64 dims', eq:'GDN: S_t = e^g S_{t-1} + b(v - S^T k)k^T  |  Attn: sigmoid(z)*Attn(RoPE_64(Q,K), V)', note:'4x larger KV state headroom via GQA (24:4) + partial 25% RoPE.' },
+        { op:'Standard Residual Add', shape:'x: [M, 5120] (fp32)', prec:'FP32 accumulate', eq:'x = x + branch_out', note:'Direct sum of mixer/FFN projection back into FP32 residual.' },
+        { op:'Dense SwiGLU FFN', shape:'gate, up: [M, 17408]', prec:'ANE offload >= 512 rows', eq:'down( silu(gate(x_norm)) * up(x_norm) )', note:'No MoE routing; dense FFN eligible for Walsh-Hadamard ANE prefill split.' },
+        { op:'Final RMSNorm + Vocab Linear', shape:'logits: [M, 248320] (fp32)', prec:'No softcap', eq:'logits = W_vocab * RMSNorm(x)', note:'Passed directly to SamplingPolicy (min_p -> top_k -> top_p).' }
+      ]
+    },
+    {
+      name:'Qwen3.6-35B-A3B',
+      stages:[
+        { op:'ops::Embedding', shape:'x: [M, 2048] (fp32)', prec:'FP32 residual', eq:'x = float(embed_tokens[token_id])', note:'40 hybrid layers (30 GDN + 10 Full); 122B twin scales to 48L, d=3072.' },
+        { op:'ops::Normalization (1+w)', shape:'x_in: [M, 2048] (bf16)', prec:'FP32 sum -> BF16 out', eq:'x_in = bfloat((x / sqrt(mean(x^2)+eps)) * (1 + w))', note:'Standard pre-norm before each mixer and MoE block.' },
+        { op:'GDN (30L) / PagedAttn (10L)', shape:'GDN 16K/32V x 128 | Attn 16Q/2KV x 256', prec:'Partial RoPE 64 dims', eq:'o = sigmoid(z) * Attn(RoPE_64(QK_norm), V)', note:'GQA 16:2 reduces KV footprint 8x while 3:1 GDN keeps O(1) recurrent memory.' },
+        { op:'Standard Residual Add', shape:'x: [M, 2048] (fp32)', prec:'FP32 accumulate', eq:'x = x + branch_out', note:'Accumulates cleanly in FP32 to prevent small MoE drift.' },
+        { op:'Softmax MoE + Shared Gate', shape:'8/256 experts (d_ff=512) + 1 shared', prec:'ExpertStore streaming', eq:'y = sum softmax(top8(logits))_i * E_i + sigmoid(w_s*x) * E_sh', note:'Routed experts run top-8 softmax weights alongside one sigmoid-gated shared expert.' },
+        { op:'Final RMSNorm + Vocab Linear', shape:'logits: [M, 248320] (fp32)', prec:'No softcap', eq:'logits = W_vocab * RMSNorm(x)', note:'Paired with DFlash2 draft model for speculative tree verification.' }
+      ]
+    },
+    {
+      name:'Qwen4-35B / Flash-Next',
+      stages:[
+        { op:'HyperConnection::addInit + Layer 1 PLE', shape:'streams: [M, 4, 2048] (or 2560)', prec:'FP32 4-stream + SSD PLE', eq:'streams[s] = float(embed); L1: streams += gv_s + silu(Conv_dil(gv_s))', note:'Replicates embedding into 4 parallel FP32 streams; Layer 1 adds gated 2/3-gram PLE table rows.' },
+        { op:'HyperConnection::addNorm/Low/Mix', shape:'rank = 256 (35B) / 320 (Flash)', prec:'w_j in (0,2) FP32', eq:'w_j = 2*sigmoid(dot(W_inj[j], norm)/4); x_in = mean_s(norm_s * sigmoid(W_up*low)_s)', note:'Normalizes all 4 streams and mixes a single BF16 block input + 4 scalar injection weights.' },
+        { op:'GDN (sigmoidGate) + QSA Sparse Attn', shape:'Top-512 x 4-tok blocks (<=2048 keys)', prec:'4-head d=128 BlockIndexer', eq:'GDN(sigmoid(z)) | QSA: Attn(Q, K[Top512 U cur], V[Top512 U cur])', note:'Full attention scores 4-token blocks with a lightweight indexer and attends only top-512 + current block.' },
+        { op:'HyperConnection::addCombine', shape:'streams: [M, 4, hidden] (fp32)', prec:'Stream-weighted FP32', eq:'streams[s] += w_s * branch_output', note:'Each stream independently receives branch_output scaled by its own dynamic injection weight.' },
+        { op:'Softmax MoE + Gated Shared', shape:'8/256 (35B) or 10/512 (Flash)', prec:'ExpertStore + 4-stream HC', eq:'y = sum softmax(topk)_i * E_i + sigmoid(w_s*x_in) * E_sh', note:'Same Softmax + shared-gate MoE kernel family fed by HyperConnection mix input.' },
+        { op:'Final HyperMix (inject=false) + Head', shape:'logits: [M, 248320] (fp32)', prec:'No separate final norm', eq:'logits = W_vocab * FinalHyperMix(streams)', note:'Collapses the 4 streams via a final HyperConnection mix directly into the unembedding projection.' }
+      ]
+    },
+    {
+      name:'Flint (49L All-Attn)',
+      stages:[
+        { op:'ops::Embedding', shape:'x: [M, 2048] (fp32)', prec:'FP32 residual', eq:'x = float(embed_tokens[token_id])', note:'49 pure attention layers (zero GDN state; plain RMSNorm weights stored directly as w).' },
+        { op:'Plain RMSNorm', shape:'x_in: [M, 2048] (bf16)', prec:'Direct w (not 1+w)', eq:'x_in = bfloat((x / sqrt(mean(x^2)+eps)) * w)', note:'Uses plain weight parameterization w directly from checkpoint/GGUF.' },
+        { op:'35 Sliding (RoPE) + 14 Full (NoPE+Sinks)', shape:'32Q / 4KV x 128, win=513', prec:'64 RoPE pairs (theta=1e4) or NoPE', eq:'alpha_j = exp(s_j) / (sum exp(s_i) + exp(z_sink[h])); o = sum alpha_j V_j', note:'Layers 0,1,5,9..45,48 drop RoPE and attend globally; per-head learned sinks stabilize softmax.' },
+        { op:'Standard Residual Add', shape:'x: [M, 2048] (fp32)', prec:'FP32 accumulate', eq:'x = x + branch_out', note:'No output gate on attention; direct residual accumulation.' },
+        { op:'2 Dense (L0-1) + 47 SigmoidNorm MoE', shape:'L2..48: 6/256 + 2x ungated shared', prec:'Two 512-wide shared slices', eq:'w_i = sig(s_i) / (sum_top6 sig(s_j)+1e-20); y = sum w_i E_i + E_sh[0] + E_sh[1]', note:'SigmoidNormalized routing alongside an ungated double-width shared expert (2 slices).' },
+        { op:'Final RMSNorm + Vocab Linear', shape:'logits: [M, 150144] (fp32)', prec:'4 EOS stop tokens', eq:'logits = W_vocab * RMSNorm(x)', note:'No YaRN needed because global layers omit RoPE.' }
+      ]
+    },
+    {
+      name:'Inkling-2-Mini (Looped)',
+      stages:[
+        { op:'ops::Embedding + Stack Push', shape:'x: [M, 2304], Stack boundary L0', prec:'24 weight layers -> 48 apps', eq:'H_0 = float(embed); Stack[0] = bfloat(H_0)', note:'Layers 0..5 run once, layers 6..17 repeat 3x (passes 1,2,3), layers 18..23 run once.' },
+        { op:'BlockResidualMix + MessageGate', shape:'Depth queries + rank-64 gate (Pass 2-3)', eq:'mix = sum softmax(q · norm(H_s))*norm(H_s); y = (1-tanh(W_f g))x + tanh(W_g g)m', prec:'FP32 blend -> BF16 norm', note:'Every block attends across stack boundaries; passes 2-3 fuse prior pass messages into Q,K,V,FFN.' },
+        { op:'RelativeAttention + ShortConv (4 taps)', shape:'24Q / 8KV x 128, RelRank=16', prec:'QK clip 22.63, Rel clip 8.0', eq:'s_{ij} = lam*(q·k)/sqrt(128) + lam*(r·B[i-j]); lam = 1+0.1*ln(max((pos+1)/8192,1))', note:'No RoPE: uses clipped Q/K, normalized V, distance bias B[0..1023], sinks, and log-pos scaling on L5/11/17/23.' },
+        { op:'Convolved Mixer Out -> Block Mix', shape:'conv taps = 4', prec:'Tree-aware conv + FP32', eq:'x_mid = current + ShortConv4(attn_out)', note:'Attention output passes through a 4-tap causal conv before updating the layer residual.' },
+        { op:'Biased Sigmoid MoE + Softcap SwiGLU', shape:'8/128 experts (d_ff=1152), 0 shared', prec:'gate cap 4, up cap 25', eq:'select top8(s+bias); w = 8*sig(s)/sum; act = silu(4*tanh(g/4))*(25*tanh(u/25))', note:'Selection bias improves balance without altering weights; SwiGLU + ShortConv4 write block residual.' },
+        { op:'BlockMix Head + LogitFinish(c=30)', shape:'201,024 rows (200,058 live)', prec:'30*tanh(l/30), -inf pad', eq:'logits[t] = (t<200058) ? 30*tanh(l/30) : -inf', note:'Final block mix projects to logits, applies tanh softcap=30, and masks 966 tile-padding rows to -inf.' }
+      ]
+    }
+  ];
+  const STAGES = ['1. Entry & Residual','2. Pre-Mixer Norm/Mix','3. Sequence Mixer','4. Post-Mixer Combine','5. FFN / MoE Block','6. Head & Finish'];
+  const famTabs = document.getElementById('fam-tabs'), stgTabs = document.getElementById('stg-tabs');
+  const fxOp = document.getElementById('fx-op'), fxShape = document.getElementById('fx-shape'), fxPrec = document.getElementById('fx-prec'), fxEq = document.getElementById('fx-eq'), fxNote = document.getElementById('fx-note');
+  let activeFam = 2, activeStg = 2;
+  function renderExplorer(){
+    famTabs.innerHTML = FAMILIES.map((f,i)=>`<button type="button" class="tab-btn${i===activeFam?' active':''}" data-fam="${i}">${f.name}</button>`).join('');
+    stgTabs.innerHTML = STAGES.map((s,i)=>`<button type="button" class="tab-btn${i===activeStg?' active':''}" data-stg="${i}">${s}</button>`).join('');
+    const d = FAMILIES[activeFam].stages[activeStg];
+    fxOp.textContent = d.op; fxShape.textContent = d.shape; fxPrec.textContent = d.prec;
+    fxEq.textContent = d.eq;
+    fxNote.innerHTML = `<strong class="g">${FAMILIES[activeFam].name} &mdash; ${STAGES[activeStg]}:</strong> ${d.note}`;
+  }
+  famTabs.addEventListener('click', e=>{ const b = e.target.closest('[data-fam]'); if(b){ activeFam = parseInt(b.dataset.fam,10); renderExplorer(); } });
+  stgTabs.addEventListener('click', e=>{ const b = e.target.closest('[data-stg]'); if(b){ activeStg = parseInt(b.dataset.stg,10); renderExplorer(); } });
+  renderExplorer();
+
+  // Lab 2: Simulators
+  const simTabs = document.getElementById('sim-tabs');
+  const simPanels = { hc:document.getElementById('sim-hc'), sink:document.getElementById('sim-sink'), moe:document.getElementById('sim-moe') };
+  simTabs.addEventListener('click', e=>{
+    const b = e.target.closest('[data-sim]'); if(!b) return;
+    [...simTabs.querySelectorAll('.tab-btn')].forEach(t=>t.classList.toggle('active', t===b));
+    Object.entries(simPanels).forEach(([k,el])=>el.style.display = k===b.dataset.sim ? 'block' : 'none');
+  });
+
+  function updateHc(){
+    const dot = parseFloat(document.getElementById('hc-dot').value);
+    const mf = parseFloat(document.getElementById('mg-f').value);
+    const mg = parseFloat(document.getElementById('mg-g').value);
+    document.getElementById('hc-dot-v').textContent = dot.toFixed(1);
+    document.getElementById('mg-f-v').textContent = mf.toFixed(1);
+    document.getElementById('mg-g-v').textContent = mg.toFixed(1);
+    const w = 2.0 / (1 + Math.exp(-dot / 4.0));
+    const keepX = 1.0 - Math.tanh(mf), takeM = Math.tanh(mg);
+    document.getElementById('hc-out').innerHTML =
+      `<strong class="k">Hyper-Connection Stream Injection (S = 4):</strong><br>`+
+      `<code>w_s = 2 * sigmoid(${dot.toFixed(1)} / 4) = <b>${w.toFixed(4)}</b></code> <span class="small">(identity residual = 1.0000 when dot = 0; bounded in (0, 2))</span><br><br>`+
+      `<strong class="p">Inkling-2 Message Gate Blend (for x = 1.0, prior pass m = 1.0):</strong><br>`+
+      `<code>1 - tanh(forget) = ${keepX.toFixed(3)}</code> &middot; <code>tanh(gain) = ${takeM.toFixed(3)}</code><br>`+
+      `<span class="small">Combined scalar response: <b>${(keepX + takeM).toFixed(3)}</b> (resists runaway amplification across passes 2 &amp; 3)</span>`;
+  }
+  ['hc-dot','mg-f','mg-g'].forEach(id=>document.getElementById(id).addEventListener('input', updateHc));
+  updateHc();
+
+  function updateSink(){
+    const k0 = parseFloat(document.getElementById('sk-k0').value);
+    const z = parseFloat(document.getElementById('sk-z').value);
+    const posK = parseFloat(document.getElementById('sk-pos').value);
+    document.getElementById('sk-k0-v').textContent = k0.toFixed(2);
+    document.getElementById('sk-z-v').textContent = z.toFixed(2);
+    document.getElementById('sk-pos-v').textContent = `${posK}K`;
+    const logits = [k0, k0 - 1.5, k0 - 2.5];
+    const exps = logits.map(v=>Math.exp(v)), sinkExp = Math.exp(z);
+    const sumKeys = exps.reduce((a,b)=>a+b,0), denom = sumKeys + sinkExp;
+    const sinkMass = sinkExp / denom, keyMass = sumKeys / denom;
+    const pos = posK * 1000;
+    const lam = 1.0 + 0.1 * Math.log(Math.max((pos + 1) / 8192.0, 1.0));
+    document.getElementById('sink-out').innerHTML =
+      `<strong class="g">Softmax Probability Mass (3 keys + 1 sink):</strong><br>`+
+      `Mass absorbed by <b>sink (adds 0 to V)</b>: <code>${(sinkMass*100).toFixed(1)}%</code> &middot; Active key mass: <code>${(keyMass*100).toFixed(1)}%</code><br>`+
+      `<span class="small">Without a sink, irrelevant layers force key weights to sum to 100%; with <code>z_sink=${z.toFixed(1)}</code>, keys quietly receive ${(keyMass*100).toFixed(1)}%.</span><br><br>`+
+      `<strong class="k">Inkling-2 Full-Layer Log Scale at pos = ${posK}K:</strong><br>`+
+      `<code>&lambda;(pos) = 1 + 0.1 * ln(max((${pos}+1)/8192, 1)) = <b>${lam.toFixed(4)}x</b></code>`;
+  }
+  ['sk-k0','sk-z','sk-pos'].forEach(id=>document.getElementById(id).addEventListener('input', updateSink));
+  updateSink();
+
+  function updateMoe(){
+    const s0 = parseFloat(document.getElementById('moe-s0').value);
+    const s1 = parseFloat(document.getElementById('moe-s1').value);
+    const x = parseFloat(document.getElementById('moe-x').value);
+    document.getElementById('moe-s0-v').textContent = s0.toFixed(1);
+    document.getElementById('moe-s1-v').textContent = s1.toFixed(1);
+    document.getElementById('moe-x-v').textContent = x.toFixed(0);
+    const arr = [s0, s1, 0.2, -0.5];
+    const exps = arr.map(v=>Math.exp(v)), eSum = exps.reduce((a,b)=>a+b,0);
+    const sm = exps.map(v=>v/eSum);
+    const sigs = arr.map(v=>1/(1+Math.exp(-v))), sSum = sigs.reduce((a,b)=>a+b,0)+1e-20;
+    const sn = sigs.map(v=>v/sSum);
+    const c4 = 4*Math.tanh(x/4), c25 = 25*Math.tanh(x/25), c30 = 30*Math.tanh(x/30);
+    document.getElementById('moe-out').innerHTML =
+      `<strong class="g">Top-4 Weight Share [s0, s1, 0.2, -0.5]:</strong><br>`+
+      `<b>Softmax (Qwen):</b> [${sm.map(v=>(v*100).toFixed(1)+'%').join(', ')}]<br>`+
+      `<b>SigmoidNorm (Flint/Inkling):</b> [${sn.map(v=>(v*100).toFixed(1)+'%').join(', ')}]<br>`+
+      `<span class="small">Notice Softmax amplifies winner dominance sharply vs smoother SigmoidNorm compression.</span><br><br>`+
+      `<strong class="p">Softcap <code>c * tanh(${x}/c)</code>:</strong> Gate (c=4): <b>${c4.toFixed(2)}</b> &middot; Up (c=25): <b>${c25.toFixed(2)}</b> &middot; Logits (c=30): <b>${c30.toFixed(2)}</b>`;
+  }
+  ['moe-s0','moe-s1','moe-x'].forEach(id=>document.getElementById(id).addEventListener('input', updateMoe));
+  updateMoe();
+
+  function initMicroQuizzes(deckKey){
+    let qStore = {};
+    try{ qStore = JSON.parse(localStorage.getItem('splash-quiz-v1') || '{}'); }catch{}
+    const saved = qStore[deckKey] || {};
+    document.querySelectorAll('.micro-quiz[data-quiz]').forEach(box=>{
+      const qid = box.dataset.quiz, fb = box.querySelector('.mq-fb'), btns = [...box.querySelectorAll('.mq-btn')];
+      if(saved[qid]){
+        const okBtn = btns.find(b=>b.dataset.correct==='1');
+        if(okBtn){ okBtn.classList.add('ok'); fb.innerHTML = `<span class="g"><b>Mastered:</b> ${okBtn.dataset.why}</span>`; }
+      }
+      box.addEventListener('click', e=>{
+        const btn = e.target.closest('.mq-btn'); if(!btn) return;
+        btns.forEach(b=>b.classList.remove('ok','bad'));
+        const right = btn.dataset.correct === '1';
+        btn.classList.add(right ? 'ok' : 'bad');
+        fb.innerHTML = `<span class="${right?'g':'w'}">${btn.dataset.why}</span>`;
+        if(right){
+          try{
+            const cur = JSON.parse(localStorage.getItem('splash-quiz-v1') || '{}');
+            cur[deckKey] = cur[deckKey] || {}; cur[deckKey][qid] = true;
+            localStorage.setItem('splash-quiz-v1', JSON.stringify(cur));
+          }catch{}
+        }
+      });
+    });
+  }
+  initMicroQuizzes('model-math-architecture-tutorial.html');
+
+  try{ if(localStorage.getItem('splash-deck-theme')==='light') applyTheme('light'); }catch{}
+  const h = parseInt(location.hash.slice(1),10); show(Number.isNaN(h)?0:h-1);
+  addEventListener('hashchange', ()=>{ const nh = parseInt(location.hash.slice(1),10); if(!Number.isNaN(nh) && nh-1!==current) show(nh-1); });
+  addEventListener('storage', e=>{ if(e.key==='splash-deck-theme') applyTheme(e.newValue==='light'?'light':'dark'); });
+})();
+</script>
+</body>
+</html>

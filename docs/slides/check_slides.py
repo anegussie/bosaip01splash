@@ -28,6 +28,7 @@ DECK_META: dict[str, tuple[int, str]] = {
     "serving-and-constraints-tutorial.html": (10, "Step 07 · Serving"),
     "vision-looped-and-hybrid-models-tutorial.html": (10, "Step 08 · Models"),
     "swe-implementation-playbook.html": (10, "Step 09 · SWE Playbook"),
+    "model-math-architecture-tutorial.html": (12, "Step 10 · Model Math"),
 }
 EXPECTED_SLIDES: dict[str, int] = {k: v[0] for k, v in DECK_META.items()}
 
@@ -220,6 +221,8 @@ def check_render_chrome(slides_dir: Path) -> None:
         "vision-looped-and-hybrid-models-tutorial.html#9",
         "swe-implementation-playbook.html#3",
         "swe-implementation-playbook.html#9",
+        "model-math-architecture-tutorial.html#3",
+        "model-math-architecture-tutorial.html#11",
     ]
     with tempfile.TemporaryDirectory() as td:
         for t in targets:
