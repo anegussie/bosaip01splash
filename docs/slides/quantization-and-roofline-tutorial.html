@@ -467,6 +467,14 @@ inline half2 quant_e4m3_pair(uint pair) {
     prevBtn.disabled = current===0; nextBtn.disabled = current===slides.length-1;
     liveStatus.textContent = `Slide ${current+1} of ${slides.length}: ${titleFor(slides[current], current)}`;
     history.replaceState(null, '', `#${current+1}`);
+    try{
+      const key = 'quantization-and-roofline-tutorial.html';
+      const store = JSON.parse(localStorage.getItem('splash-progress-v1') || '{}');
+      const prev = store[key] || { visited: [] };
+      const set = new Set(prev.visited); set.add(current + 1);
+      store[key] = { last: current + 1, total: slides.length, visited: [...set].sort((a,b)=>a-b) };
+      localStorage.setItem('splash-progress-v1', JSON.stringify(store));
+    }catch{}
     if(document.body.classList.contains('reading-mode') && scroll) slides[current].scrollIntoView({behavior:'smooth',block:'start'});
   }
   function renderToc(q=''){

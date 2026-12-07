@@ -104,13 +104,38 @@
   .code-line{display:block;padding:1px 8px;border-left:3px solid transparent;border-radius:3px}
   .code-line.hl{background:rgba(247,120,186,.18);border-left-color:var(--pink);color:var(--ink);font-weight:600}
   .code-ln{display:inline-block;width:26px;color:var(--dim);user-select:none}
-  body.math-only .pre-wrap,body.math-only .code-block-wrap{display:none}
+  details.contract-box{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--acc);border-radius:10px;padding:9px 14px;margin:10px 0 0}
+  details.contract-box summary{cursor:pointer;font-weight:600;color:var(--acc);font-size:13.5px}
+  details.contract-box[open] summary{margin-bottom:8px}
+  details.contract-box pre{font-size:12px;background:var(--bg)}
+  body.math-only .pre-wrap,body.math-only .code-block-wrap,body.math-only details.contract-box{display:none}
   .metric-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0}
   .metric-box{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
   .metric-box .ml{display:block;font-size:11px;text-transform:uppercase;color:var(--dim)}
   .metric-box .mv{display:block;font-size:18px;font-weight:700;color:var(--acc2)}
   .meter{height:18px;background:var(--bg);border:1px solid var(--line);border-radius:999px;overflow:hidden;margin:8px 0}
   .meter-fill{height:100%;background:linear-gradient(90deg,var(--acc),var(--acc2));transition:width .2s}
+  .tab-bar{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 10px}
+  .tab-btn{appearance:none;background:var(--panel);color:var(--code);border:1px solid var(--line);border-radius:8px;padding:6px 11px;font-size:12.5px;font-weight:550;cursor:pointer;display:inline-block}
+  .tab-btn:hover{border-color:var(--acc);color:var(--acc)}
+  .tab-btn.active{background:rgba(88,166,255,.16);border-color:var(--acc);color:var(--acc)}
+  .simd-grid{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:5px;margin:8px 0}
+  .lane-cell{appearance:none;background:var(--bg);color:var(--dim);border:1px solid var(--line);border-radius:6px;padding:6px 4px;font:12px/1.2 "SF Mono",Menlo,monospace;cursor:pointer;text-align:center}
+  .lane-cell:hover{border-color:var(--acc);color:var(--ink)}
+  .lane-cell.same-row{background:rgba(255,255,255,.04);color:var(--code)}
+  html[data-theme="light"] .lane-cell.same-row{background:rgba(0,0,0,.04)}
+  .lane-cell.p1{border-color:var(--acc);background:rgba(88,166,255,.16);color:var(--acc);font-weight:650}
+  .lane-cell.p2{border-color:var(--acc2);background:rgba(63,185,80,.16);color:var(--acc2);font-weight:650}
+  .lane-cell.p4{border-color:var(--warn);background:rgba(210,153,34,.18);color:var(--warn);font-weight:650}
+  .lane-cell.sel{border-color:var(--pink);background:rgba(247,120,186,.24);color:var(--pink);font-weight:700;box-shadow:0 0 0 1px var(--pink)}
+  .tier-list{display:flex;flex-direction:column;gap:6px;margin:8px 0 10px}
+  .tier-btn{appearance:none;text-align:left;background:var(--bg);color:var(--code);border:1px solid var(--line);border-radius:8px;padding:8px 12px;cursor:pointer;display:flex;justify-content:space-between;align-items:center;font-size:13px}
+  .tier-btn:hover{border-color:var(--acc)}
+  .tier-btn.active{border-color:var(--acc2);background:rgba(63,185,80,.12);color:var(--ink)}
+  .bug-line{display:block;width:100%;text-align:left;appearance:none;background:transparent;border:0;border-left:3px solid transparent;padding:2px 8px;margin:0;font:12.5px/1.45 "SF Mono",Menlo,Consolas,monospace;color:var(--code);cursor:pointer;border-radius:3px}
+  .bug-line:hover{background:rgba(88,166,255,.10);color:var(--ink)}
+  .bug-line.wrong{background:rgba(210,153,34,.16);border-left-color:var(--warn);color:var(--warn)}
+  .bug-line.right{background:rgba(63,185,80,.18);border-left-color:var(--acc2);color:var(--acc2);font-weight:650}
 
   dialog.toc-dialog{width:min(700px,94vw);max-height:84vh;padding:0;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink)}
   dialog.toc-dialog::backdrop{background:rgba(1,4,9,.72);backdrop-filter:blur(4px)}
@@ -159,7 +184,7 @@
     <button type="button" class="roadmap-item" data-jump="1"><span class="rm-k">Slides 2&ndash;3</span><span class="rm-t">Linear Algebra Dictionary &amp; Dual-Side ABI</span><span class="rm-s">Map equations to exact 36B ABI structs</span></button>
     <button type="button" class="roadmap-item" data-jump="3"><span class="rm-k">Slides 4&ndash;6</span><span class="rm-t">Metal Shaders + Math + C++ CommandGraph</span><span class="rm-s">RMSNorm, 2-row GDN delta rule &amp; HyperConnection.cpp</span></button>
     <button type="button" class="roadmap-item" data-jump="6"><span class="rm-k">Slides 7&ndash;9</span><span class="rm-t">Selection, Warmup, Oracle Tests &amp; A/B Gate</span><span class="rm-s">KernelSelection, qwen4_kernels_test.mm &amp; decode-profile</span></button>
-    <button type="button" class="roadmap-item" data-jump="9"><span class="rm-k">Slides 10&ndash;12</span><span class="rm-t">TGM Occupancy Lab, Cheat Sheet &amp; PR Checklist</span><span class="rm-s">Interactive 32 KiB Apple GPU budget calculator</span></button>
+    <button type="button" class="roadmap-item" data-jump="9"><span class="rm-k">Slides 10&ndash;14</span><span class="rm-t">TGM, 32-Lane SIMD, Bug Hunt &amp; PR Checklist</span><span class="rm-s">Interactive GPU labs, butterfly shuffles &amp; kernel debugging</span></button>
   </div>
 </section>
 
@@ -229,6 +254,23 @@ for (uint s = 0; s &lt; kStreams; ++s)
     sums[s] += xs[s][i].x * xs[s][i].x; <span class="d">// Vectorized 64-bit loads,</span>
     sums[s] += xs[s][i].y * xs[s][i].y; <span class="d">// exact scalar reduction order!</span>
   }</pre>
+  <details class="contract-box">
+    <summary>Header &amp; Class Contract: <code>runtime/metal/abi/HyperConnection.h</code> &amp; <code>runtime/ops/HyperConnection.hpp</code></summary>
+    <pre><span class="d">// runtime/metal/abi/HyperConnection.h (20 B constant buffer)</span>
+struct HyperConnectionParams { uint32_t rows, hidden, streams, rank, inject; };
+static_assert(sizeof(HyperConnectionParams) == 20, "hyper-connection parameters are 20 bytes on both sides");
+
+<span class="d">// runtime/ops/HyperConnection.hpp</span>
+struct HyperShape final {
+  uint32_t hidden = 0, streams = 0, rank = 0;
+  constexpr uint32_t width() const noexcept { return hidden * streams; }
+};
+struct HyperConnection final {
+  static void addNorm(metal::CommandGraph &amp;graph, metal::MetalBuffer streams, const NormWeights &amp;norm,
+                      metal::MetalBuffer inject, metal::MetalBuffer normalized, metal::MetalBuffer weights,
+                      HyperShape shape, uint32_t rows);
+};</pre>
+  </details>
 </section>
 
 <!-- 05 STEP 3: GDN REDUCTIONS + MATH -->
@@ -245,6 +287,29 @@ for (uint s = 0; s &lt; kStreams; ++s)
   </div>
   <div class="code-block-wrap"><pre id="ws-gdn-pre"></pre></div>
   <div class="lab-output" id="ws-gdn-out" style="margin-top:8px"></div>
+  <details class="contract-box">
+    <summary>Header &amp; Class Contract: <code>runtime/metal/abi/GDN.h</code> &amp; <code>runtime/ops/GDN.hpp</code></summary>
+    <pre><span class="d">// runtime/metal/abi/GDN.h</span>
+struct GDNPrefillParams { uint32_t tokens; };
+static_assert(sizeof(GDNPrefillParams) == 4, "GDN prefill parameters are 4 bytes on both sides");
+
+<span class="d">// runtime/ops/GDN.hpp</span>
+struct GdnShape final {
+  uint32_t keyHeads = 0, valueHeads = 0, headDimension = 0, convolutionDimension = 0, packedWidth = 0;
+  bool sigmoidGate = false;
+};
+enum class GdnStateFormat : uint32_t { Float32 = 1, BFloat16 = 2 };
+class GDN final {
+public:
+  static void addPrefill(metal::CommandGraph &amp;graph, const metal::MetalBackend &amp;backend, GdnPrefillBuffers buffers,
+                         GdnShape shape, uint32_t tokens, GdnStateFormat state, GdnHeadOrder order,
+                         std::span&lt;const GdnPrefillCapture&gt; captures = {}, bool codes = true);
+  static PreparedInput addDecode(metal::CommandGraph &amp;graph, GdnDecodeBuffers buffers, GdnShape shape,
+                                 uint32_t layer, GdnStateStrides state, GdnHeadOrder order, LinearInput input);
+  static void addFold(metal::CommandGraph &amp;graph, GdnFoldBuffers buffers, GdnShape shape, uint32_t layers,
+                      uint32_t rows, GdnStateStrides state, uint64_t codesLayerBytes, bool codes = true);
+};</pre>
+  </details>
 </section>
 
 <!-- 06 STEP 4: C++ OP WRAPPER -->
@@ -265,6 +330,19 @@ void HyperConnection::addNorm(metal::CommandGraph &amp;graph, metal::MetalBuffer
             hyperParams(shape, rows, static_cast&lt;bool&gt;(inject)),
             {rows, 1, 1}, {quarters ? HYPER_CONNECTION_NORM_QUARTER_THREADS : kThreads, 1, 1});
 }</pre>
+  <details class="contract-box">
+    <summary>Class Declaration: <code>runtime/ops/HyperConnection.hpp</code> (header behind <code>HyperConnection.cpp</code>)</summary>
+    <pre><span class="d">// runtime/ops/HyperConnection.hpp (verbatim class methods)</span>
+struct HyperConnection final {
+  static void addInit(metal::CommandGraph &amp;, metal::MetalBuffer embedding, metal::MetalBuffer streams, HyperShape, uint32_t rows);
+  static void addNorm(metal::CommandGraph &amp;, metal::MetalBuffer streams, const NormWeights &amp;, metal::MetalBuffer inject,
+                      metal::MetalBuffer normalized, metal::MetalBuffer weights, HyperShape, uint32_t rows);
+  static PreparedInput addLow(metal::CommandGraph &amp;, metal::MetalBuffer low, HyperShape, uint32_t rows, LinearScratch = {}, LinearInput = LinearInput::Plain);
+  static PreparedInput addMix(metal::CommandGraph &amp;, metal::MetalBuffer normalized, metal::MetalBuffer gate, metal::MetalBuffer mixed, HyperShape, uint32_t rows, ...);
+  static void addCombine(metal::CommandGraph &amp;, metal::MetalBuffer streams, metal::MetalBuffer branch, metal::MetalBuffer weights, HyperShape, uint32_t rows);
+  static void addStreamMean(metal::CommandGraph &amp;, metal::MetalBuffer streams, metal::MetalBuffer destination, RowRegion to, HyperShape, uint32_t rows);
+};</pre>
+  </details>
 </section>
 
 <!-- 07 STEP 5: SELECTION & WARMUP -->
@@ -356,7 +434,54 @@ template &lt;class T&gt; MetalBuffer upload(MetalBackend &amp;backend, const std
   </div>
 </section>
 
-<!-- 11 MATH-TO-METAL CHEAT SHEET -->
+<!-- 11 LAB 2: 32-LANE SIMD BUTTERFLY & MEMORY HIERARCHY -->
+<section class="slide">
+  <h2>Interactive Lab 2 &middot; 32-Lane SIMD Butterfly &amp; Memory Ladder</h2>
+  <p class="sub">Click any GPU lane (<code>0..31</code>) to see its owned GDN <code>state0/1</code> slice and <code>simd_shuffle_xor(1,2,4)</code> butterfly partners, or click any hardware memory tier to trace latency vs capacity.</p>
+  <div class="cols">
+    <div class="col">
+      <div class="lab-card" style="margin:0">
+        <h3>GDN 32-Lane Simdgroup (4 Rows &times; 8 Lanes)</h3>
+        <div class="sym-map" style="margin:4px 0">
+          <span class="sym-chip" style="border-color:var(--pink);color:var(--pink)">Selected Lane</span>
+          <span class="sym-chip" style="border-color:var(--acc);color:var(--acc)">XOR 1</span>
+          <span class="sym-chip" style="border-color:var(--acc2);color:var(--acc2)">XOR 2</span>
+          <span class="sym-chip" style="border-color:var(--warn);color:var(--warn)">XOR 4</span>
+        </div>
+        <div class="simd-grid" id="simd-grid" role="group" aria-label="Simdgroup lanes 0 to 31"></div>
+        <div class="lab-output" id="simd-out"></div>
+      </div>
+    </div>
+    <div class="col">
+      <div class="lab-card" style="margin:0">
+        <h3>Apple Silicon Memory Latency Ladder</h3>
+        <div class="tier-list" id="tier-list" role="tablist" aria-label="Apple GPU memory tiers"></div>
+        <div class="lab-output" id="tier-out"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 12 LAB 3: SPOT THE KERNEL BUG -->
+<section class="slide">
+  <h2>Interactive Lab 3 &middot; Spot the Real Metal Kernel Bug</h2>
+  <p class="sub">Each bug below caused a real hang, router flip, silent struct misalignment, or wasted rescaling pass. Click the buggy line inside the code block to diagnose &amp; fix it.</p>
+  <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:4px">
+    <div class="tab-bar" id="bug-tabs" style="margin:0" role="tablist" aria-label="Kernel bug challenges"></div>
+    <span class="pill" id="bug-score" style="color:var(--acc2)">Solved: 0 / 4</span>
+  </div>
+  <div class="cols" style="gap:18px;margin-top:6px">
+    <div class="col" style="flex:1.3">
+      <div class="src-strip" id="bug-src" style="margin:0 0 6px"></div>
+      <div class="panel" id="bug-code" style="padding:8px 10px;background:var(--bg);margin:0"></div>
+    </div>
+    <div class="col" style="flex:0.85">
+      <div class="lab-output" id="bug-out" style="height:100%"></div>
+    </div>
+  </div>
+</section>
+
+<!-- 13 MATH-TO-METAL CHEAT SHEET -->
 <section class="slide">
   <h2>Linear Algebra &rarr; Metal Primitives Cheat Sheet</h2>
   <table>
@@ -372,7 +497,7 @@ template &lt;class T&gt; MetalBuffer upload(MetalBackend &amp;backend, const std
   </table>
 </section>
 
-<!-- 12 CHECKLIST -->
+<!-- 14 CHECKLIST -->
 <section class="slide">
   <h2>Practitioner PR Checklist &amp; Next Tutorials</h2>
   <div class="cols">
@@ -417,7 +542,7 @@ template &lt;class T&gt; MetalBuffer upload(MetalBackend &amp;backend, const std
   const tocBtn = document.getElementById('toc-btn'), codeBtn = document.getElementById('code-btn'), modeBtn = document.getElementById('mode-btn'), themeBtn = document.getElementById('theme-btn');
   const tocDialog = document.getElementById('toc-dialog'), tocList = document.getElementById('toc-list'), tocFilter = document.getElementById('toc-filter');
   const pill = document.getElementById('chapter-pill'), liveStatus = document.getElementById('live-status');
-  const chapters = [[0,'Math & ABI'],[3,'Metal Shaders & C++ Ops'],[6,'Selection, Oracle & Profiling'],[9,'TGM Lab & Checklist']];
+  const chapters = [[0,'Math & ABI'],[3,'Metal Shaders & C++ Ops'],[6,'Selection, Oracle & Profiling'],[9,'Interactive GPU & Bug Labs'],[12,'Cheat Sheet & PR Checklist']];
   let current = 0;
 
   function chapterFor(i){ let c = chapters[0][1]; for(const [s,l] of chapters) if(i>=s) c=l; return c; }
@@ -434,6 +559,14 @@ template &lt;class T&gt; MetalBuffer upload(MetalBackend &amp;backend, const std
     prevBtn.disabled = current===0; nextBtn.disabled = current===slides.length-1;
     liveStatus.textContent = `Slide ${current+1} of ${slides.length}: ${titleFor(slides[current], current)}`;
     history.replaceState(null, '', `#${current+1}`);
+    try{
+      const key = 'metal-kernel-workshop.html';
+      const store = JSON.parse(localStorage.getItem('splash-progress-v1') || '{}');
+      const prev = store[key] || { visited: [] };
+      const set = new Set(prev.visited); set.add(current + 1);
+      store[key] = { last: current + 1, total: slides.length, visited: [...set].sort((a,b)=>a-b) };
+      localStorage.setItem('splash-progress-v1', JSON.stringify(store));
+    }catch{}
     if(document.body.classList.contains('reading-mode') && scroll) slides[current].scrollIntoView({behavior:'smooth',block:'start'});
   }
   function renderToc(q=''){
@@ -552,6 +685,143 @@ template &lt;class T&gt; MetalBuffer upload(MetalBackend &amp;backend, const std
   }
   [tDim,tBlk,tRows,tEl,tOutStage].forEach(el=>{ el.addEventListener('input', updateTgm); el.addEventListener('change', updateTgm); });
   updateTgm();
+
+  // Lab 2: 32-Lane SIMD Butterfly & Memory Hierarchy
+  const simdGridEl = document.getElementById('simd-grid'), simdOutEl = document.getElementById('simd-out');
+  let activeLane = 10;
+  function renderSimd(){
+    const rowGroup = activeLane >> 3;
+    const p1 = activeLane ^ 1, p2 = activeLane ^ 2, p4 = activeLane ^ 4;
+    simdGridEl.innerHTML = Array.from({length:32}, (_, l)=>{
+      const cls = ['lane-cell'];
+      if((l >> 3) === rowGroup) cls.push('same-row');
+      if(l === p1) cls.push('p1');
+      if(l === p2) cls.push('p2');
+      if(l === p4) cls.push('p4');
+      if(l === activeLane) cls.push('sel');
+      return `<button type="button" class="${cls.join(' ')}" data-lane="${l}">L${l}</button>`;
+    }).join('');
+    const colStart = (activeLane & 7) * 16;
+    simdOutEl.innerHTML = `<strong class="p">Lane ${activeLane} (row0=${rowGroup}, row1=${rowGroup}+Rows/2)</strong><br><span class="small">Owns cols <code>[${colStart}..${colStart+15}]</code> &rarr; <code>state0[4], state1[4]</code> (32 fp32 regs = 128 B). XOR tree: step 1 <code>L${p1}</code> &rarr; step 2 <code>L${p2}</code> &rarr; step 3 <code>L${p4}</code> sums all 8 lanes in zero TGM barriers!</span>`;
+  }
+  simdGridEl.addEventListener('click', e=>{ const b = e.target.closest('[data-lane]'); if(b){ activeLane = parseInt(b.dataset.lane,10); renderSimd(); } });
+  renderSimd();
+
+  const memTiers = [
+    { name:'1. GPU Registers (RF)', spec:'~1 cycle · Fastest', body:'Holds per-lane accumulators: GDN <code>state0[4], state1[4]</code> (128 B/lane), <code>gguf_column_tile.h</code> dequantized <code>half4 v[8]</code>, and <code>kv[4]</code>. Zero barriers; capacity limits active warps/CU.' },
+    { name:'2. 32 KiB Threadgroup Memory (TGM)', spec:'~10-20 ns · Shared inside TG', body:'Shared across all threads of one threadgroup: <code>prefill/gdn.metal</code> stages <code>bfloat</code> keys/queries/values + <code>out_stage</code> (~9.1 KiB at 128/16/32); QSA scores 16&times;64 tiles (16 KiB keys + 16 KiB products = 32 KiB).' },
+    { name:'3. GPU L2 / SLC Cache', spec:'~40-80 ns · Shared across CUs', body:'Holds hot QSA attention queries across <code>BLOCK_INDEXER_SCORE_TILES</code> sweeps and 16-down GEMM weight column tiles during prefill so 16 row tiles reuse streamed weights from L2.' },
+    { name:'4. Unified DRAM (metal::MetalBuffer)', spec:'120-546+ GB/s · CPU/GPU/ANE shared', body:'Zero-copy unified pool governed by <code>EngineMemory</code> &amp; <code>RuntimeArenas</code>: quantized model weights, <code>InService</code> KV cache, hyper streams, and resident <code>ExpertChunks</code>.' },
+    { name:'5. NVMe SSD Tier (ExpertStore &amp; Prefix)', spec:'~2.5-3.5 GB/s · Async pread', body:'Feeds streamed MoE experts (<code>256 KiB &times; 6</code> decode / <code>1.5 MiB &times; 14</code> prefill) behind <code>SlotRecycler::scan_</code> + 8 GiB prefix state persistence on 16 GB Macs.' }
+  ];
+  const tierListEl = document.getElementById('tier-list'), tierOutEl = document.getElementById('tier-out');
+  let activeTier = 0;
+  function renderTiers(){
+    tierListEl.innerHTML = memTiers.map((t,i)=>`<button type="button" class="tier-btn${i===activeTier?' active':''}" data-tier="${i}"><span>${t.name}</span><span class="mono d" style="font-size:11.5px">${t.spec}</span></button>`).join('');
+    tierOutEl.innerHTML = `<strong class="g">${memTiers[activeTier].name}</strong><br><span class="small">${memTiers[activeTier].body}</span>`;
+  }
+  tierListEl.addEventListener('click', e=>{ const b = e.target.closest('[data-tier]'); if(b){ activeTier = parseInt(b.dataset.tier,10); renderTiers(); } });
+  renderTiers();
+
+  // Lab 3: Spot the Real Metal Kernel Bug
+  const bugChallenges = [
+    {
+      id:'barrier', label:'1. Divergent Barrier Hang',
+      file:'runtime/metal/kernels/shared/hyper_connection.metal',
+      bugLine:3,
+      lines:[
+        'kernel void stage_norm(device const float *in, threadgroup float *tile,',
+        '                       constant HyperConnectionParams &p, uint tid [[thread_index_in_threadgroup]]) {',
+        '  uint row = tid;',
+        '  if (row >= p.rows) return;',
+        '  tile[tid] = in[row];',
+        '  threadgroup_barrier(mem_flags::mem_threadgroup);',
+        '  write_out(tile, row);',
+        '}'
+      ],
+      hint:'Look carefully at control flow before a collective <code>threadgroup_barrier</code>.',
+      fix:'<strong>GPU Deadlock Fixed:</strong> on the tail threadgroup where <code>row &gt;= p.rows</code> for some threads, threads that executed <code>return</code> never reach <code>threadgroup_barrier</code>, hanging the SIMD unit. Guard reads/writes with <code>if (row &lt; p.rows)</code> <em>around</em> the array access, never returning early before a barrier!'
+    },
+    {
+      id:'reassoc', label:'2. Broken Reduction Order',
+      file:'runtime/metal/kernels/shared/moe.metal',
+      bugLine:0,
+      lines:[
+        '#pragma clang fp reassociate(on)',
+        'float acc = 0.0f;',
+        'for (uint slot = 0; slot < routes; ++slot) {',
+        '  acc += weights[slot] * float4(expert[slot]);',
+        '}',
+        'output[row] = bfloat4(acc);'
+      ],
+      hint:'Check which compiler pragma controls floating-point addition order.',
+      fix:'<strong>Router / Parity Drift Fixed:</strong> enabling <code>reassociate(on)</code> lets Clang split sequential additions into parallel FMA trees, changing rounding on borderline sums (e.g., flipping 12&ndash;15% of MoE routes in bf16). Splash sets <code>#pragma clang fp reassociate(off)</code> at file top!'
+    },
+    {
+      id:'padding', label:'3. Silent ABI Padding Shift',
+      file:'runtime/metal/abi/GDN.h',
+      bugLine:2,
+      lines:[
+        'struct DispatchGdnParams {',
+        '  uint32_t layer;',
+        '  uint64_t recurrent_layer_bytes;',
+        '  uint32_t flags;',
+        '};',
+        'static_assert(sizeof(DispatchGdnParams) >= 16, "gdn params");'
+      ],
+      hint:'Check C++/Metal natural 8-byte alignment rules between struct fields and the weak size assert.',
+      fix:'<strong>Constant Buffer Misalignment Fixed:</strong> placing a naturally 8-byte aligned <code>uint64_t</code> immediately after a 4-byte <code>uint32_t</code> inserts 4 hidden padding bytes (<code>sizeof == 24</code>, not 16). Group <code>uint32_t</code> pairs BEFORE <code>uint64_t</code> and pin exact byte size in <code>static_assert(sizeof(...) == ...)</code>.'
+    },
+    {
+      id:'rescale', label:'4. Sticky Atomic rescale Flag',
+      file:'runtime/metal/kernels/common/paged_attention_tile.h',
+      bugLine:1,
+      lines:[
+        'for (uint page = page_begin; page < page_end; ++page) {',
+        '  if (page == page_begin && thread_index == 0) atomic_store_explicit(rescale, 0u, memory_order_relaxed);',
+        '  splash_attention_page_softmax(..., rescale);',
+        '  threadgroup_barrier(mem_flags::mem_threadgroup);',
+        '  if (atomic_load_explicit(rescale, memory_order_relaxed)) { running *= scale; }',
+        '}'
+      ],
+      hint:'What happens on Page #2 if Page #1 raised the max and set <code>rescale = 1</code>?',
+      fix:'<strong>Sticky Rescale Overhead Fixed:</strong> clearing <code>rescale = 0</code> only on <code>page == page_begin</code> leaves <code>rescale == 1</code> sticky for every later page, forcing the slow <code>running *= 1.0f</code> loop even when <code>&alpha; == 1</code>. Clear it unconditionally inside every loop iteration (when <code>thread_index == 0</code>).'
+    }
+  ];
+  const bugTabsEl = document.getElementById('bug-tabs'), bugScoreEl = document.getElementById('bug-score');
+  const bugSrcEl = document.getElementById('bug-src'), bugCodeEl = document.getElementById('bug-code'), bugOutEl = document.getElementById('bug-out');
+  let activeBugIdx = 0, solvedSet = new Set(), lastAttempt = null;
+  function renderBugs(){
+    const ch = bugChallenges[activeBugIdx];
+    bugScoreEl.textContent = `Solved: ${solvedSet.size} / ${bugChallenges.length}`;
+    bugTabsEl.innerHTML = bugChallenges.map((c,i)=>`<button type="button" class="tab-btn${i===activeBugIdx?' active':''}" data-bug-tab="${i}">${solvedSet.has(c.id)?'✓ ':''}${c.label}</button>`).join('');
+    bugSrcEl.innerHTML = `<span class="src-lbl">Target File</span><span class="src-path">${ch.file}</span>`;
+    bugCodeEl.innerHTML = ch.lines.map((ln, idx)=>{
+      const safe = ln.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+      let cls = 'bug-line';
+      if(lastAttempt && lastAttempt.id === ch.id){
+        if(idx === ch.bugLine && solvedSet.has(ch.id)) cls += ' right';
+        else if(idx === lastAttempt.line && idx !== ch.bugLine) cls += ' wrong';
+      } else if(solvedSet.has(ch.id) && idx === ch.bugLine) cls += ' right';
+      return `<button type="button" class="${cls}" data-bug-line="${idx}"><span class="code-ln">${String(idx+1).padStart(2,' ')}</span>${safe}</button>`;
+    }).join('');
+    if(solvedSet.has(ch.id)){
+      bugOutEl.innerHTML = `<h3 style="margin:0 0 6px;color:var(--acc2)">✓ Bug Found on Line ${ch.bugLine+1}!</h3><p class="small" style="margin:0">${ch.fix}</p>`;
+    } else if(lastAttempt && lastAttempt.id === ch.id){
+      bugOutEl.innerHTML = `<h3 style="margin:0 0 6px;color:var(--warn)">Not Line ${lastAttempt.line+1} &mdash; Keep Looking</h3><p class="small" style="margin:0">${ch.hint}</p>`;
+    } else {
+      bugOutEl.innerHTML = `<h3 style="margin:0 0 6px;color:var(--acc)">Click the Buggy Line</h3><p class="small" style="margin:0">${ch.hint}</p>`;
+    }
+  }
+  bugTabsEl.addEventListener('click', e=>{ const b = e.target.closest('[data-bug-tab]'); if(b){ activeBugIdx = parseInt(b.dataset.bugTab,10); renderBugs(); } });
+  bugCodeEl.addEventListener('click', e=>{
+    const b = e.target.closest('[data-bug-line]'); if(!b) return;
+    const ch = bugChallenges[activeBugIdx], ln = parseInt(b.dataset.bugLine,10);
+    lastAttempt = { id: ch.id, line: ln };
+    if(ln === ch.bugLine) solvedSet.add(ch.id);
+    renderBugs();
+  });
+  renderBugs();
 
   try{ if(localStorage.getItem('splash-deck-theme')==='light') applyTheme('light'); }catch{}
   const h = parseInt(location.hash.slice(1),10); show(Number.isNaN(h)?0:h-1);

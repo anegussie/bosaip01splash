@@ -3059,6 +3059,17 @@ inline uint2 prefill_int8_walk(uint at, uint2 grid) {
     </ol></div>
   <div class="delta"><b>Measured:</b> M6, 2048-row down projections - 260 column tiles took
   29% longer than 256 grouped naively, 1.7% grouped this way.</div>
+  <details class="tut">
+    <summary>Header &amp; Class Contract: <code>runtime/metal/abi/Gguf.h</code> &amp; <code>runtime/ops/Linear.hpp</code></summary>
+    <pre><span class="d">// runtime/metal/abi/Gguf.h (24 B column / 28 B int8 prefill params)</span>
+struct GgufColumnParams { uint32_t rows, input_size, out_stride, out_offset, format, splits; };
+struct GgufPrefillInt8Params {
+  uint32_t input_size, rows, storage_rows, out_stride, out_offset, plane_input_size, column_tiles;
+};
+<span class="d">// runtime/ops/Linear.hpp</span>
+enum class LinearTile : uint8_t { GgufStaged, GgufPrefill, GgufRegister, GgufPrefillInt8, GgufColumn, GgufMatrix };
+void addProjection(metal::CommandGraph &amp;, metal::MetalBuffer input, const Projection &amp;, metal::MetalBuffer output, uint32_t rows, LinearScratch = {}, uint32_t chunkRows = 0) const;</pre>
+  </details>
 </section>
 
 <!-- ====== 27B CODE BEFORE/AFTER II ====== -->
@@ -3399,6 +3410,20 @@ splash_attention_output_row&lt;KVHeads * QueryHeadsPerKVHead, KVHeads, HeadDim, 
     </ol></div>
   <div class="delta"><b>Effect:</b> two commands less around every attention block, and the
   projection's table built by the whole GPU rather than one core per row.</div>
+  <details class="tut">
+    <summary>Header &amp; Class Contract: <code>runtime/metal/abi/PagedAttention.h</code> &amp; <code>runtime/ops/PagedAttention.hpp</code></summary>
+    <pre><span class="d">// runtime/metal/abi/PagedAttention.h</span>
+#define SPLASH_ATTENTION_TILE_PARTS(group) ((group) &lt;= 8u ? 1u : (group) &lt;= 16u ? 2u : (group) &lt;= 32u ? 4u : 8u)
+struct SplashAttentionParams {
+  uint32_t sequences, first_sequence, rows, tiles, trees, last_rows;
+  SplashKvLayer kv;
+  SplashAttentionSequence sequence[SPLASH_MAXIMUM_BATCH_WIDTH];
+};
+<span class="d">// runtime/ops/PagedAttention.hpp</span>
+struct AttentionWorkspace final { uint64_t partialsBytes = 0, statisticsBytes = 0; };
+static PreparedInput addAttention(metal::CommandGraph &amp;, const AttentionPlan &amp;, metal::MetalBuffer queries, const metal::MetalBuffer &amp;partials, const metal::MetalBuffer &amp;statistics, ...);
+static void addPathCommit(metal::CommandGraph &amp;, kv::Layout, uint32_t regions, uint32_t extentPages, std::span&lt;const metal::MetalBuffer&gt; pageTables, ...);</pre>
+  </details>
 </section>
 
 <!-- ====== 27E CODE BEFORE/AFTER V ====== -->
@@ -3630,6 +3655,19 @@ out[c] = bfloat2(xs[s][i] * scale[s] * ns[i]);</pre>
       <li><b><code>--activations auto</code>:</b> <code>2,804.40 ms</code> fused (<code>2,422.84 ms</code> separate, <b>1,418 dispatches</b>): <code>gguf_prefill_int8_q80_a</code> (<code>373.78 ms</code>) + <code>gguf_prefill_int8_quantize</code> (<code>85.94 ms</code>) added <b>+633 ms</b> per 2,048 rows because 8-core Qwen4 GDN/attention shapes and extra quantize dispatches outweigh the int8 matmul gain when weights are mixed/streamed. Always benchmark the whole chunk before toggling a rule.</li>
     </ul>
   </details>
+  <details class="tut">
+    <summary>Header &amp; Class Contract: <code>runtime/metal/abi/HyperConnection.h</code> &amp; <code>runtime/ops/HyperConnection.hpp</code></summary>
+    <pre><span class="d">// runtime/metal/abi/HyperConnection.h (20 B)</span>
+struct HyperConnectionParams { uint32_t rows, hidden, streams, rank, inject; };
+static_assert(sizeof(HyperConnectionParams) == 20, "hyper-connection parameters are 20 bytes on both sides");
+<span class="d">// runtime/ops/HyperConnection.hpp</span>
+struct HyperShape final { uint32_t hidden = 0, streams = 0, rank = 0; constexpr uint32_t width() const noexcept { return hidden * streams; } };
+struct HyperConnection final {
+  static void addNorm(metal::CommandGraph &amp;, metal::MetalBuffer streams, const NormWeights &amp;, metal::MetalBuffer inject, metal::MetalBuffer normalized, metal::MetalBuffer weights, HyperShape, uint32_t rows);
+  static PreparedInput addMix(metal::CommandGraph &amp;, metal::MetalBuffer normalized, metal::MetalBuffer gate, metal::MetalBuffer mixed, HyperShape, uint32_t rows, ...);
+  static void addCombine(metal::CommandGraph &amp;, metal::MetalBuffer streams, metal::MetalBuffer branch, metal::MetalBuffer weights, HyperShape, uint32_t rows);
+};</pre>
+  </details>
 </section>
 
 <!-- ====== 27G-2 DEEP DIVE: GDN 2-ROW PREFILL SCAN ====== -->
@@ -3710,6 +3748,20 @@ reinterpret_cast&lt;device bfloat4 *&gt;(output + ...)[c4] =
     <summary>Check your understanding: why keeping <code>keys</code>/<code>queries</code>/<code>values</code> in <code>threadgroup bfloat</code> loses zero accuracy</summary>
     <p class="small">Global tensors <code>q</code>, <code>k</code>, <code>v</code> arrive in <code>bfloat16</code>. Widening them to <code>float4</code> <em>before</em> writing threadgroup memory (the "Before" code) merely stored identical values in 32 bits instead of 16 bits, doubling TGM occupancy and halving occupancy per CU. Widening right as the ALU computes <code>fma(state0[c], float4(key[c]), p0)</code> preserves every input bit while halving TGM bytes and freeing shared memory for <code>out_stage</code>.</p>
   </details>
+  <details class="tut">
+    <summary>Header &amp; Class Contract: <code>runtime/metal/abi/GDN.h</code> &amp; <code>runtime/ops/GDN.hpp</code></summary>
+    <pre><span class="d">// runtime/metal/abi/GDN.h</span>
+struct GDNPrefillParams { uint32_t tokens; };
+struct GDNDecodeBatchParams { uint32_t flags, layer; uint64_t conv_layer_bytes, recurrent_layer_bytes, convolution_state_bytes; uint64_t pending_tape[SPLASH_MAXIMUM_BATCH_WIDTH], step_tape[SPLASH_MAXIMUM_BATCH_WIDTH]; uint32_t pending_path[SPLASH_MAXIMUM_BATCH_WIDTH]; };
+<span class="d">// runtime/ops/GDN.hpp</span>
+struct GdnShape final { uint32_t keyHeads = 0, valueHeads = 0, headDimension = 0, convolutionDimension = 0, packedWidth = 0; bool sigmoidGate = false; };
+enum class GdnStateFormat : uint32_t { Float32 = 1, BFloat16 = 2 };
+class GDN final {
+  static void addPrefill(metal::CommandGraph &amp;, const metal::MetalBackend &amp;, GdnPrefillBuffers, GdnShape, uint32_t tokens, GdnStateFormat, GdnHeadOrder, ...);
+  static PreparedInput addDecode(metal::CommandGraph &amp;, GdnDecodeBuffers, GdnShape, uint32_t layer, GdnStateStrides, GdnHeadOrder, LinearInput);
+  static void addFold(metal::CommandGraph &amp;, GdnFoldBuffers, GdnShape, uint32_t layers, uint32_t rows, GdnStateStrides, uint64_t codesLayerBytes, bool codes = true);
+};</pre>
+  </details>
 </section>
 
 <!-- ====== 27G-3 DEEP DIVE: MOE GATHER/COMBINE & Q8_0 SELECTOR ====== -->
@@ -3786,6 +3838,19 @@ for (uint j = 0; j &lt; TaskCandidates; ++j) {
     <summary>Tutorial exercise: why <code>moe_combine</code> loads <code>v0..v3</code> in parallel yet adds <code>w0..w3</code> in strict order</summary>
     <p class="small">Issuing all four independent memory loads (<code>g0..g3</code>, <code>w0..w3</code>, <code>expert4[g0..g3]</code>) together lets the Metal scheduler overlap DRAM transactions, cutting <code>moe_combine</code> from <b>37.69 &rarr; 30.83 ms</b> (-18.2%). Yet floating-point addition is not associative: adding <code>g0</code>, <code>g1</code>, <code>g2</code>, <code>g3</code> sequentially into <code>acc</code> preserves bit-exact parity with the unvectorized reference loop!</p>
   </details>
+  <details class="tut">
+    <summary>Header &amp; Class Contract: <code>runtime/metal/abi/MoE.h</code> &amp; <code>runtime/ops/MoE.hpp</code></summary>
+    <pre><span class="d">// runtime/metal/abi/MoE.h (16 B route params, 12 B tile descriptor)</span>
+struct MoeRouteParams { uint32_t rows, input_size, experts, top_k; };
+struct MoeTileDescriptor { uint32_t expert, rows, first_row; };
+<span class="d">// runtime/ops/MoE.hpp</span>
+struct MoE final {
+  static MoePlan plan(MoeShape shape, uint32_t rows, MoeConfig config);
+  static void addRouting(metal::CommandGraph &amp;, const MoeBuffers &amp;, const BlockMoeWeights &amp;, const MoePlan &amp;);
+  static void addResident(metal::CommandGraph &amp;, const MoeBuffers &amp;, const BlockMoeWeights &amp;, const MoePlan &amp;);
+  static void addRouted(metal::CommandGraph &amp;, const MoeBuffers &amp;, const BlockMoeWeights &amp;, const MoePlan &amp;, const MoeCombineConvolution * = nullptr);
+};</pre>
+  </details>
 </section>
 
 <!-- ====== 27G-4 DEEP DIVE: QSA 16x64 TILES & ARENA ALIASING ====== -->
@@ -3836,6 +3901,22 @@ return checkedAdd(checkedAdd(targetLayout.persistent, shared, "prefill arena"),
   <details class="tut">
     <summary>How 32 KiB TGM + mutual-exclusion arena aliasing turn math invariants into resident experts</summary>
     <p class="small">Fitting <code>IndexerPrefillScoreTile</code> inside 32 KiB of threadgroup memory (16 KiB keys + 16 KiB products) lets Apple GPUs co-schedule more threadgroups per core while Q8_0/bf16 attention queries stay in L1/L2. Simultaneously, noticing that a hybrid layer never runs GDN and QSA simultaneously and DFlash2 context projections never overlap <code>TargetArena</code> transient phases freed the bulk of the <b>~469 MiB</b> reclaimed in commit <code>3e2815cd</code>.</p>
+  </details>
+  <details class="tut">
+    <summary>Header &amp; Class Contract: <code>runtime/metal/abi/BlockIndexer.h</code> &amp; <code>runtime/model/RuntimeArenas.hpp</code></summary>
+    <pre><span class="d">// runtime/metal/abi/BlockIndexer.h (prefill 16x64 score tile)</span>
+#define BLOCK_INDEXER_PREFILL_SCORE_ROWS 16u
+#define BLOCK_INDEXER_PREFILL_SCORE_BLOCKS 64u
+#define BLOCK_INDEXER_SCORE_TILES 8u
+struct BlockIndexerProjectParams { uint32_t sequences, rows; };
+<span class="d">// runtime/model/RuntimeArenas.hpp (arena layout owner)</span>
+struct RuntimeGeometry final {
+  QwenTargetGeometry target;
+  DFlashDraftLayout draft;
+  std::optional&lt;SparseKvShape&gt; spilledKv;
+  TargetLayout layout{};
+  static RuntimeGeometry from(const LoadedModel &amp;, kv::Format, ops::GdnStateFormat);
+};</pre>
   </details>
 </section>
 
@@ -4519,6 +4600,14 @@ rg -F '[PERF]' ~/.local/state/llama-server/splash-latest.log | tail -n 10</pre>
     nextBtn.disabled = current === slides.length - 1;
     liveStatus.textContent = `Slide ${current + 1} of ${slides.length}: ${slideTitle(slides[current], current)}`;
     history.replaceState(null, '', `#${current + 1}`);
+    try {
+      const key = 'kernel-optimizations.html';
+      const store = JSON.parse(localStorage.getItem('splash-progress-v1') || '{}');
+      const prev = store[key] || { visited: [] };
+      const set = new Set(prev.visited); set.add(current + 1);
+      store[key] = { last: current + 1, total: slides.length, visited: [...set].sort((a, b) => a - b) };
+      localStorage.setItem('splash-progress-v1', JSON.stringify(store));
+    } catch {}
     if (document.body.classList.contains('reading-mode') && scrollIfReading) {
       const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
       slides[current].scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' });

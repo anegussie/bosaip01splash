@@ -21,7 +21,8 @@ These documents run from using Splash to working on it:
 - [Qwen4 launcher option 27](qwen4-option27.md): setup on a 16 GiB Mac, the
   expert and KV memory split, Pi and OpenCode defaults, and performance logs.
 - [Interactive Tutorials Hub](slides/index.html): math-first self-contained
-  browser decks with live simulators:
+  browser course with cross-deck search across all 108 slides and automatic
+  resume progress tracking:
   - [Math Behind Splash: SWE Primer, Proofs &amp; Eq &harr; Code](slides/math-foundations-tutorial.html):
     16-slide math-first starting point for software engineers: symbol-to-array
     primer, Qwen4 tensor-shape ledger, per-topic systems analogies &amp; failure modes,
@@ -36,9 +37,10 @@ These documents run from using Splash to working on it:
     10-slide bit-level walkthrough of `quant_formats.h` + interactive Bit Block
     Inspector &amp; Apple Silicon Bandwidth Roofline Calculator.
   - [Write Your First Metal Kernel Workshop](slides/metal-kernel-workshop.html):
-    12-slide practitioner walkthrough with Linear Algebra paired alongside ABI
+    14-slide practitioner walkthrough with Linear Algebra paired alongside ABI
     structs, interactive GDN Equation &harr; Code highlighting, C++ `CommandGraph` ops,
-    and TGM Occupancy Lab.
+    and 3 GPU labs (TGM Occupancy, 32-Lane SIMD Butterfly &amp; Memory Ladder,
+    and Spot the Real Kernel Bug).
   - [DFlash2 Speculative Tree &amp; ARC Memory Governor Tutorial](slides/speculative-and-memory-tutorial.html):
     14-slide walkthrough + interactive Tree Verify TPS Simulator &amp; Live ARC
     `scan_` Cache Simulator.

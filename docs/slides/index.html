@@ -16,6 +16,7 @@
     --line:#d0d7de;
   }
   *{box-sizing:border-box}
+  .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
   html,body{margin:0;min-height:100%;background:var(--bg);color:var(--ink);
     font:16px/1.5 -apple-system,"SF Pro Text","Segoe UI",Helvetica,Arial,sans-serif}
   .topbar{
@@ -48,8 +49,25 @@
   .order-box h2{margin:0 0 10px;font-size:19px;color:var(--acc)}
   .order-box ol{margin:0;padding-left:20px;color:var(--code);font-size:14.5px;line-height:1.55}
   .mono{font-family:"SF Mono",Menlo,monospace;font-size:13px;color:var(--warn)}
+  .hub-search-wrap{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px 20px;margin:0 0 22px}
+  .hub-search-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .hub-search-input{flex:1;min-width:240px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:9px 13px;font-size:14.5px}
+  .hub-search-input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+  .search-results{display:none;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px;max-height:300px;overflow:auto}
+  .search-results.open{display:grid}
+  .sr-item{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 11px;text-decoration:none;color:var(--ink);display:flex;align-items:center;gap:8px;font-size:13.5px}
+  .sr-item:hover{border-color:var(--acc)}
+  .sr-deck{font-size:11px;font-weight:650;color:var(--acc);background:rgba(88,166,255,.12);border:1px solid rgba(88,166,255,.32);border-radius:6px;padding:2px 7px;white-space:nowrap}
+  .sr-num{font-family:"SF Mono",Menlo,monospace;font-size:11.5px;color:var(--dim);white-space:nowrap}
+  .sr-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .prog-row{margin-top:12px;font-size:12px;color:var(--dim)}
+  .prog-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}
+  .prog-bar{height:6px;background:var(--panel);border:1px solid var(--line);border-radius:999px;overflow:hidden}
+  .prog-fill{height:100%;background:linear-gradient(90deg,var(--acc),var(--acc2));width:0;transition:width .2s}
+  .card-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .btn.resume{border-color:rgba(63,185,80,.45);color:var(--acc2)}
   footer{border-top:1px solid var(--line);padding:18px 24px;text-align:center;color:var(--dim);font-size:13px}
-  @media (max-width:920px){.grid{grid-template-columns:1fr}}
+  @media (max-width:920px){.grid,.search-results{grid-template-columns:1fr}}
   @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -59,7 +77,8 @@
     <span class="brand-title">Splash Engineering Tutorials</span>
     <span class="pill">Apple Silicon &middot; Metal &amp; Engine Internals</span>
   </div>
-  <div>
+  <div style="display:flex;gap:8px;align-items:center">
+    <button type="button" class="btn" id="reset-prog-btn" style="display:none">Reset Progress</button>
     <button type="button" class="btn" id="theme-btn" aria-pressed="false">Light <kbd>L</kbd></button>
   </div>
 </header>
@@ -68,8 +87,19 @@
   <h1>Splash Interactive Tutorial Hub</h1>
   <p class="sub">Math-first, self-contained slide decks &amp; browser simulators: start with exact equations, worked 2&times;2 numbers, and Equation &harr; Metal code links before diving into Splash's 5-layer engine and Qwen4 kernels.</p>
 
+  <section class="hub-search-wrap" aria-label="Search all 108 slides">
+    <search>
+      <div class="hub-search-row">
+        <label for="hub-search" class="sr-only">Search all 108 slides across all 5 Splash decks</label>
+        <input type="search" id="hub-search" class="hub-search-input" placeholder="Search all 108 slides across 5 decks (e.g. GDN, SwiGLU, scan_, IQ3_XXS, addFold, simd_shuffle_xor, bf16) — press /">
+        <span class="small" id="search-count" style="color:var(--dim);font-size:12.5px">108 slides indexed</span>
+      </div>
+    </search>
+    <div class="search-results" id="search-results" role="region" aria-live="polite" aria-label="Search results"></div>
+  </section>
+
   <section class="grid" aria-label="Tutorial decks">
-    <article class="card">
+    <article class="card" data-deck="math-foundations-tutorial.html" data-total="16">
       <div>
         <div class="card-k">Step 01 &middot; Start Here (Math First) &middot; 16 Slides</div>
         <h2>Math Behind Splash: SWE Primer, Proofs &amp; Eq &harr; Code</h2>
@@ -81,13 +111,14 @@
           <span class="badge lab">Lab: Roofline &amp; Coupon</span>
           <span class="badge lab">Lab: Softmax &amp; GDN Proof</span>
         </div>
+        <div class="prog-row"></div>
       </div>
-      <div>
+      <div class="card-actions">
         <a class="btn" href="math-foundations-tutorial.html">Start Here: Math Foundations &rarr;</a>
       </div>
     </article>
 
-    <article class="card">
+    <article class="card" data-deck="kernel-optimizations.html" data-total="54">
       <div>
         <div class="card-k">Step 02 &middot; 54 Slides &middot; Architecture &amp; Master Reference</div>
         <h2>Metal Kernel Optimizations &amp; Architecture</h2>
@@ -99,13 +130,14 @@
           <span class="badge lab">Lab: Live-Log Quiz</span>
           <span class="badge">31-File Directory</span>
         </div>
+        <div class="prog-row"></div>
       </div>
-      <div>
+      <div class="card-actions">
         <a class="btn" href="kernel-optimizations.html">Open Master Deck &rarr;</a>
       </div>
     </article>
 
-    <article class="card">
+    <article class="card" data-deck="quantization-and-roofline-tutorial.html" data-total="10">
       <div>
         <div class="card-k">Step 03 &middot; 10 Slides &middot; Bit-Level Math + Roofline</div>
         <h2>Quantization Formats &amp; In-Register Decode</h2>
@@ -115,29 +147,32 @@
           <span class="badge lab">Lab: Bandwidth Roofline</span>
           <span class="badge">Dequant Equations</span>
         </div>
+        <div class="prog-row"></div>
       </div>
-      <div>
+      <div class="card-actions">
         <a class="btn" href="quantization-and-roofline-tutorial.html">Open Quantization Tutorial &rarr;</a>
       </div>
     </article>
 
-    <article class="card">
+    <article class="card" data-deck="metal-kernel-workshop.html" data-total="14">
       <div>
-        <div class="card-k">Step 04 &middot; 12 Slides &middot; Hands-On Metal + Linear Algebra</div>
+        <div class="card-k">Step 04 &middot; 14 Slides &middot; Hands-On Metal + Linear Algebra</div>
         <h2>Write Your First Metal Kernel in Splash</h2>
-        <p>Connect the math directly to dual-side ABI structs, RMSNorm &amp; interactive GDN Equation &harr; Code highlighting, <code>CommandGraph</code> C++ ops, fp64 oracle tests, and <code>decode-profile</code> (with <kbd>C</kbd> Math-Only toggle).</p>
+        <p>Connect equations to dual-side ABI structs, RMSNorm &amp; interactive GDN highlighting, C++ <code>CommandGraph</code> ops, 32-lane SIMD butterfly &amp; memory ladder, and &ldquo;Spot the Kernel Bug&rdquo; challenges.</p>
         <div class="badges">
           <span class="badge lab">Lab: 32 KiB TGM Occupancy</span>
-          <span class="badge">Linear Algebra + Code</span>
+          <span class="badge lab">Lab: 32-Lane SIMD &amp; Memory</span>
+          <span class="badge lab">Lab: Spot the Kernel Bug</span>
           <span class="badge">7-Step PR Guide</span>
         </div>
+        <div class="prog-row"></div>
       </div>
-      <div>
+      <div class="card-actions">
         <a class="btn" href="metal-kernel-workshop.html">Open Kernel Workshop &rarr;</a>
       </div>
     </article>
 
-    <article class="card">
+    <article class="card" data-deck="speculative-and-memory-tutorial.html" data-total="14">
       <div>
         <div class="card-k">Step 05 &middot; 14 Slides &middot; Probability &amp; Memory Systems</div>
         <h2>DFlash2 Speculative Tree &amp; ARC Memory Governor</h2>
@@ -147,8 +182,9 @@
           <span class="badge lab">Lab: ARC scan_ Cache Sim</span>
           <span class="badge">InService vs Optional</span>
         </div>
+        <div class="prog-row"></div>
       </div>
-      <div>
+      <div class="card-actions">
         <a class="btn" href="speculative-and-memory-tutorial.html">Open Speculative &amp; Memory Tutorial &rarr;</a>
       </div>
     </article>
@@ -170,7 +206,9 @@
 
 <script>
 (() => {
-  const themeBtn = document.getElementById('theme-btn');
+  const themeBtn = document.getElementById('theme-btn'), resetBtn = document.getElementById('reset-prog-btn');
+  const hubSearch = document.getElementById('hub-search'), searchCount = document.getElementById('search-count'), searchResults = document.getElementById('search-results');
+
   function applyTheme(t) {
     const light = t === 'light';
     if (light) document.documentElement.dataset.theme = 'light';
@@ -184,11 +222,79 @@
   }
   themeBtn.addEventListener('click', toggleTheme);
   addEventListener('keydown', e => {
+    const tag = (document.activeElement && document.activeElement.tagName) || '';
+    if (e.key === '/' && tag !== 'INPUT') { e.preventDefault(); hubSearch.focus(); return; }
+    if (e.key === 'Escape' && document.activeElement === hubSearch) { hubSearch.value = ''; renderSearch(); hubSearch.blur(); return; }
+    if (tag === 'INPUT') return;
     if (e.key === 'l' || e.key === 'L') { e.preventDefault(); toggleTheme(); }
   });
   try {
     if (localStorage.getItem('splash-deck-theme') === 'light') applyTheme('light');
   } catch {}
+
+  const SEARCH_INDEX = [["math-foundations-tutorial.html", "Step 01 \u00b7 Math", 1, "The Math Behind Splash", ""], ["math-foundations-tutorial.html", "Step 01 \u00b7 Math", 2, "0A. Math-for-SWEs Primer: Symbols, Memory Layouts & Systems Analogies", "bfloat[K] float[K] K = 2048 W[row * K + col] M[r][c] = u[r] * v[c] sqrt(sum x[i]^2) out[i] = a[i] * b[i]"], ["math-foundations-tutorial.html", "Step 01 \u00b7 Math", 3, "0B. One Qwen4 Token Pass: Tensor Shapes, SwiGLU & 60s Kernel Checklist", "SwiGLU SiLU [M, 4, 2048] -> [M, 8192] [M, H, 128] top-k KV [M, 2048] x [256, 2048]T ARC scan_ [Ktree, V]"], ["math-foundations-tutorial.html", "Step 01 \u00b7 Math", 4, "1. Roofline & Operational Intensity Derivation", "runtime/metal/kernels/common/gguf_column_tile.h runtime/metal/kernels/prefill/gguf_prefill_int8.metal matmul2d"], ["math-foundations-tutorial.html", "Step 01 \u00b7 Math", 5, "2. GDN Delta Rule Derived as Online Gradient Descent", "runtime/metal/kernels/prefill/gdn.metal runtime/metal/kernels/decode/gdn.metal dev/tests/engine/gdn_metal_test.mm state0[c], state1[c] kv[c] mem0, mem1 delta0, delta1 res0, res1 NaN/Inf"], ["math-foundations-tutorial.html", "Step 01 \u00b7 Math", 6, "3. RoPE Orthogonal Rotations & YaRN Scaling", "runtime/metal/kernels/shared/rope.metal runtime/metal/kernels/common/target_rope.h dev/tests/engine/rope_tables_metal_test.mm rope_build_tables target_scale position (t,h,w)"], ["math-foundations-tutorial.html", "Step 01 \u00b7 Math", 7, "4. Associative Proof of Online Softmax & Split-KV Merge", "runtime/metal/kernels/common/paged_attention_tile.h runtime/metal/kernels/shared/paged_attention.metal row_max[fused_row] row_sum[fused_row] previous_scale[fused_row] running partials"], ["math-foundations-tutorial.html", "Step 01 \u00b7 Math", 8, "5. Quantization MSE, Asymmetric Factoring & IEEE-754 Order", "runtime/metal/kernels/common/quant_formats.h runtime/metal/kernels/prefill/gguf_prefill_int8.metal runtime/metal/kernels/shared/moe.metal block.scale q0, q1 bf16 fp32 #pragma clang fp reassociate(off)"], ["math-foundations-tutorial.html", "Step 01 \u00b7 Math", 9, "6. QSA Sparse Asymptotics & MoE Coupon-Collector Law", "runtime/metal/kernels/shared/block_indexer.metal runtime/metal/kernels/shared/moe.metal scan_ M = 1 M = 150 8,192 SlotRecycler::scan_"], ["math-foundations-tutorial.html", "Step 01 \u00b7 Math", 10, "7. Lossless Speculative Rejection Sampling & Yield Proof", "runtime/metal/kernels/decode/sampling.metal runtime/model/DFlashDraft.cpp dev/tests/engine/target_sampling_metal_test.mm"], ["math-foundations-tutorial.html", "Step 01 \u00b7 Math", 11, "8. Wave Ceiling Law, Golden-Ratio Stride & Little's Law", "runtime/ops/KernelSelection.cpp runtime/metal/kernels/common/gguf_staged_tile.h runtime/model/ExpertStore.cpp ExpertStore.cpp 256 KiB 6 readers 1,536 KiB 14 readers"], ["math-foundations-tutorial.html", "Step 01 \u00b7 Math", 12, "Interactive Math Lab 1 · Worked Numerical Step-Throughs (Before Code)", "GDN 2x2 INT8 RoPE IEEE-754 bf16 fp32 router flip"], ["math-foundations-tutorial.html", "Step 01 \u00b7 Math", 13, "Interactive Math Lab 2 · Equation <-> Metal Code Synchronizer", "runtime/metal/abi/GDN.h runtime/ops/GDN.hpp runtime/metal/abi/PagedAttention.h runtime/ops/PagedAttention.hpp runtime/metal/abi/Gguf.h runtime/ops/Linear.hpp runtime/metal/abi/HyperConnection.h runtime/ops/HyperConnection.hpp"], ["math-foundations-tutorial.html", "Step 01 \u00b7 Math", 14, "Interactive Math Lab 3 · Roofline & MoE Coupon-Collector", "I(M) ridge IQ3_XXS AF4G64 Q8_0 BF16"], ["math-foundations-tutorial.html", "Step 01 \u00b7 Math", 15, "Interactive Math Lab 4 · Split-KV Softmax Proof & GDN Stability", "spectral radius"], ["math-foundations-tutorial.html", "Step 01 \u00b7 Math", 16, "Mathematical Oracle Tests & Further Reading", "dev/tests/engine/gdn_metal_test.mm dev/tests/engine/rope_tables_metal_test.mm dev/tests/engine/q8_flash_attention_metal_test.mm dev/tests/engine/gguf_reference_test.mm dev/tests/engine/qwen4_kernels_test.mm CommandGraph::add"], ["kernel-optimizations.html", "Step 02 \u00b7 Master", 1, "Splash: Metal Kernel Optimizations", "runtime/metal/kernels kv_without_state capture_cuts"], ["kernel-optimizations.html", "Step 02 \u00b7 Master", 2, "Why kernels are the whole game here", "unified memory bandwidth bound"], ["kernel-optimizations.html", "Step 02 \u00b7 Master", 3, "The vocabulary, in one slide", "threadgroup simdgroup"], ["kernel-optimizations.html", "Step 02 \u00b7 Master", 4, "Architecture (I): The 5-layer Splash engine stack", "runtime/main.mm runtime/engine/Engine.cpp runtime/engine/Scheduler.cpp runtime/engine/MemoryGovernor.cpp runtime/metal/MetalBackend.mm runtime/ane/Handoff.mm dev/tests/engine/engine_sim_test.cpp runtime/engine/Protocol.cpp MemoryGovernor CommandGraph Bootstrap.mm ExecutionPlans"], ["kernel-optimizations.html", "Step 02 \u00b7 Master", 5, "Architecture (II): Request lifecycle — prefill, DFlash2 & prefix reuse", "runtime/engine/Engine.cpp runtime/model/KvBlockCache.cpp runtime/model/DFlashDraft.cpp runtime/model/Qwen4ExpTarget.cpp runtime/engine/WriteBehind.cpp dev/tests/engine/persistent_cache_test.cpp StateCache kv_without_state capture_cuts"], ["kernel-optimizations.html", "Step 02 \u00b7 Master", 6, "Architecture (III): Inside one Qwen4-35B-A3B hybrid layer", "runtime/model/Qwen4Exp.cpp runtime/model/Qwen4Steps.cpp runtime/metal/kernels/shared/hyper_connection.metal runtime/metal/kernels/shared/ngram_embedding.metal runtime/metal/kernels/prefill/gdn.metal runtime/metal/kernels/shared/block_indexer.metal runtime/metal/kernels/shared/moe.metal RuntimeArenas GdnOutput AttentionOutput SsdReaders"], ["kernel-optimizations.html", "Step 02 \u00b7 Master", 7, "Architecture (IV): Unified memory & 16 GB / 9 GiB budget map", "runtime/engine/MemoryGovernor.cpp runtime/engine/MemoryPlan.cpp runtime/engine/StreamedMemoryPlan.cpp runtime/engine/ThermalState.mm runtime/model/RuntimeArenas.hpp dev/tests/engine/memory_governor_test.cpp 9 GiB 8 GiB MemoryPressure::Warning EngineMemory.cpp ClaimClass::InService kv_without_state HostPressure capture_cuts"], ["kernel-optimizations.html", "Step 02 \u00b7 Master", 8, "Principle 1: format-native weights, decode in-kernel", "runtime/metal/kernels/common/quant_formats.h runtime/metal/abi/QuantFormat.h runtime/metal/abi/QuantTables.h dev/tests/engine/gguf_dequant_test.mm GgufPlaneWord scale * code + bias"], ["kernel-optimizations.html", "Step 02 \u00b7 Master", 9, "Principle 2: a tile ladder keyed to plan size", "runtime/ops/KernelSelection.cpp runtime/ops/LinearGguf.cpp runtime/ops/ExecutionPlans.hpp dev/tests/engine/kernel_selection_test.cc"], ["kernel-optimizations.html", "Step 02 \u00b7 Master", 10, "Column tile: GEMV as pure registers", "runtime/metal/kernels/common/gguf_column_tile.h runtime/metal/kernels/decode/linear_gguf_column.metal dev/tests/engine/gguf_projection_test.mm gguf_column_r gate_up fused"], ["kernel-optimizations.html", "Step 02 \u00b7 Master", 11, "Staged tile: threadgroup memory feeds the neural accelerator", "runtime/metal/kernels/common/gguf_staged.h runtime/metal/kernels/common/gguf_staged_tile.h runtime/metal/kernels/shared/gguf_linear.metal dev/tests/engine/linear_plan_test.mm matmul2d"], ["kernel-optimizations.html", "Step 02 \u00b7 Master", 12, "INT8-activation prefill tile: 2x accelerator rate", "runtime/metal/kernels/prefill/gguf_prefill_int8.metal runtime/metal/kernels/common/gguf_prefill_int8_tile.h runtime/metal/kernels/common/int8_activations.h gguf_prefill_int8_quantize matmul2d"], ["kernel-optimizations.html", "Step 02 \u00b7 Master", 13, "Scheduling is optimization: walk order and grid shape", "runtime/metal/kernels/common/gguf_tile.h runtime/metal/kernels/common/gguf_matrix_tile.h runtime/ops/KernelSelection.cpp"], ["kernel-optimizations.html", "Step 02 \u00b7 Master", 14, "Selection: measured tables, golden-tested", "runtime/ops/KernelSelection.cpp runtime/ops/KernelCalibration.hpp runtime/metal/DeviceCapabilities.cpp dev/tests/engine/kernel_selection_golden.txt KernelCalibration KernelSelection"], ["kernel-optimizations.html", "Step 02 \u00b7 Master", 15, "The five rules, concretely", "runtime/ops/KernelSelection.cpp runtime/ops/Linear.cpp runtime/ops/LinearGguf.cpp dev/tests/engine/kernel_selection_test.cc"], ["kernel-optimizations.html", "Step 02 \u00b7 Master", 16, "Warmup: compiling the future", "runtime/engine/Bootstrap.mm runtime/ops/ExecutionPlans.hpp runtime/metal/MetalBackend.mm dev/tests/engine/model_execution_plan_test.cpp ServingRuntime::requireWarmup"], ["kernel-optimizations.html", "Step 02 \u00b7 Master", 17, "Wave law and occupancy: staged-tile scheduling", "runtime/metal/kernels/common/gguf_staged_tile.h runtime/metal/abi/ExecutionGeometry.h runtime/ops/KernelSelection.cpp"], ["kernel-optimizations.html", "Step 02 \u00b7 Master", 18, "Fusion: fewer dispatches, fewer round-trips", "runtime/metal/kernels/common/gguf_segments.h runtime/metal/kernels/common/rms_norm_epilogue.h runtime/metal/kernels/common/dense_epilogue.h gguf_column_fused gate_up"], ["kernel-optimizations.html", "Step 02 \u00b7 Master", 19, "Family kernels: the small fused ops", "runtime/metal/kernels/shared/normalization.metal runtime/metal/kernels/shared/block_residual_mix.metal runtime/metal/kernels/shared/short_convolution.metal runtime/metal/kernels/shared/logit_finish.metal dev/tests/engine/convolution_mix_kernels_test.mm"], ["kernel-optimizations.html", "Step 02 \u00b7 Master", 20, "Dispatch economics: 0.045 ms is a lot", "runtime/metal/CommandGraph.hpp runtime/metal/MetalBackend.mm runtime/model/StepCosts.cpp dev/tests/engine/command_limits_test.cpp"], ["kernel-optimizations.html", "Step 02 \u00b7 Master", 21, "Speculative tree verification, kernelized", "runtime/metal/kernels/decode/draft.metal runtime/metal/kernels/common/verify_tree.h runtime/metal/abi/VerifyTree.h runtime/model/DFlashDraft.cpp dev/tests/engine/dflash_batch_control_metal_test.mm"], ["kernel-optimizations.html", "Step 02 \u00b7 Master", 22, "GDN: the state is the kernel's working set", "runtime/metal/kernels/decode/gdn.metal runtime/metal/kernels/prefill/gdn.metal runtime/metal/kernels/common/gdn_primitives.h runtime/ops/GDN.cpp dev/tests/engine/gdn_metal_test.mm"], ["kernel-optimizations.html", "Step 02 \u00b7 Master", 23, "Attention: paged KV, split laws, sparse paths", "runtime/metal/kernels/shared/paged_attention.metal runtime/metal/kernels/common/paged_attention_tile.h runtime/ops/PagedAttention.cpp dev/tests/engine/q8_flash_attention_metal_test.mm"], ["kernel-optimizations.html", "Step 02 \u00b7 Master", 24, "Attention variants: one compiled geometry family", "runtime/metal/kernels/shared/dense_attention.metal runtime/metal/kernels/shared/relative_attention.metal runtime/metal/kernels/shared/sparse_attention.metal runtime/metal/abi/PagedAttention.h dev/tests/engine/attention_variants_metal_test.mm AttnSpec::compileKey()"], ["kernel-optimizations.html", "Step 02 \u00b7 Master", 25, "Float projections and the af8g64 router", "runtime/metal/kernels/shared/gguf_float.metal runtime/metal/kernels/shared/moe.metal runtime/ops/MoE.cpp moe_route_selection"], ["kernel-optimizations.html", "Step 02 \u00b7 Master", 26, "MoE: tile size follows routing density", "runtime/metal/kernels/shared/moe.metal runtime/metal/kernels/shared/moe_gguf.metal runtime/metal/abi/MoE.h runtime/ops/MoE.cpp dev/tests/engine/gguf_moe_test.mm moe_expert_gguf_gate_up"], ["kernel-optimizations.html", "Step 02 \u00b7 Master", 27, "INT8 MoE chunk path", "runtime/metal/kernels/shared/moe_int8.metal runtime/metal/kernels/common/moe_expert_chunk.h runtime/ops/MoE.cpp moe_gather_int8 moe_expert_int8"], ["kernel-optimizations.html", "Step 02 \u00b7 Master", 28, "Block indexer (QSA): scoring attention's candidates", "runtime/metal/kernels/shared/block_indexer.metal runtime/metal/abi/BlockIndexer.h runtime/ops/BlockIndexer.cpp block_indexer_score block_indexer_commit"], ["kernel-optimizations.html", "Step 02 \u00b7 Master", 29, "Spilled KV: located splits and SSD staging", "runtime/metal/kernels/shared/kv_stage.metal runtime/model/SpilledKvReads.cpp runtime/engine/KvPageTier.cpp dev/tests/engine/engine_spill_test.cpp paged_kv_stage_layer"], ["kernel-optimizations.html", "Step 02 \u00b7 Master", 30, "Beyond the GPU: Neural Engine split + pipeline economics", "runtime/ane/Handoff.mm runtime/ane/Program.mm runtime/metal/kernels/prefill/ane_ffn.metal runtime/ops/AneFfn.cpp runtime/ops/AneFfnCalibration.cpp dev/tests/engine/ane_ffn_test.mm"], ["kernel-optimizations.html", "Step 02 \u00b7 Master", 31, "Host steps: the CPU in the middle of a command", "runtime/metal/kernels/host_step.metal runtime/metal/MetalBackend.mm runtime/engine/PassCommand.cpp host_step_wait checkHostStepSpin"], ["kernel-optimizations.html", "Step 02 \u00b7 Master", 32, "Correctness harness: bitwise where it counts", "dev/tests/engine/model_runtime_oracle_test.mm dev/tests/engine/kernel_selection_golden.txt dev/tests/engine/gguf_reference_test.mm dev/tests/engine/family_values_test.cpp"], ["kernel-optimizations.html", "Step 02 \u00b7 Master", 33, "Before / after I: one projection, line by line", "runtime/metal/kernels/common/gguf_column_tile.h runtime/metal/kernels/decode/linear_gguf_column.metal runtime/metal/kernels/prefill/gguf_prefill_int8.metal runtime/metal/abi/Gguf.h runtime/ops/Linear.hpp w0 w1 meta scales codes matmul2d"], ["kernel-optimizations.html", "Step 02 \u00b7 Master", 34, "Before / after II: what happens inside the tile walk", "runtime/metal/kernels/common/gguf_matrix_tile.h runtime/ops/KernelSelection.cpp runtime/ops/LinearGguf.cpp dev/tests/engine/kernel_selection_golden.txt 40503 ProjectionCalibration::onePassFromCores"], ["kernel-optimizations.html", "Step 02 \u00b7 Master", 35, "Before / after III: launches and selection", "runtime/metal/kernels/shared/block_indexer.metal runtime/metal/kernels/shared/moe_gguf.metal runtime/metal/abi/MoE.h runtime/ops/MoE.cpp moe_group_routes silu simd_ballot"], ["kernel-optimizations.html", "Step 02 \u00b7 Master", 36, "Before / after IV: the attention inner loop", "runtime/metal/kernels/shared/paged_attention.metal runtime/metal/kernels/common/paged_attention_tile.h runtime/metal/abi/PagedAttention.h runtime/ops/PagedAttention.cpp runtime/ops/PagedAttention.hpp next_max previous_scale row_sum running simd_shuffle_xor"], ["kernel-optimizations.html", "Step 02 \u00b7 Master", 37, "Before / after V: latency, not arithmetic", "runtime/metal/abi/MoE.h runtime/metal/kernels/shared/moe_gguf.metal runtime/metal/kernels/common/moe_gguf_expert_tile.h runtime/ops/MoE.cpp float2 alignas"], ["kernel-optimizations.html", "Step 02 \u00b7 Master", 38, "Before / after VI: the gap between kernels", "runtime/metal/kernels/host_step.metal runtime/metal/MetalBackend.mm runtime/engine/PassCommand.cpp host_step_wait checkHostStepSpin coherent(system)"], ["kernel-optimizations.html", "Step 02 \u00b7 Master", 39, "Option 27 Pass 1 (I): Qwen4Exp vectorized Metal kernels", "runtime/metal/kernels/shared/hyper_connection.metal runtime/ops/HyperConnection.cpp runtime/model/Qwen4Steps.cpp runtime/metal/abi/HyperConnection.h runtime/ops/HyperConnection.hpp hyper_connection_norm_loaded_2048 xs[s][i] sums[s] scale[s] 3e2815cd"], ["kernel-optimizations.html", "Step 02 \u00b7 Master", 40, "Deep Dive (I): 2-row GDN prefill scan (prefill/gdn.metal)", "runtime/metal/kernels/prefill/gdn.metal runtime/metal/kernels/common/gdn_primitives.h runtime/ops/GDN.cpp dev/tests/engine/gdn_metal_test.mm runtime/metal/abi/GDN.h runtime/ops/GDN.hpp state0[c], state1[c] kv[c] mem0, mem1 delta0, delta1 simd_shuffle_xor(1, 2, 4)"], ["kernel-optimizations.html", "Step 02 \u00b7 Master", 41, "Deep Dive (II): MoE gather/combine & Q8_0 DFlash2 selector", "runtime/metal/kernels/shared/moe.metal runtime/metal/kernels/decode/sampling.metal runtime/ops/DraftSelector.cpp dev/tests/engine/draft_selector_metal_test.mm runtime/metal/abi/MoE.h runtime/ops/MoE.hpp moe_gather_rows moe_combine ExpertStore"], ["kernel-optimizations.html", "Step 02 \u00b7 Master", 42, "Deep Dive (III): QSA 16\u00d764 score tiles, sparse attention & ~469 MiB arena aliasing", "runtime/metal/kernels/shared/block_indexer.metal runtime/metal/kernels/shared/sparse_attention.metal runtime/metal/kernels/common/sparse_attention_tile.h runtime/model/RuntimeArenas.hpp runtime/model/RuntimeArenas.cpp runtime/metal/abi/BlockIndexer.h block_indexer_score"], ["kernel-optimizations.html", "Step 02 \u00b7 Master", 43, "Option 27 Pass 1 (II): ~469 MiB reclaimed & ExpertStore streaming", "runtime/model/ExpertStore.cpp runtime/model/SlotRecycler.cpp runtime/model/SsdReaders.cpp runtime/model/RuntimeArenas.cpp dev/tests/engine/expert_store_test.mm 3e2815cd ExpertStore SlotRecycler"], ["kernel-optimizations.html", "Step 02 \u00b7 Master", 44, "Deep Dive (IV): ExpertStore staging & SlotRecycler ARC protection", "runtime/model/ExpertStore.cpp runtime/model/SlotRecycler.cpp runtime/model/SsdReaders.cpp dev/tests/engine/slot_recycler_test.cpp ExpertStore SlotRecycler scan_ ExpertStore::roundPlaces SsdReaders"], ["kernel-optimizations.html", "Step 02 \u00b7 Master", 45, "Option 27 Pass 2: Qwen4 decode state folding & warning checkpoints", "runtime/model/Qwen4ExpTarget.cpp runtime/engine/EngineMemory.cpp runtime/ops/NgramEmbedding.cpp runtime/ops/BlockIndexer.cpp dev/tests/engine/qwen4_kernels_test.mm kv_without_state MemoryPressure::Warning ClaimClass::InService 11e56470"], ["kernel-optimizations.html", "Step 02 \u00b7 Master", 46, "Deep Dive (V): Qwen4 state folding kernels & C++ op wrappers", "runtime/metal/kernels/shared/ngram_embedding.metal runtime/metal/kernels/shared/block_indexer.metal runtime/ops/NgramEmbedding.cpp runtime/ops/BlockIndexer.cpp runtime/model/Qwen4ExpTarget.cpp dev/tests/engine/qwen4_kernels_test.mm NgramEmbedding::addFold BlockIndexer::addClearPending"], ["kernel-optimizations.html", "Step 02 \u00b7 Master", 47, "Option 27 Pass 3: warning-pressure capture_cuts fix & 8G cache", "runtime/engine/Engine.cpp runtime/engine/EngineMemory.cpp runtime/engine/Cache.cpp dev/tests/engine/engine_memory_test.cpp capture_cuts 8G MemoryPressure::Warning HostPressure checkpointReclaimable()"], ["kernel-optimizations.html", "Step 02 \u00b7 Master", 48, "Measured numbers (core + Qwen4 Option 27)", "3e2815cd kv_without_state 11e56470 capture_cuts 2c5a05b3 docs/performance.md"], ["kernel-optimizations.html", "Step 02 \u00b7 Master", 49, "Hardware Scaling & Mac Upgrade Guide (Qwen4 Option 27)", "2c5a05b3 9 GiB 2,165 M5 M6 Max Ultra"], ["kernel-optimizations.html", "Step 02 \u00b7 Master", 50, "Practitioner Tutorial: End-to-End Profiling & Debugging Workshop", "runtime/model/ExpertStore.cpp runtime/model/Qwen4ExpTarget.cpp runtime/engine/ThermalState.mm decode-profile /status capture_cuts kv_without_state"], ["kernel-optimizations.html", "Step 02 \u00b7 Master", 51, "Interactive Tutorial Labs: Geometry, Walk Order & CLI", "tile ladder"], ["kernel-optimizations.html", "Step 02 \u00b7 Master", 52, "Interactive Tutorial Labs II: Memory/SSD Budget & Live-Log Quiz", "live-log quiz"], ["kernel-optimizations.html", "Step 02 \u00b7 Master", 53, "Codebase & Optimization File Map (Searchable Directory)", "31-file directory"], ["kernel-optimizations.html", "Step 02 \u00b7 Master", 54, "Design principles, distilled", "runtime/metal/kernels/ runtime/ops/KernelSelection.cpp"], ["quantization-and-roofline-tutorial.html", "Step 03 \u00b7 Quant", 1, "Quantization Formats & In-Register Decode", "IQ3_XXS AF4G64 Q4_K Q8_0 MXFP8"], ["quantization-and-roofline-tutorial.html", "Step 03 \u00b7 Quant", 2, "Why DRAM bandwidth IS the decode ceiling", "MDGG0001 plane0 plane1 meta uint4"], ["quantization-and-roofline-tutorial.html", "Step 03 \u00b7 Quant", 3, "The 6 QuantKind families in quant_formats.h", "runtime/metal/kernels/common/quant_formats.h runtime/metal/abi/QuantFormat.h runtime/metal/abi/QuantTables.h QuantKind F::load() QuantLinear QuantGrid QuantCodebook"], ["quantization-and-roofline-tutorial.html", "Step 03 \u00b7 Quant", 4, "Bit Anatomy (I): FmtIQ3XXS (~3.06 bits/weight)", "runtime/metal/kernels/common/quant_formats.h FmtIQ3XXS quant_signs7 quant_chunk_signs7 IQ3_XXS kIQ3XXSGrid"], ["quantization-and-roofline-tutorial.html", "Step 03 \u00b7 Quant", 5, "Bit Anatomy (II): MLX FmtAF4G64 & quant_k4_coef", "runtime/metal/kernels/common/quant_formats.h FmtAF4G64 quant_k4_coef FmtAffine"], ["quantization-and-roofline-tutorial.html", "Step 03 \u00b7 Quant", 6, "Bit Anatomy (III): FmtQ80 & quant_e4m3_pair bit-twiddling", "runtime/metal/kernels/common/quant_formats.h runtime/metal/kernels/decode/sampling.metal FmtQ80 quant_e4m3_pair half2"], ["quantization-and-roofline-tutorial.html", "Step 03 \u00b7 Quant", 7, "Zero-materialization rule: how decode fuses into tiles", "runtime/metal/kernels/common/gguf_column_tile.h runtime/metal/kernels/common/gguf_staged_tile.h runtime/metal/kernels/decode/linear_gguf_matrix.metal matmul2d prefill/gguf_prefill_int8.metal"], ["quantization-and-roofline-tutorial.html", "Step 03 \u00b7 Quant", 8, "Lab 1 · Interactive Bit-Level Weight Block Inspector", "quant_formats.h bit inspector"], ["quantization-and-roofline-tutorial.html", "Step 03 \u00b7 Quant", 9, "Lab 2 · Apple Silicon Bandwidth Roofline Calculator", "roofline bandwidth"], ["quantization-and-roofline-tutorial.html", "Step 03 \u00b7 Quant", 10, "Oracle tests & key takeaways", "dev/tests/engine/gguf_dequant_test.mm dev/tests/engine/gguf_reference_test.mm dev/tests/engine/gguf_projection_test.mm MDGG0001"], ["metal-kernel-workshop.html", "Step 04 \u00b7 Workshop", 1, "Write Your First Metal Kernel in Splash", "CommandGraph decode-profile"], ["metal-kernel-workshop.html", "Step 04 \u00b7 Workshop", 2, "Linear Algebra Dictionary for Splash Kernels", "runtime/metal/kernels/common/quant_formats.h runtime/ops/KernelSelection.cpp simd_sum matmul2d float2 simd_shuffle_xor bfloat4"], ["metal-kernel-workshop.html", "Step 04 \u00b7 Workshop", 3, "Step 1: Define the dual-side ABI struct (C++ & Metal)", "runtime/metal/abi/NgramEmbedding.h runtime/metal/abi/HyperConnection.h static_assert(sizeof(...))"], ["metal-kernel-workshop.html", "Step 04 \u00b7 Workshop", 4, "Step 2: Write vectorized Metal + guard associativity", "runtime/metal/kernels/shared/hyper_connection.metal runtime/metal/abi/HyperConnection.h runtime/ops/HyperConnection.hpp hyper_connection_norm_loaded_2048 fp reassociate(off) xs[s][i] sums[s] scale[s]"], ["metal-kernel-workshop.html", "Step 04 \u00b7 Workshop", 5, "Step 3: Map matrix recurrences onto SIMD shuffles", "runtime/metal/kernels/prefill/gdn.metal dev/tests/engine/gdn_metal_test.mm runtime/metal/abi/GDN.h runtime/ops/GDN.hpp simd_shuffle_xor row0 row1 state0[c], state1[c] kv[c] mem0, mem1 delta0, delta1"], ["metal-kernel-workshop.html", "Step 04 \u00b7 Workshop", 6, "Step 4: Wire the C++ op onto CommandGraph", "runtime/ops/HyperConnection.cpp runtime/ops/NgramEmbedding.cpp runtime/metal/CommandGraph.hpp runtime/ops/HyperConnection.hpp CommandGraph requireBytes(...)"], ["metal-kernel-workshop.html", "Step 04 \u00b7 Workshop", 7, "Step 5: Register selection rules, warmup & golden hash", "runtime/ops/KernelSelection.cpp runtime/ops/ExecutionPlans.hpp runtime/engine/Bootstrap.mm dev/tests/engine/kernel_selection_golden.txt dev/tests/engine/kernel_selection_test.cc ServingRuntime::requireWarmup"], ["metal-kernel-workshop.html", "Step 04 \u00b7 Workshop", 8, "Step 6: Verify bit-exactness against an fp64 Metal oracle", "dev/tests/engine/qwen4_kernels_test.mm dev/tests/engine/model_runtime_oracle_test.mm bf16(float) CommandGraph"], ["metal-kernel-workshop.html", "Step 04 \u00b7 Workshop", 9, "Step 7: Measure with decode-profile & gate on whole-system A/B", "decode-profile"], ["metal-kernel-workshop.html", "Step 04 \u00b7 Workshop", 10, "Interactive Lab · Apple GPU Threadgroup Memory (TGM) Calculator", "fp32 bf16 out_stage bfloat4 32 KiB"], ["metal-kernel-workshop.html", "Step 04 \u00b7 Workshop", 11, "Interactive Lab 2 · 32-Lane SIMD Butterfly & Memory Ladder", "simd_shuffle_xor(1,2,4) state0/1 TGM L2 DRAM NVMe"], ["metal-kernel-workshop.html", "Step 04 \u00b7 Workshop", 12, "Interactive Lab 3 · Spot the Real Metal Kernel Bug", "threadgroup_barrier reassociate(off) padding rescale bug"], ["metal-kernel-workshop.html", "Step 04 \u00b7 Workshop", 13, "Linear Algebra -> Metal Primitives Cheat Sheet", "runtime/metal/kernels/prefill/gdn.metal runtime/metal/kernels/shared/hyper_connection.metal runtime/metal/kernels/common/gguf_staged.h runtime/metal/kernels/prefill/gguf_prefill_int8.metal runtime/metal/kernels/shared/moe.metal runtime/metal/kernels/shared/ngram_embedding.metal runtime/metal/kernels/shared/block_indexer.metal"], ["metal-kernel-workshop.html", "Step 04 \u00b7 Workshop", 14, "Practitioner PR Checklist & Next Tutorials", "static_assert(sizeof(...)) reassociate(off) requireBytes kernel_selection_test.cc"], ["speculative-and-memory-tutorial.html", "Step 05 \u00b7 Spec & Mem", 1, "DFlash2 Tree Verify & ARC Memory Governor", "scan_ kv_without_state"], ["speculative-and-memory-tutorial.html", "Step 05 \u00b7 Spec & Mem", 2, "Part A (I): Why speculative trees beat 1-token decode", "runtime/model/DFlashDraft.cpp runtime/metal/kernels/decode/draft.metal runtime/metal/kernels/decode/sampling.metal draft_select_edges_q80 draft_select_tree SplashTreeRow Qwen4ExpTarget::addStateFold"], ["speculative-and-memory-tutorial.html", "Step 05 \u00b7 Spec & Mem", 3, "DFlash2 Stage 1: Q8_0 edge scoring (draft_select_edges_q80)", "runtime/metal/kernels/decode/sampling.metal runtime/ops/DraftSelector.cpp draft_select_edges_q80 simd_sum"], ["speculative-and-memory-tutorial.html", "Step 05 \u00b7 Spec & Mem", 4, "DFlash2 Stage 2: Best-first candidate tree (draft_select_tree)", "runtime/metal/kernels/decode/sampling.metal runtime/metal/abi/VerifyTree.h draft_select_tree SplashTreeRow"], ["speculative-and-memory-tutorial.html", "Step 05 \u00b7 Spec & Mem", 5, "DFlash2 Stage 3: Tree masking & state folding", "runtime/metal/kernels/common/verify_tree.h runtime/model/Qwen4ExpTarget.cpp runtime/ops/NgramEmbedding.cpp runtime/ops/BlockIndexer.cpp ancestors kv_without_state"], ["speculative-and-memory-tutorial.html", "Step 05 \u00b7 Spec & Mem", 6, "Lab 1 · Speculative Tree Verification TPS Simulator", "TPS verify"], ["speculative-and-memory-tutorial.html", "Step 05 \u00b7 Spec & Mem", 7, "Speculative lessons learned & test suites", "dev/tests/engine/dflash_batch_control_metal_test.mm dev/tests/engine/draft_selector_metal_test.mm dev/tests/engine/qwen4_kernels_test.mm ExpertStore"], ["speculative-and-memory-tutorial.html", "Step 05 \u00b7 Spec & Mem", 8, "Part B (I): Running 35B + 311K context on 16 GB unified RAM", "runtime/engine/MemoryGovernor.cpp runtime/engine/EngineMemory.cpp runtime/model/ExpertStore.cpp runtime/engine/WriteBehind.cpp 9 GiB MemoryGovernor SlotRecycler scan_"], ["speculative-and-memory-tutorial.html", "Step 05 \u00b7 Spec & Mem", 9, "MemoryGovernor: reading macOS pressure without guesswork", "runtime/engine/MemoryGovernor.cpp dev/tests/engine/memory_governor_test.cpp MemoryGovernor kern.memorystatus_vm_pressure_level"], ["speculative-and-memory-tutorial.html", "Step 05 \u00b7 Spec & Mem", 10, "EngineMemory: why InService vs Optional matters", "runtime/engine/Engine.cpp runtime/engine/EngineMemory.cpp dev/tests/engine/engine_memory_test.cpp EngineMemory InService Optional MemoryPressure::Warning kv_without_state capture_cuts"], ["speculative-and-memory-tutorial.html", "Step 05 \u00b7 Spec & Mem", 11, "SlotRecycler: ARC with scan_ protection", "runtime/model/SlotRecycler.cpp runtime/model/ExpertStore.cpp dev/tests/engine/slot_recycler_test.cpp SlotRecycler scan_ T2 Frequent"], ["speculative-and-memory-tutorial.html", "Step 05 \u00b7 Spec & Mem", 12, "Tiered KV + 8 GiB SSD prefix persistence", "runtime/engine/Cache.cpp runtime/engine/KvPool.cpp runtime/engine/StateCache.cpp runtime/engine/WriteBehind.cpp dev/tests/engine/persistent_cache_test.cpp KvBlockCache StateCache SPLASH_QWEN4_MAX_CACHE_DISK=8G"], ["speculative-and-memory-tutorial.html", "Step 05 \u00b7 Spec & Mem", 13, "Lab 2 · Interactive SlotRecycler ARC & scan_ Simulator", "SlotRecycler scan_"], ["speculative-and-memory-tutorial.html", "Step 05 \u00b7 Spec & Mem", 14, "Verification suites & summary", "dev/tests/engine/memory_governor_test.cpp dev/tests/engine/slot_recycler_test.cpp dev/tests/engine/expert_store_test.mm dev/tests/engine/engine_memory_test.cpp dev/tests/engine/persistent_cache_test.cpp"]];
+
+  function renderSearch() {
+    const q = hubSearch.value.trim().toLowerCase();
+    if (!q) {
+      searchResults.classList.remove('open');
+      searchResults.textContent = '';
+      searchCount.textContent = `${SEARCH_INDEX.length} slides indexed`;
+      return;
+    }
+    const terms = q.split(/\s+/);
+    const hits = SEARCH_INDEX.filter(item => {
+      const hay = `${item[1]} ${item[3]} ${item[4]}`.toLowerCase();
+      return terms.every(t => hay.includes(t));
+    });
+    searchCount.textContent = `${hits.length} match${hits.length === 1 ? '' : 'es'}`;
+    searchResults.classList.add('open');
+    if (!hits.length) {
+      searchResults.innerHTML = `<div class="small" style="padding:6px">No slides matching &ldquo;${q.replace(/</g,'&lt;')}&rdquo;. Try <code>GDN</code>, <code>SwiGLU</code>, <code>scan_</code>, <code>addFold</code>, or <code>simd_shuffle_xor</code>.</div>`;
+      return;
+    }
+    searchResults.innerHTML = hits.slice(0, 14).map(h =>
+      `<a class="sr-item" href="${h[0]}#${h[2]}"><span class="sr-deck">${h[1]}</span><span class="sr-num">#${String(h[2]).padStart(2,'0')}</span><span class="sr-title">${h[3]}</span></a>`
+    ).join('');
+  }
+  hubSearch.addEventListener('input', renderSearch);
+
+  function renderProgress() {
+    let store = {};
+    try { store = JSON.parse(localStorage.getItem('splash-progress-v1') || '{}'); } catch {}
+    let any = false;
+    document.querySelectorAll('.card[data-deck]').forEach(card => {
+      const deck = card.dataset.deck, total = parseInt(card.dataset.total, 10);
+      const entry = store[deck];
+      const visitedCount = entry && Array.isArray(entry.visited) ? Math.min(total, entry.visited.length) : 0;
+      const pct = total ? Math.round((visitedCount / total) * 100) : 0;
+      const progEl = card.querySelector('.prog-row');
+      const actions = card.querySelector('.card-actions');
+      const oldResume = actions.querySelector('.btn.resume');
+      if (oldResume) oldResume.remove();
+      if (visitedCount > 0) {
+        any = true;
+        progEl.innerHTML = `<div class="prog-top"><span>Progress: ${visitedCount} / ${total} slides viewed</span><span class="mono" style="font-size:11.5px;color:var(--acc2)">${pct}%</span></div><div class="prog-bar"><div class="prog-fill" style="width:${pct}%"></div></div>`;
+        if (entry.last && entry.last > 1 && entry.last <= total) {
+          const a = document.createElement('a');
+          a.className = 'btn resume';
+          a.href = `${deck}#${entry.last}`;
+          a.innerHTML = `Resume #${entry.last} &rarr;`;
+          actions.appendChild(a);
+        }
+      } else {
+        progEl.innerHTML = `<div class="prog-top"><span>Not started (${total} slides)</span><span>0%</span></div><div class="prog-bar"><div class="prog-fill" style="width:0"></div></div>`;
+      }
+    });
+    resetBtn.style.display = any ? 'inline-flex' : 'none';
+  }
+  resetBtn.addEventListener('click', () => {
+    try { localStorage.removeItem('splash-progress-v1'); } catch {}
+    renderProgress();
+  });
+  addEventListener('focus', renderProgress);
+  addEventListener('storage', renderProgress);
+  renderProgress();
 })();
 </script>
 </body>

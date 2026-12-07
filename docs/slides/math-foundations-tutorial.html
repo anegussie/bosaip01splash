@@ -412,6 +412,10 @@
   <div class="cols" style="gap:16px">
     <div class="col" style="flex:1.45">
       <div class="code-block-wrap">
+        <div class="tab-bar" id="sync-view-bar" style="margin:0 0 8px" role="tablist" aria-label="Code or header contract view">
+          <button type="button" class="tab-btn active" data-sync-view="metal">Metal Shader (.metal / .h)</button>
+          <button type="button" class="tab-btn" data-sync-view="header">Header &amp; Class Contract (.h / .hpp)</button>
+        </div>
         <div class="src-strip" id="sync-src" style="margin:0 0 6px"></div>
         <pre class="sync-code" id="sync-code"></pre>
       </div>
@@ -526,6 +530,14 @@
     prevBtn.disabled = current===0; nextBtn.disabled = current===slides.length-1;
     liveStatus.textContent = `Slide ${current+1} of ${slides.length}: ${titleFor(slides[current], current)}`;
     history.replaceState(null, '', `#${current+1}`);
+    try{
+      const key = 'math-foundations-tutorial.html';
+      const store = JSON.parse(localStorage.getItem('splash-progress-v1') || '{}');
+      const prev = store[key] || { visited: [] };
+      const set = new Set(prev.visited); set.add(current + 1);
+      store[key] = { last: current + 1, total: slides.length, visited: [...set].sort((a,b)=>a-b) };
+      localStorage.setItem('splash-progress-v1', JSON.stringify(store));
+    }catch{}
     if(document.body.classList.contains('reading-mode') && scroll) slides[current].scrollIntoView({behavior:'smooth',block:'start'});
   }
   function renderToc(q=''){
@@ -717,6 +729,26 @@
     {
       id: 'gdn', name: 'GDN 2-Row Delta Scan',
       files: ['runtime/metal/kernels/prefill/gdn.metal'],
+      headerFiles: ['runtime/metal/abi/GDN.h', 'runtime/ops/GDN.hpp'],
+      headerLines: [
+        '// runtime/metal/abi/GDN.h',
+        'struct GDNPrefillParams { uint32_t tokens; };',
+        'static_assert(sizeof(GDNPrefillParams) == 4, "...");',
+        '// runtime/ops/GDN.hpp',
+        'struct GdnShape final {',
+        '  uint32_t keyHeads = 0, valueHeads = 0, headDimension = 0;',
+        '  uint32_t convolutionDimension = 0, packedWidth = 0;',
+        '  bool sigmoidGate = false;',
+        '};',
+        'enum class GdnStateFormat : uint32_t { Float32 = 1, BFloat16 = 2 };',
+        'class GDN final {',
+        '  static void addPrefill(CommandGraph&, const MetalBackend&,',
+        '                         GdnPrefillBuffers, GdnShape, uint32_t tokens,',
+        '                         GdnStateFormat state, GdnHeadOrder, ...);',
+        '  static PreparedInput addDecode(CommandGraph&, GdnDecodeBuffers, ...);',
+        '  static void addFold(CommandGraph&, GdnFoldBuffers, ...);',
+        '};'
+      ],
       syms: [['S_t','state0[c], state1[c]'],['d_t','d'],['β_t','b'],['k_t','kv[c]'],['m_t','mem0, mem1'],['δ_t','delta0, delta1'],['o_t','res0, res1']],
       lines: [
         'const float d = gates[t], b = gates[Block + t];',
@@ -740,15 +772,33 @@
         '}'
       ],
       terms: [
-        {label:'[1] Decay Sₜ⁻ = dₜ Sₜ₋₁', hl:[0,3], title:'Scalar decay across 2 rows per lane', body:'<code>gates[t]</code> loads <b>d<sub>t</sub></b> once for all 128 columns of both <code>row0</code> and <code>row1</code>, scaling register arrays <code>state0[4]</code> and <code>state1[4]</code> (16 cols each) before reading or updating.'},
-        {label:'[2] Recall mₜ = Sₜ⁻ kₜ + XOR', hl:[2,4,5,7,8,9,10], title:'8-lane inner product for memory prediction', body:'Widen staged <code>bfloat4 key[c]</code> to <code>float4 kv[c]</code> in registers, accumulate local 16-col dot <code>p0/p1</code>, then sum across the 8 lanes sharing one row using interleaved <code>simd_shuffle_xor(..., 1/2/4)</code>.'},
-        {label:'[3] Step Sₜ = Sₜ⁻ + δₜ kₜᵀ', hl:[0,11,12,15,16], title:'Rank-1 error-correcting outer product', body:'Compute scalar error <code>delta = (v<sub>t</sub> &minus; m<sub>t</sub>) &middot; &beta;<sub>t</sub></code> per row, then apply one FMA rank-1 update directly in registers without ever writing <code>S<sub>t</sub></code> back to TGM or DRAM mid-block.'},
-        {label:'[4] Output oₜ = Sₜ qₜ', hl:[14,17], title:'Fused output projection on updated state', body:'Immediately dot the freshly updated <code>state0/state1</code> with widened query <code>qv</code> in the exact same loop before emitting <code>res0/res1</code> to <code>out_stage</code>.'}
+        {label:'[1] Decay Sₜ⁻ = dₜ Sₜ₋₁', hl:[0,3], headerHl:[9,12,13], headerNote:'<code>GdnStateFormat</code> decides whether <code>S</code> persists as <code>fp32</code> or half-size <code>bf16</code>; kernels always decay in fp32 registers.', title:'Scalar decay across 2 rows per lane', body:'<code>gates[t]</code> loads <b>d<sub>t</sub></b> once for all 128 columns of both <code>row0</code> and <code>row1</code>, scaling register arrays <code>state0[4]</code> and <code>state1[4]</code> (16 cols each) before reading or updating.'},
+        {label:'[2] Recall mₜ = Sₜ⁻ kₜ + XOR', hl:[2,4,5,7,8,9,10], headerHl:[4,5,6], headerNote:'<code>GdnShape</code> pins <code>headDimension</code> (=128) and <code>valueHeads</code> so 8 lanes &times; 16 cols span each state row.', title:'8-lane inner product for memory prediction', body:'Widen staged <code>bfloat4 key[c]</code> to <code>float4 kv[c]</code> in registers, accumulate local 16-col dot <code>p0/p1</code>, then sum across the 8 lanes sharing one row using interleaved <code>simd_shuffle_xor(..., 1/2/4)</code>.'},
+        {label:'[3] Step Sₜ = Sₜ⁻ + δₜ kₜᵀ', hl:[0,11,12,15,16], headerHl:[1,11,14,15], headerNote:'<code>GDN::addPrefill</code> runs sequential tokens; <code>addDecode</code> / <code>addFold</code> fold speculative path masks from <code>GDNDecodeBatchParams</code>.', title:'Rank-1 error-correcting outer product', body:'Compute scalar error <code>delta = (v<sub>t</sub> &minus; m<sub>t</sub>) &middot; &beta;<sub>t</sub></code> per row, then apply one FMA rank-1 update directly in registers without ever writing <code>S<sub>t</sub></code> back to TGM or DRAM mid-block.'},
+        {label:'[4] Output oₜ = Sₜ qₜ', hl:[14,17], headerHl:[7,10,11], headerNote:'<code>sigmoidGate</code> in <code>GdnShape</code> selects Qwen4&rsquo;s <code>sigmoid(z)</code> normalized output gate vs SiLU.', title:'Fused output projection on updated state', body:'Immediately dot the freshly updated <code>state0/state1</code> with widened query <code>qv</code> in the exact same loop before emitting <code>res0/res1</code> to <code>out_stage</code>.'}
       ]
     },
     {
       id: 'softmax', name: 'Split-KV Online Softmax',
       files: ['runtime/metal/kernels/common/paged_attention_tile.h'],
+      headerFiles: ['runtime/metal/abi/PagedAttention.h', 'runtime/ops/PagedAttention.hpp'],
+      headerLines: [
+        '// runtime/metal/abi/PagedAttention.h',
+        '#define SPLASH_ATTENTION_TILE_PARTS(group) \\',
+        '  ((group) <= 8u ? 1u : (group) <= 16u ? 2u : (group) <= 32u ? 4u : 8u)',
+        'struct SplashAttentionParams {',
+        '  uint32_t sequences, first_sequence, rows, tiles, trees, last_rows;',
+        '  SplashKvLayer kv;',
+        '  SplashAttentionSequence sequence[SPLASH_MAXIMUM_BATCH_WIDTH];',
+        '};',
+        '// runtime/ops/PagedAttention.hpp',
+        'struct AttentionWorkspace final { uint64_t partialsBytes = 0, statisticsBytes = 0; };',
+        'class PagedAttention {',
+        '  static PreparedInput addAttention(CommandGraph&, const AttentionPlan&,',
+        '    MetalBuffer queries, const MetalBuffer& partials, const MetalBuffer& statistics, ...);',
+        '  static void addPathCommit(CommandGraph&, kv::Layout, uint32_t regions, ...);',
+        '};'
+      ],
       syms: [['m_prev','row_max[fused_row]'],['m\'','next_max'],['α','previous_scale[fused_row]'],['ℓ\'','row_sum[fused_row]'],['w_s','weights[split]'],['O','numerator / denominator']],
       lines: [
         'const float previous_max = row_max[fused_row];',
@@ -771,15 +821,34 @@
         '}'
       ],
       terms: [
-        {label:'[1] Running Max m\' = max(m, s)', hl:[0,1,10], title:'Numeric shift preserves exp() stability', body:'Tracks <code>next_max = max(previous_max, page_local_max)</code> across 4 lanes &times; 8 tokens = 32-token page.'},
-        {label:'[2] Exact Rescale α = e^(m−m\')', hl:[6,7,8,11], title:'Zero-work fast path when α == 1', body:'Whenever the incoming page does not beat <code>previous_max</code>, <code>scale == 1.0f</code> so the <code>atomic_store(rescale, 1)</code> flag stays 0 &mdash; skipping the entire <code>running *= α</code> loop mathematically losslessly.'},
-        {label:'[3] Probabilities & Running ℓ\'', hl:[2,3,4,9], title:'Single-pass normalized weights sum', body:'<code>local_sum</code> collects unnormalized <code>exp(s<sub>j</sub> &minus; m\')</code> across unmasked (and tree-ancestor) tokens and updates <code>row_sum = row_sum * α + local_sum</code>.'},
-        {label:'[4] Global Split-KV Combine', hl:[13,14,15,16,17], title:'Order-locked multi-split merge', body:'Combines partial vectors and denominators from independent KV splits using <code>weights[split] = exp(m<sub>split</sub> &minus; m<sub>global</sub>)</code> in exact split order so speculative verification remains bit-stable.'}
+        {label:'[1] Running Max m\' = max(m, s)', hl:[0,1,10], headerHl:[9,12], headerNote:'<code>statistics</code> in <code>AttentionWorkspace</code> stores per-split <code>{max, sum}</code> pairs across all GQA fused rows.', title:'Numeric shift preserves exp() stability', body:'Tracks <code>next_max = max(previous_max, page_local_max)</code> across 4 lanes &times; 8 tokens = 32-token page.'},
+        {label:'[2] Exact Rescale α = e^(m−m\')', hl:[6,7,8,11], headerHl:[1,2,4], headerNote:'<code>SPLASH_ATTENTION_TILE_PARTS</code> splits large GQA groups (e.g. 16 heads &rarr; 2 parts) while keeping per-split rescale local.', title:'Zero-work fast path when α == 1', body:'Whenever the incoming page does not beat <code>previous_max</code>, <code>scale == 1.0f</code> so the <code>atomic_store(rescale, 1)</code> flag stays 0 &mdash; skipping the entire <code>running *= α</code> loop mathematically losslessly.'},
+        {label:'[3] Probabilities & Running ℓ\'', hl:[2,3,4,9], headerHl:[4,5,6], headerNote:'When <code>params.trees</code> is non-zero, <code>SplashTreeRow</code> ancestor bitmasks zero off-path tokens before accumulation.', title:'Single-pass normalized weights sum', body:'<code>local_sum</code> collects unnormalized <code>exp(s<sub>j</sub> &minus; m\')</code> across unmasked (and tree-ancestor) tokens and updates <code>row_sum = row_sum * α + local_sum</code>.'},
+        {label:'[4] Global Split-KV Combine', hl:[13,14,15,16,17], headerHl:[9,11,12,13], headerNote:'<code>addAttention</code> binds <code>partials</code> and <code>statistics</code> for deterministic split-order reduction, followed by <code>addPathCommit</code> on accepted draft rows.', title:'Order-locked multi-split merge', body:'Combines partial vectors and denominators from independent KV splits using <code>weights[split] = exp(m<sub>split</sub> &minus; m<sub>global</sub>)</code> in exact split order so speculative verification remains bit-stable.'}
       ]
     },
     {
       id: 'int8', name: 'INT8 Affine Quantize & Sum',
       files: ['runtime/metal/kernels/prefill/gguf_prefill_int8.metal'],
+      headerFiles: ['runtime/metal/abi/Gguf.h', 'runtime/ops/Linear.hpp'],
+      headerLines: [
+        '// runtime/metal/abi/Gguf.h',
+        '#define GGUF_PREFILL_INT8_GROUP 64u',
+        '#define GGUF_PREFILL_INT8_WALK 16u',
+        'struct GgufPrefillInt8QuantizeParams {',
+        '  uint32_t input_size, rows, storage_rows;',
+        '};',
+        'struct GgufPrefillInt8Params {',
+        '  uint32_t input_size, rows, storage_rows, out_stride, out_offset;',
+        '  uint32_t plane_input_size, column_tiles;',
+        '};',
+        'static_assert(sizeof(GgufPrefillInt8Params) == 28, "...");',
+        '// runtime/ops/Linear.hpp',
+        'enum class LinearTile : uint8_t {',
+        '  GgufStaged, GgufPrefill, GgufRegister, GgufPrefillInt8, GgufColumn, GgufMatrix',
+        '};',
+        'void addSwiGlu(CommandGraph&, const SwiGluProjections&, const PrefillFfnBuffers&, ...);'
+      ],
       syms: [['s_x','block.scale'],['q_x','q0, q1'],['∑ q_x','sum = simd_sum(q0 + q1)'],['s_x ∑ q_x','block.scale * float(sum)']],
       lines: [
         'const bfloat2 bf = reinterpret_cast<device const bfloat2 *>(input + at)[lane];',
@@ -796,15 +865,36 @@
         '    uint2(int8_activation_bits(block.scale, finite), int8_activation_bits(block.scale * float(sum), finite));'
       ],
       terms: [
-        {label:'[1] Group Absmax & sₓ', hl:[0,1,2], title:'Symmetric 64-element activation quantization', body:'32 lanes load 2 <code>bfloat</code> values each (= 64 inputs/group), find <code>max |x|</code> via <code>simd_max</code>, and set <code>block.scale = max(|x|) / 127</code>.'},
-        {label:'[2] Quantize & Matmul2d Pack', hl:[3,4,5,6,7], title:'Zero-TGM register transpose into MPP layout', body:'Computes <code>q0, q1 = round(x / s_x)</code>, then pairs with lane <code>lane ^ 8</code> via <code>simd_shuffle_xor</code> to emit coalesced 4-byte packed int8 codes matching <code>matmul2d</code> slots.'},
-        {label:'[3] Integer Activation Sum ∑qₓ', hl:[8], title:'Free warp sum for zero-point folding', body:'Computes exact int32 sum <code>∑<sub>k∈g</sub> q_x[k]</code> in one <code>simd_sum</code> while codes are still live in registers.'},
-        {label:'[4] Precompute sₓ∑qₓ in float2', hl:[10,11], title:'Bilinear correction term ready for N output columns', body:'Stores <code>(s_x, s_x &middot; ∑q_x)</code> once per activation group so the subsequent GEMM adds <code>z_w[n] &middot; scales.y</code> per output column with no extra K-loop!' }
+        {label:'[1] Group Absmax & sₓ', hl:[0,1,2], headerHl:[1,3,4], headerNote:'<code>GGUF_PREFILL_INT8_GROUP = 64u</code> pairs cleanly with 64-weight MLX affine groups and <code>storage_rows</code> alignment.', title:'Symmetric 64-element activation quantization', body:'32 lanes load 2 <code>bfloat</code> values each (= 64 inputs/group), find <code>max |x|</code> via <code>simd_max</code>, and set <code>block.scale = max(|x|) / 127</code>.'},
+        {label:'[2] Quantize & Matmul2d Pack', hl:[3,4,5,6,7], headerHl:[12,13,15], headerNote:'<code>LinearTile::GgufPrefillInt8</code> selects int8 <code>matmul2d</code> when measured table heuristics beat bf16 tiles.', title:'Zero-TGM register transpose into MPP layout', body:'Computes <code>q0, q1 = round(x / s_x)</code>, then pairs with lane <code>lane ^ 8</code> via <code>simd_shuffle_xor</code> to emit coalesced 4-byte packed int8 codes matching <code>matmul2d</code> slots.'},
+        {label:'[3] Integer Activation Sum ∑qₓ', hl:[8], headerHl:[2,6,8], headerNote:'<code>GGUF_PREFILL_INT8_WALK = 16u</code> walks 16 row tiles down each column tile so weights stream once across cached quantized activations.', title:'Free warp sum for zero-point folding', body:'Computes exact int32 sum <code>∑<sub>k∈g</sub> q_x[k]</code> in one <code>simd_sum</code> while codes are still live in registers.'},
+        {label:'[4] Precompute sₓ∑qₓ in float2', hl:[10,11], headerHl:[4,7,10], headerNote:'<code>storage_rows</code> pads scale buffer stride so <code>float2(s_x, s_x * sum)</code> loads Stay 8-byte aligned across all columns.', title:'Bilinear correction term ready for N output columns', body:'Stores <code>(s_x, s_x &middot; ∑q_x)</code> once per activation group so the subsequent GEMM adds <code>z_w[n] &middot; scales.y</code> per output column with no extra K-loop!' }
       ]
     },
     {
       id: 'rms', name: 'Per-Stream RMSNorm',
       files: ['runtime/metal/kernels/shared/hyper_connection.metal'],
+      headerFiles: ['runtime/metal/abi/HyperConnection.h', 'runtime/ops/HyperConnection.hpp'],
+      headerLines: [
+        '// runtime/metal/abi/HyperConnection.h',
+        '#define HYPER_CONNECTION_ROW_THREADS 256u',
+        '#define HYPER_CONNECTION_NORM_QUARTER_ROWS 64u',
+        'struct HyperConnectionParams {',
+        '  uint32_t rows, hidden, streams, rank, inject;',
+        '};',
+        'static_assert(sizeof(HyperConnectionParams) == 20, "...");',
+        '// runtime/ops/HyperConnection.hpp',
+        'struct HyperShape final {',
+        '  uint32_t hidden = 0, streams = 0, rank = 0;',
+        '  constexpr uint32_t width() const noexcept { return hidden * streams; }',
+        '};',
+        'struct HyperConnection final {',
+        '  static void addNorm(CommandGraph&, MetalBuffer streams, const NormWeights& norm,',
+        '                      MetalBuffer inject, MetalBuffer normalized, MetalBuffer weights,',
+        '                      HyperShape shape, uint32_t rows);',
+        '  static void addCombine(CommandGraph&, MetalBuffer streams, MetalBuffer branch, ...);',
+        '};'
+      ],
       syms: [['x_{r,s,i}','xs[s][i]'],['∑ x²','sums[s]'],['σ_s^{-1/2}','scale[s]'],['γ_{s,i}','ns[i]'],['y_{r,s,i}','out[c]']],
       lines: [
         '#pragma clang fp reassociate(off)',
@@ -824,32 +914,42 @@
         'out[c] = bfloat2(v);'
       ],
       terms: [
-        {label:'[1] Vectorized float2 Load', hl:[1,2,3,4,5], title:'64-bit coalesced loads preserve scalar order', body:'Loads 4 hyper-connection streams per token using 64-bit <code>float2</code> transactions into register cache <code>xs[4][kNormPairs]</code>.'},
-        {label:'[2] Exact Scalar Σ x² Order', hl:[0,6,7,8,9,10,11], title:'Bit-exactness across decode vs prefill kernels', body:'<code>#pragma clang fp reassociate(off)</code> prevents FMA/vector reordering so splitting <code>.x</code> then <code>.y</code> matches the scalar decode path bit-for-bit.'},
-        {label:'[3] Inv-RMS σ_s^(-1/2)', hl:[12], title:'One rsqrt per stream after reduction', body:'Computes <code>rsqrt(sums[s] / H + &epsilon;)</code> once per stream (<code>s ∈ {0..3}</code>) across the reduced variance sum.'},
-        {label:'[4] Fused Scale & Emit y', hl:[13,14], title:'Applies learned γ without extra DRAM pass', body:'Fuses <code>(x * &sigma;<sup>&minus;1/2</sup>) * &gamma;</code> right out of registers and stores <code>bfloat2</code> directly to the normalized projection buffer.'}
+        {label:'[1] Vectorized float2 Load', hl:[1,2,3,4,5], headerHl:[8,9,10], headerNote:'<code>HyperShape</code> defines <code>width() = hidden * streams</code> (e.g. 2048 &times; 4 = 8192 floats per token).', title:'64-bit coalesced loads preserve scalar order', body:'Loads 4 hyper-connection streams per token using 64-bit <code>float2</code> transactions into register cache <code>xs[4][kNormPairs]</code>.'},
+        {label:'[2] Exact Scalar Σ x² Order', hl:[0,6,7,8,9,10,11], headerHl:[1,2,3,4,6], headerNote:'<code>rows &le; 64</code> with <code>inject != 0</code> dispatches quarters kernel, yet computes the exact same scalar variance order.', title:'Bit-exactness across decode vs prefill kernels', body:'<code>#pragma clang fp reassociate(off)</code> prevents FMA/vector reordering so splitting <code>.x</code> then <code>.y</code> matches the scalar decode path bit-for-bit.'},
+        {label:'[3] Inv-RMS σ_s^(-1/2)', hl:[12], headerHl:[13,14,15], headerNote:'<code>HyperConnection::addNorm</code> validates stream, norm, and normalized buffer extents before encoding.', title:'One rsqrt per stream after reduction', body:'Computes <code>rsqrt(sums[s] / H + &epsilon;)</code> once per stream (<code>s ∈ {0..3}</code>) across the reduced variance sum.'},
+        {label:'[4] Fused Scale & Emit y', hl:[13,14], headerHl:[16], headerNote:'Normalized output feeds linear mix projections; block residual later returns via <code>HyperConnection::addCombine</code>.', title:'Applies learned γ without extra DRAM pass', body:'Fuses <code>(x * &sigma;<sup>&minus;1/2</sup>) * &gamma;</code> right out of registers and stores <code>bfloat2</code> directly to the normalized projection buffer.'}
       ]
     }
   ];
 
   const syncAlgosEl = document.getElementById('sync-algos'), syncSymsEl = document.getElementById('sync-syms');
+  const syncViewBarEl = document.getElementById('sync-view-bar');
   const syncEqsEl = document.getElementById('sync-eqs'), syncSrcEl = document.getElementById('sync-src');
   const syncCodeEl = document.getElementById('sync-code'), syncExplainEl = document.getElementById('sync-explain');
-  let activeAlgo = syncData[0], activeTermIdx = 0;
+  let activeAlgo = syncData[0], activeTermIdx = 0, syncView = 'metal';
 
   function renderSync(){
     syncAlgosEl.innerHTML = syncData.map(a=>`<button type="button" class="tab-btn${a===activeAlgo?' active':''}" data-sync-algo="${a.id}">${a.name}</button>`).join('');
     syncSymsEl.innerHTML = activeAlgo.syms.map(([sym,varName])=>`<span class="sym-chip"><em>${sym}</em> &rarr; <code>${varName}</code></span>`).join('');
-    syncSrcEl.innerHTML = `<span class="src-lbl">Verbatim Shader</span>` + activeAlgo.files.map(f=>`<span class="src-path">${f}</span>`).join('');
-    syncEqsEl.innerHTML = activeAlgo.terms.map((t,i)=>`<button type="button" class="eq-btn${i===activeTermIdx?' active':''}" data-sync-term="${i}">${t.label}</button>`).join('');
+    [...syncViewBarEl.querySelectorAll('[data-sync-view]')].forEach(b=>b.classList.toggle('active', b.dataset.syncView===syncView));
+    const files = syncView === 'header' ? activeAlgo.headerFiles : activeAlgo.files;
+    const lines = syncView === 'header' ? activeAlgo.headerLines : activeAlgo.lines;
     const term = activeAlgo.terms[activeTermIdx] || activeAlgo.terms[0];
-    const hlSet = new Set(term.hl);
-    syncCodeEl.innerHTML = activeAlgo.lines.map((ln, idx)=>{
+    const activeHl = syncView === 'header' ? term.headerHl : term.hl;
+    const hlSet = new Set(activeHl);
+    syncSrcEl.innerHTML = `<span class="src-lbl">${syncView==='header'?'ABI &amp; Class Contract':'Verbatim Shader'}</span>` + files.map(f=>`<span class="src-path">${f}</span>`).join('');
+    syncEqsEl.innerHTML = activeAlgo.terms.map((t,i)=>`<button type="button" class="eq-btn${i===activeTermIdx?' active':''}" data-sync-term="${i}">${t.label}</button>`).join('');
+    syncCodeEl.innerHTML = lines.map((ln, idx)=>{
       const safe = ln.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
       return `<span class="code-line${hlSet.has(idx)?' hl':''}"><span class="code-ln">${String(idx+1).padStart(2,' ')}</span>${safe}</span>`;
     }).join('\n');
-    syncExplainEl.innerHTML = `<h3 style="margin:0 0 8px;color:var(--pink)">${term.label}</h3><div style="font-weight:600;margin-bottom:6px;color:var(--ink)">${term.title}</div><p class="small" style="margin:0 0 10px">${term.body}</p><div class="small"><strong class="k">Highlighted lines:</strong> ${term.hl.map(i=>i+1).join(', ')}</div>`;
+    const note = syncView === 'header' ? `<div style="margin-top:8px;padding-top:8px;border-top:1px solid var(--line)" class="small"><strong class="k">Header / Class Contract:</strong> ${term.headerNote}</div>` : '';
+    syncExplainEl.innerHTML = `<h3 style="margin:0 0 8px;color:var(--pink)">${term.label}</h3><div style="font-weight:600;margin-bottom:6px;color:var(--ink)">${term.title}</div><p class="small" style="margin:0 0 10px">${term.body}</p>${note}<div class="small" style="margin-top:8px"><strong class="k">Highlighted lines:</strong> ${activeHl.map(i=>i+1).join(', ')}</div>`;
   }
+  syncViewBarEl.addEventListener('click', e=>{
+    const b = e.target.closest('[data-sync-view]'); if(!b) return;
+    syncView = b.dataset.syncView; renderSync();
+  });
   syncAlgosEl.addEventListener('click', e=>{
     const b = e.target.closest('[data-sync-algo]'); if(!b) return;
     activeAlgo = syncData.find(a=>a.id===b.dataset.syncAlgo) || syncData[0]; activeTermIdx = 0; renderSync();
