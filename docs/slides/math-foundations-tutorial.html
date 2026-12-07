@@ -64,6 +64,10 @@
   .proof{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--acc2);
     border-radius:8px;padding:10px 16px;margin:6px 0 12px;font-size:14px;color:var(--code);line-height:1.55}
   .proof b{color:var(--acc2);text-transform:uppercase;letter-spacing:.4px;font-size:11.5px}
+  .swe-box{background:rgba(88,166,255,.08);border:1px solid rgba(88,166,255,.32);border-left:4px solid var(--acc);
+    border-radius:8px;padding:9px 15px;margin:6px 0 10px;font-size:13.5px;color:var(--code);line-height:1.5}
+  .swe-box b{color:var(--acc);text-transform:uppercase;letter-spacing:.4px;font-size:11.5px}
+  .swe-warn{color:var(--warn);font-weight:600}
   .eq{font-family:"SF Mono",Menlo,Consolas,monospace;color:var(--ink);font-size:13.5px}
   .src-strip{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:-8px 0 12px}
   .src-lbl{font-size:11px;text-transform:uppercase;letter-spacing:.4px;color:var(--dim)}
@@ -77,7 +81,7 @@
   .g{color:var(--acc2)} .w{color:var(--warn)} .k{color:var(--acc)} .p{color:var(--pink)} .d{color:var(--dim)} .mono{font-family:"SF Mono",Menlo,monospace}
   .small{font-size:13.5px;color:var(--dim)} .center{align-items:center;justify-content:center;text-align:center}
 
-  .roadmap{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;max-width:880px;margin:18px auto 0;text-align:left}
+  .roadmap{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;max-width:980px;margin:18px auto 0;text-align:left}
   .roadmap-item{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px;cursor:pointer;color:var(--ink);text-align:left}
   .roadmap-item:hover{border-color:var(--pink)}
   .roadmap-item .rm-k{font-size:11px;text-transform:uppercase;color:var(--pink);display:block}
@@ -161,12 +165,47 @@
   <h1>The Math Behind Splash</h1>
   <p class="sub">Derivations, numerical proofs, probability bounds &amp; scheduling laws driving Splash's Metal kernels and runtime engine.</p>
   <div class="roadmap">
-    <button type="button" class="roadmap-item" data-jump="1"><span class="rm-k">Slides 2&ndash;4</span><span class="rm-t">Roofline, GDN Online GD &amp; RoPE Orthogonal Proofs</span><span class="rm-s">Arithmetic intensity, delta-rule stability &amp; YaRN</span></button>
-    <button type="button" class="roadmap-item" data-jump="4"><span class="rm-k">Slides 5&ndash;6</span><span class="rm-t">Online Softmax Proof &amp; Quantization Numerical Analysis</span><span class="rm-s">Split-KV identity, SQNR = 6.02b+1.76 &amp; non-associativity</span></button>
-    <button type="button" class="roadmap-item" data-jump="6"><span class="rm-k">Slides 7&ndash;9</span><span class="rm-t">QSA, MoE Coupon-Collector, Rejection Sampling &amp; Waves</span><span class="rm-s">Probability proofs, &phi;&supmin;&sup1; stride &amp; Little's Law</span></button>
-    <button type="button" class="roadmap-item" data-jump="9"><span class="rm-k">Slides 10&ndash;11</span><span class="rm-t">Worked 2&times;2 Numerical Stepper &amp; Eq &harr; Metal Code Sync</span><span class="rm-s">Play with tiny matrices &amp; highlight live shader lines</span></button>
-    <button type="button" class="roadmap-item" data-jump="11"><span class="rm-k">Slides 12&ndash;14</span><span class="rm-t">Roofline, Softmax &amp; GDN Labs + Oracle Tests</span><span class="rm-s">Interactive ridge/coupon estimators &amp; fp64 test oracles</span></button>
+    <button type="button" class="roadmap-item" data-jump="1"><span class="rm-k">Slides 2&ndash;3</span><span class="rm-t">SWE Math Primer &amp; Qwen4 Tensor Shapes</span><span class="rm-s">Map symbols to C arrays, SwiGLU &amp; 60s kernel checklist</span></button>
+    <button type="button" class="roadmap-item" data-jump="3"><span class="rm-k">Slides 4&ndash;6</span><span class="rm-t">Roofline, GDN Online GD &amp; RoPE Orthogonal Proofs</span><span class="rm-s">Arithmetic intensity, delta-rule stability &amp; YaRN</span></button>
+    <button type="button" class="roadmap-item" data-jump="6"><span class="rm-k">Slides 7&ndash;8</span><span class="rm-t">Online Softmax Proof &amp; Quantization Numerical Analysis</span><span class="rm-s">Split-KV identity, SQNR &amp; IEEE-754 non-associativity</span></button>
+    <button type="button" class="roadmap-item" data-jump="8"><span class="rm-k">Slides 9&ndash;11</span><span class="rm-t">QSA, MoE Coupon-Collector, Rejection Sampling &amp; Waves</span><span class="rm-s">Probability proofs, &phi;&supmin;&sup1; stride &amp; Little's Law</span></button>
+    <button type="button" class="roadmap-item" data-jump="11"><span class="rm-k">Slides 12&ndash;13</span><span class="rm-t">Worked Steppers, bf16 Flip &amp; Eq &harr; Metal Sync</span><span class="rm-s">Play with tiny matrices, test bf16 drift &amp; highlight lines</span></button>
+    <button type="button" class="roadmap-item" data-jump="13"><span class="rm-k">Slides 14&ndash;16</span><span class="rm-t">Roofline, Softmax &amp; GDN Labs + Oracle Tests</span><span class="rm-s">Interactive estimators, test oracles &amp; SWE handoff</span></button>
   </div>
+</section>
+
+<!-- 02 SWE MATH PRIMER -->
+<section class="slide">
+  <h2>0A. Math-for-SWEs Primer: Symbols, Memory Layouts &amp; Systems Analogies</h2>
+  <p class="sub">Before reading differential equations or Metal shaders, translate every mathematical primitive into plain C/Metal arrays, loops, and invariants.</p>
+  <table>
+    <tr><th>Math Symbol</th><th>Code / Memory Layout Mental Model</th><th>Where Splash Uses It</th></tr>
+    <tr><td><span class="eq">x &isin; &Ropf;<sup>K</sup></span></td><td>Contiguous 1D array <code>bfloat[K]</code> or <code>float[K]</code> (<code>2K</code> / <code>4K</code> bytes)</td><td>Activation vector for one token row (<code>K = 2048</code> in Qwen4)</td></tr>
+    <tr><td><span class="eq">W &isin; &Ropf;<sup>N&times;K</sup></span></td><td>2D row-major weights <code>W[row * K + col]</code> packed quantized</td><td>Projection matrices streamed from DRAM/NVMe</td></tr>
+    <tr><td><span class="eq">&langle;a, b&rangle; = a<sup>T</sup>b</span></td><td><code>acc = 0; for(k=0..K-1) acc += a[k]*b[k];</code> (<code>O(K)</code>)</td><td>GEMV dot product, attention score <span class="eq">q&middot;k</span>, router logit</td></tr>
+    <tr><td><span class="eq">u v<sup>T</sup></span> (rank-1 outer)</td><td>2D grid <code>M[r][c] = u[r] * v[c]</code> built from two 1D vectors</td><td>GDN updates 128&times;128 state table in registers from <code>O(d)</code> inputs</td></tr>
+    <tr><td><span class="eq">&Vert;x&Vert;<sub>2</sub></span> (L2 norm)</td><td>Euclidean vector length <code>sqrt(&Sigma; x[i]&sup2;)</code></td><td>RMSNorm rescales activations by <code>&radic;H / &Vert;x&Vert;<sub>2</sub></code></td></tr>
+    <tr><td><span class="eq">a &odot; b</span> (Hadamard)</td><td>Elementwise SIMD multiply <code>out[i] = a[i] * b[i]</code></td><td>SwiGLU gating &amp; DFlash2 candidate edge scoring</td></tr>
+    <tr><td><span class="eq">&nabla;<sub>S</sub> &Lopf;</span> (gradient)</td><td>Matrix of slopes &ldquo;which way to nudge each cell to shrink error&rdquo;</td><td>Derives GDN's delta update from associative squared error</td></tr>
+    <tr><td><span class="eq">&rho;(A) &le; 1</span> (spectral)</td><td>Max amplification gain of iterating <code>S &larr; A&middot;S</code> thousands of times</td><td>Guarantees fp32 recurrent GDN state never overflows to <code>NaN/Inf</code></td></tr>
+  </table>
+  <div class="swe-box"><b>Back-of-the-Envelope SWE Performance Rule:</b> every dense projection of <span class="eq">M</span> token rows through <span class="eq">N&times;K</span> weights executes <span class="eq">2&middot;M&middot;N&middot;K</span> FLOPs and moves <span class="eq">&approx; M&middot;K&middot;2 + N&middot;K&middot;b<sub>w</sub></span> bytes. Step latency is <span class="eq">&approx; max(Bytes / DRAM_BW, FLOPs / GPU_Peak)</span> &mdash; always compute that ratio before tuning any kernel!</div>
+</section>
+
+<!-- 03 QWEN4 TENSOR SHAPES -->
+<section class="slide">
+  <h2>0B. One Qwen4 Token Pass: Tensor Shapes, SwiGLU &amp; 60s Kernel Checklist</h2>
+  <p class="sub">Follow the exact array dimensions <span class="eq">[batch M, hidden H]</span> across one transformer block so every downstream equation locks onto real buffer extents.</p>
+  <table>
+    <tr><th>Layer Stage</th><th>Tensor Shape Flow</th><th>Core Mathematical Law</th><th>Primary Bottleneck</th></tr>
+    <tr><td><b>1. Hyper RMSNorm</b></td><td><code>[M, 4, 2048] &rarr; [M, 8192]</code></td><td><span class="eq">y = (x / &radic;(mean(x&sup2;) + &epsilon;)) &odot; &gamma;</span></td><td>DRAM BW + strict left-to-right sum</td></tr>
+    <tr><td><b>2. GDN Delta Scan</b></td><td>State <span class="eq">S &isin; &Ropf;<sup>128&times;128</sup></span>/head</td><td><span class="eq">S<sub>t</sub> = d<sub>t</sub>S<sub>t&minus;1</sub> + &beta;<sub>t</sub>(v<sub>t</sub>&minus;d<sub>t</sub>S<sub>t&minus;1</sub>k<sub>t</sub>)k<sub>t</sub><sup>T</sup></span></td><td>Register occupancy + 8-lane XOR shuffle</td></tr>
+    <tr><td><b>3. RoPE + QSA Attn</b></td><td><code>[M, H, 128] &times; top-k KV</code></td><td><span class="eq">&langle;R(m)q, R(n)k&rangle;</span>, online <span class="eq">(m, &ell;, o)</span></td><td>Top-<code>k</code> block score + split-KV DRAM reads</td></tr>
+    <tr><td><b>4. MoE Router</b></td><td><code>[M, 2048] &times; [256, 2048]<sup>T</sup></code></td><td><span class="eq">TopK(softmax(X W<sub>r</sub><sup>T</sup>), 8)</span></td><td><span class="swe-warn">fp32 accuracy</span> (bf16 flips 12&ndash;15%!)</td></tr>
+    <tr><td><b>5. MoE SwiGLU FFN</b></td><td>8 routed + 1 shared expert</td><td><span class="eq">SiLU(xW<sub>g</sub>)&odot;(xW<sub>u</sub>)</span>, <span class="eq">SiLU(z)=z/(1+e<sup>&minus;z</sup>)</span></td><td>Expert DRAM/NVMe streaming + <code>ARC scan_</code></td></tr>
+    <tr><td><b>6. DFlash2 Verify</b></td><td><code>[K<sub>tree</sub>, V] &rarr; 1..&gamma;+1 toks</code></td><td><span class="eq">a(x)=min(1, p(x)/q(x))</span> + residual <span class="eq">p<sub>res</sub></span></td><td>Small-batch verify GEMM (<span class="eq">M = K<sub>tree</sub></span>)</td></tr>
+  </table>
+  <div class="swe-box"><b>How to Read Any Splash Kernel in 60 Seconds (4-Question Checklist):</b> (<b>1</b>) What are <span class="eq">M, N, K</span> on DRAM? (<b>2</b>) Is <span class="eq">M=1</span> (weight-byte bound) or <span class="eq">M&ge;32</span> (compute/tile-reuse bound)? (<b>3</b>) Which loop is the reduction axis (<span class="eq">K</span>, softmax pages, or experts) and could parallel reordering change its float rounding? (<b>4</b>) What fits in 32 KiB Threadgroup Memory vs registers?</div>
 </section>
 
 <!-- 02 ROOFLINE DERIVATION -->
@@ -181,6 +220,7 @@
       <li><b>Chunked Prefill / Large-M Limit (<span class="eq">M &Gt; 1</span>):</b> dividing numerator &amp; denominator by <span class="eq">NK</span> gives <span class="eq">I &approx; 2M / (b<sub>w</sub> + b<sub>x</sub>(M/N))</span>, climbing linearly with <span class="eq">M</span> until passing <span class="eq">I<sup>*</sup></span> around <span class="eq">M &approx; 32&ndash;64</span> where compute &amp; int8 <code>matmul2d</code> take over!</li>
     </ol>
   </div>
+  <div class="swe-box"><b>SWE Analogy &amp; What Breaks:</b> tuning ALU instructions at <span class="eq">M=1</span> is like optimizing JSON formatting while blocked on a 10 ms database RPC &mdash; DRAM weight bytes dominate 100%. <span class="swe-warn">What breaks:</span> dispatching an 8-row staged TGM GEMM at <span class="eq">M=1</span> pays shared-memory barriers and zero-padded math while reading the exact same weight bytes!</div>
 </section>
 
 <!-- 03 GDN ONLINE GRADIENT DESCENT -->
@@ -198,6 +238,7 @@
       <li><b>Spectral Stability Condition:</b> after RMS-normalizing <span class="eq">&Vert;k<sub>t</sub>&Vert;<sub>2</sub> = 1</span>, matrix <span class="eq">(I &minus; &beta;<sub>t</sub> k<sub>t</sub> k<sub>t</sub><sup>T</sup>)</span> has eigenvalue <span class="eq">1&minus;&beta;<sub>t</sub></span> along <span class="eq">k<sub>t</sub></span> and <span class="eq">1</span> orthogonal to <span class="eq">k<sub>t</sub></span>. Choosing <span class="eq">&beta;<sub>t</sub> = &sigma;(&middot;) &isin; (0,1)</span> and <span class="eq">d<sub>t</sub> &isin; (0,1]</span> keeps spectral radius <span class="eq">&rho; &le; 1</span> so recurrent fp32 state never explodes over 60K+ tokens, in <b>O(d<sup>2</sup>)</b> memory!</li>
     </ol>
   </div>
+  <div class="swe-box"><b>SWE Analogy &amp; What Breaks:</b> treat <span class="eq">S<sub>t</sub></span> as a fixed-size 128&times;128 &ldquo;fuzzy hash map&rdquo; cached in registers: every token runs <em>decay stale entries &rarr; lookup prediction &rarr; write back residual patch</em> in constant RAM regardless of context length. <span class="swe-warn">What breaks:</span> dropping <span class="eq">&Vert;k<sub>t</sub>&Vert;<sub>2</sub>=1</span> normalization or allowing <span class="eq">&beta;<sub>t</sub> &gt; 2</span> flips eigenvalues outside <span class="eq">[&minus;1, 1]</span>, triggering exponential <code>NaN/Inf</code> blowup.</div>
 </section>
 
 <!-- 04 ROPE ORTHOGONALITY & YARN -->
@@ -211,6 +252,7 @@
   <span class="eq">&langle;R(m)q, R(n)k&rangle; = q<sup>T</sup> R(m)<sup>T</sup> R(n) k = q<sup>T</sup> R(n &minus; m) k</span>.<br>
   <b>Why Splash stores tables &amp; applies YaRN <code>target_scale</code>:</b> long contexts (60K&ndash;262K) inflate softmax entropy; scaling rotated query/key components by attention temperature factor <span class="eq">&radic;t<sub>attn</sub> = target_scale</span> preserves entropy across extrapolation without touching unrotated dimensions, while multimodal models generalize <span class="eq">m</span> cleanly across 3D coordinates <span class="eq">(t, h, w)</span>.
   </div>
+  <div class="swe-box"><b>SWE Analogy &amp; What Breaks:</b> think of every 2D feature pair as an analog clock hand rotating at frequency <span class="eq">&theta;<sub>j</sub></span> per token index &mdash; dot products only measure the relative angle <span class="eq">(n&minus;m)&theta;<sub>j</sub></span> with zero learned positional embedding weights! <span class="swe-warn">What breaks:</span> stretching contexts past training length without YaRN's <span class="eq">target_scale</span> flattens attention softmax weights into near-uniform noise.</div>
 </section>
 
 <!-- 05 ONLINE SOFTMAX PROOF -->
@@ -224,6 +266,7 @@
     <span class="eq">&ell;<sub>A&cup;B</sub> = &alpha;<sub>A</sub>&ell;<sub>A</sub> + &alpha;<sub>B</sub>&ell;<sub>B</sub> = &Sigma;<sub>i&isin;A&cup;B</sub> e<sup>s<sub>i</sub>&minus;m</sup>, &nbsp;&nbsp; o<sub>A&cup;B</sub> = &alpha;<sub>A</sub>o<sub>A</sub> + &alpha;<sub>B</sub>o<sub>B</sub></span>.<br>
     Finally <span class="eq">O = o<sub>total</sub> / &ell;<sub>total</sub></span> cancels <span class="eq">e<sup>&minus;m</sup></span> identically! And inside <code>paged_attention_tile.h</code>, whenever a new KV page satisfies <span class="eq">m<sub>page</sub> &le; m<sub>prev</sub></span>, we have <span class="eq">&alpha; = e<sup>0</sup> = 1</span> &mdash; so skipping the entire <span class="eq">o *= &alpha;</span> loop incurs <b>zero mathematical approximation</b>!
   </div>
+  <div class="swe-box"><b>SWE Analogy &amp; What Breaks:</b> online softmax is identical to streaming MapReduce (like Welford's one-pass variance): storing running <code>max</code> keeps <span class="eq">e<sup>x</sup></span> safe from overflowing fp32 above <span class="eq">x &approx; 88.7</span> while letting independent GPU cores scan shards in parallel. <span class="swe-warn">What breaks:</span> accumulating split outputs out of fixed index order changes float rounding just enough to cause spurious token rejections during tree verify!</div>
 </section>
 
 <!-- 06 QUANTIZATION & NUMERICAL ANALYSIS -->
@@ -245,6 +288,7 @@
       Measured on real 35B MoE rows (<code>shared/moe.metal</code>): computing top-8 router scores in <code>bf16</code> flips winner sets on <b>12&ndash;15% of rows</b> vs fp64, whereas <code>fp32</code> drops flips to <b>&le;0.0024%</b> &mdash; and <code>#pragma clang fp reassociate(off)</code> guarantees split chunks match tile-for-tile!</div>
     </div>
   </div>
+  <div class="swe-box"><b>SWE Analogy &amp; What Breaks:</b> factoring out <span class="eq">z<sub>w</sub> &Sigma;q<sub>x</sub></span> is classic compiler loop-invariant code motion (hoisting bias out of 4K+ column loops), while <code>fp reassociate(off)</code> acts like locking evaluation order in financial sums because floats round after every add. <span class="swe-warn">What breaks:</span> running MoE top-8 routing in <code>bf16</code> flips selected experts on <b>12&ndash;15% of rows</b>! (Try it live on Slide 12 Tab 4.)</div>
 </section>
 
 <!-- 07 SPARSE ATTENTION & COUPON COLLECTOR -->
@@ -260,6 +304,7 @@
     <li><b>Short Chunk (<code>M = 150</code>):</b> <span class="eq">1 &minus; 0.96875<sup>150</sup> &approx; <b>99.1%</b></span> of all 256 experts streamed in one sweep!</li>
   </ul>
   That single exponential law explains why <code>8,192</code>-token prefill hits nearly every expert (~22.6 GiB streamed per chunk) AND why <code>SlotRecycler::scan_</code> must isolate prefill sweeps from ARC's decode set!</div>
+  <div class="swe-box"><b>SWE Analogy &amp; What Breaks:</b> QSA acts like a 2-tier database index (coarse bf16 zone-map scan &rarr; fetch only hot 32-token pages), while <code>SlotRecycler::scan_</code> mirrors PostgreSQL's ring-buffer / Linux page-cache sequential scan guard. <span class="swe-warn">What breaks:</span> without <code>scan_</code>, a 150-token prompt touches 99% of experts and evicts the entire hot decode working set on SSD-tiered Macs.</div>
 </section>
 
 <!-- 08 REJECTION SAMPLING PROOF -->
@@ -271,6 +316,7 @@
   <span class="eq">P(output = x) = q(x)&middot;min(1, p(x)/q(x)) + (1 &minus; &beta;)&middot;[max(0, p(x)&minus;q(x)) / (1 &minus; &beta;)]</span><br>
   <span class="eq">= min(q(x), p(x)) + max(0, p(x)&minus;q(x)) = p(x) &nbsp;&#9745;</span> (exact lossless equivalence to pure target sampling!).<br><br>
   <b>Expected Tokens Emitted (Tree Depth <span class="eq">&gamma;</span>, Step Accept <span class="eq">&alpha;</span>):</b> <span class="eq">E[L] = (1 &minus; &alpha;<sup>&gamma;+1</sup>) / (1 &minus; &alpha;)</span> (+1 free target token when all <span class="eq">&gamma;</span> accept). At <span class="eq">&alpha; = 0.72, &gamma; = 4</span>, <span class="eq">E[L] &approx; 2.81</span> tokens/cycle!</div>
+  <div class="swe-box"><b>SWE Analogy &amp; What Breaks:</b> think of speculative decoding like CPU branch prediction: predicting <span class="eq">&gamma;</span> tokens and validating all of them in a single <span class="eq">M=K<sub>tree</sub></span> pass pays ~1&times; DRAM bandwidth to emit ~2.8&times; tokens. <span class="swe-warn">What breaks:</span> sampling naively on rejection instead of using the normalized residual <span class="eq">p<sub>res</sub>(x)</span> silently degrades output quality away from the true target model.</div>
 </section>
 
 <!-- 09 WAVES, GOLDEN RATIO & LITTLE'S LAW -->
@@ -295,6 +341,7 @@
       </ul></div>
     </div>
   </div>
+  <div class="swe-box"><b>SWE Analogy &amp; What Breaks:</b> Wave Ceiling is fork-join worker quantization (17 jobs across 16 workers = 2 full rounds); Golden-Ratio stride mirrors randomized shard probing so all cores don't hammer DRAM row 0 at once; Little's Law sizes your async NVMe read pool. <span class="swe-warn">What breaks:</span> linear <span class="eq">0,1,2...</span> stepping stalls memory controllers on aligned expert strides, and undersizing prefill reader queue depth starves SSD streaming.</div>
 </section>
 
 <!-- 10 LAB 1: WORKED 2x2 NUMERICAL STEPPER -->
@@ -305,6 +352,7 @@
     <button type="button" class="tab-btn active" id="num-tab-gdn" data-num-tab="gdn" aria-selected="true">1. GDN 2&times;2 Matrix Step</button>
     <button type="button" class="tab-btn" id="num-tab-int8" data-num-tab="int8" aria-selected="false">2. INT8 4-Elem Affine Dot</button>
     <button type="button" class="tab-btn" id="num-tab-rope" data-num-tab="rope" aria-selected="false">3. RoPE 2&times;2 Relative Check</button>
+    <button type="button" class="tab-btn" id="num-tab-fp" data-num-tab="fp" aria-selected="false">4. IEEE-754 Order &amp; bf16 Flip</button>
   </div>
 
   <div class="lab-card tab-panel active" id="num-panel-gdn">
@@ -341,6 +389,16 @@
     <p class="small">For 2D feature pair <span class="eq">q = [1.2, &minus;0.4]</span>, <span class="eq">k = [0.7, 0.9]</span> with frequency <span class="eq">&theta; = 0.25 rad</span>, verify translation invariance <span class="eq">&langle;R(m&theta;)q, R(n&theta;)k&rangle; == &langle;R((m+&Delta;)&theta;)q, R((n+&Delta;)&theta;)k&rangle; == q<sup>T</sup>R((n&minus;m)&theta;)k</span>.</p>
     <div class="metric-row" id="num-rope-metrics"></div>
     <div class="lab-output" id="num-rope-out"></div>
+  </div>
+
+  <div class="lab-card tab-panel" id="num-panel-fp">
+    <div class="lab-controls">
+      <label>Outlier magnitude C: <input type="range" id="num-fpc" min="16" max="256" step="16" value="128"> <span class="mono" id="num-fpcv">128</span></label>
+      <label>True router margin &Delta;: <input type="range" id="num-fpm" min="0.002" max="0.060" step="0.002" value="0.012"> <span class="mono" id="num-fpmv">0.012</span></label>
+    </div>
+    <p class="small">Simulate scoring Expert A (true score <span class="eq">0.500 + &Delta;</span>) vs Expert B (<span class="eq">0.500</span>) in the presence of large canceling partial terms <span class="eq">[+C, +0.25+&Delta;/2, +0.10, +0.05, &minus;C, +0.05, +0.03, +0.02+&Delta;/2]</span> under exact IEEE-754 <code>bf16</code> vs <code>fp32</code>.</p>
+    <div class="metric-row" id="num-fp-metrics"></div>
+    <div class="lab-output" id="num-fp-out"></div>
   </div>
 </section>
 
@@ -433,6 +491,7 @@
 /Users/mymac/splash/qwen4-option27/build/engine-tests/engine \
   --gtest_filter="*Gdn*:*Rope*:*Flash*:*Qwen4*"</pre>
   <p class="small" style="margin-top:14px">Back to <a href="index.html" style="color:var(--acc)">Interactive Tutorial Hub</a> &middot; <a href="kernel-optimizations.html" style="color:var(--acc)">Master 54-Slide Deck</a> &middot; <a href="metal-kernel-workshop.html" style="color:var(--acc)">Workshop 01 (Write a Metal Kernel)</a></p>
+  <div class="swe-box" style="margin-top:12px"><b>Ready for the Code? Recommended SWE Handoff:</b> open <a href="metal-kernel-workshop.html" style="color:var(--acc)">Workshop 01 (Write Your First Metal Kernel)</a> next to see how dual-side ABI structs, <code>CommandGraph::add</code> bounds checks, and fp64 oracles enforce these math invariants &mdash; or browse <a href="kernel-optimizations.html#4" style="color:var(--acc)">Slides 4&ndash;7 of the Master Deck</a> for the 5-layer engine architecture.</div>
 </section>
 
 </main>
@@ -450,7 +509,7 @@
   const tocBtn = document.getElementById('toc-btn'), codeBtn = document.getElementById('code-btn'), modeBtn = document.getElementById('mode-btn'), themeBtn = document.getElementById('theme-btn');
   const tocDialog = document.getElementById('toc-dialog'), tocList = document.getElementById('toc-list'), tocFilter = document.getElementById('toc-filter');
   const pill = document.getElementById('chapter-pill'), liveStatus = document.getElementById('live-status');
-  const chapters = [[0,'Roofline, GDN & RoPE'],[4,'Softmax & Quantization Math'],[6,'Probability & Scheduling Laws'],[9,'Worked Numbers & Eq↔Code'],[11,'Roofline, Softmax & Oracles']];
+  const chapters = [[0,'SWE Math Primer & Shapes'],[3,'Roofline, GDN & RoPE'],[6,'Softmax & Quantization Math'],[8,'Probability & Scheduling Laws'],[11,'Worked Numbers & Eq↔Code'],[13,'Roofline, Softmax & Oracles']];
   let current = 0;
 
   function chapterFor(i){ let c = chapters[0][1]; for(const [s,l] of chapters) if(i>=s) c=l; return c; }
@@ -614,6 +673,44 @@
   }
   [numRm,numRn,numRshift].forEach(el=>el.addEventListener('input', updateNumRope));
   updateNumRope();
+
+  const f32Buf = new ArrayBuffer(4), f32View = new Float32Array(f32Buf), u32View = new Uint32Array(f32Buf);
+  function toBf16(x){
+    f32View[0] = x;
+    let b = u32View[0];
+    if((b & 0x7FFFFFFF) <= 0x7F800000){ b += 0x7FFF + ((b >>> 16) & 1); }
+    u32View[0] = (b & 0xFFFF0000) >>> 0;
+    return f32View[0];
+  }
+  function sumSeq(arr, q){ let a = 0; for(const v of arr) a = q(a + q(v)); return a; }
+  function sumChunked(arr, q){
+    let p0 = 0, p1 = 0;
+    for(let i = 0; i < arr.length; i += 2){ p0 = q(p0 + q(arr[i])); p1 = q(p1 + q(arr[i+1])); }
+    return q(p0 + p1);
+  }
+  const numFpc = document.getElementById('num-fpc'), numFpcv = document.getElementById('num-fpcv');
+  const numFpm = document.getElementById('num-fpm'), numFpmv = document.getElementById('num-fpmv');
+  const numFpMetrics = document.getElementById('num-fp-metrics'), numFpOut = document.getElementById('num-fp-out');
+  function updateNumFp(){
+    const C = parseFloat(numFpc.value), margin = parseFloat(numFpm.value);
+    numFpcv.textContent = C.toFixed(0); numFpmv.textContent = margin.toFixed(3);
+    const termA = [C, 0.25 + margin/2, 0.10, 0.05, -C, 0.05, 0.03, 0.02 + margin/2];
+    const termB = [C, 0.25, 0.10, 0.05, -C, 0.05, 0.03, 0.02];
+    const exA = termA.reduce((a,b)=>a+b, 0), exB = termB.reduce((a,b)=>a+b, 0);
+    const f32A = sumSeq(termA, Math.fround), f32B = sumSeq(termB, Math.fround), f32ChA = sumChunked(termA, Math.fround);
+    const bfA = sumSeq(termA, toBf16), bfB = sumSeq(termB, toBf16), bfChA = sumChunked(termA, toBf16);
+    const winEx = exA >= exB ? 'Expert A' : 'Expert B';
+    const winF32 = f32A >= f32B ? 'Expert A' : 'Expert B';
+    const winBf = bfA >= bfB ? 'Expert A' : 'Expert B';
+    const bfTieOrFlip = bfA <= bfB;
+    numFpMetrics.innerHTML =
+      `<div class="metric-box"><span class="ml">Exact fp64 Winner</span><span class="mv">${winEx} (${exA.toFixed(3)} vs ${exB.toFixed(3)})</span></div>` +
+      `<div class="metric-box"><span class="ml">fp32 Winner (Seq / Chunk)</span><span class="mv">${winF32} (${f32A.toFixed(3)} / ${f32ChA.toFixed(3)})</span></div>` +
+      `<div class="metric-box"><span class="ml">bf16 Winner (Seq / Chunk)</span><span class="mv" style="color:${bfTieOrFlip?'var(--warn)':'var(--acc2)'}">${winBf} (${bfA.toFixed(3)} / ${bfChA.toFixed(3)})</span></div>`;
+    numFpOut.innerHTML = `<strong class="${bfTieOrFlip?'w':'g'}">${bfTieOrFlip ? 'bf16 LOSES or TIES the true winner! ' : 'Increase C or lower Δ to trigger a flip: '}bf16 seq A=${bfA.toFixed(4)} vs B=${bfB.toFixed(4)} (chunked A=${bfChA.toFixed(4)}).</strong><br><span class="small">Why? Adding <span class="mono">+0.25</span> to <span class="mono">C=${C}</span> in <code>bf16</code> (only 7 mantissa bits!) rounds small logits straight away &mdash; swapping sequential vs chunked order even changes the total (<span class="mono">${bfA.toFixed(4)}</span> vs <span class="mono">${bfChA.toFixed(4)}</span>)! Staying in <code>fp32</code> with <code>#pragma clang fp reassociate(off)</code> preserves margin &amp; bit-exactness.</span>`;
+  }
+  [numFpc,numFpm].forEach(el=>el.addEventListener('input', updateNumFp));
+  updateNumFp();
 
   // Lab 2: Equation <-> Metal Code Synchronizer
   const syncData = [

@@ -22,11 +22,12 @@ These documents run from using Splash to working on it:
   expert and KV memory split, Pi and OpenCode defaults, and performance logs.
 - [Interactive Tutorials Hub](slides/index.html): math-first self-contained
   browser decks with live simulators:
-  - [Math Behind Splash: Proofs, Worked Numbers &amp; Eq &harr; Code](slides/math-foundations-tutorial.html):
-    14-slide math-first starting point deriving Roofline intensity, GDN online GD,
-    RoPE orthogonality, Split-KV online softmax, MoE coupon-collector bounds,
-    speculative rejection sampling, and wave/Little's Law scheduling + 4 labs
-    (including 2&times;2 numerical stepper and live Equation &harr; Metal Code synchronizer).
+  - [Math Behind Splash: SWE Primer, Proofs &amp; Eq &harr; Code](slides/math-foundations-tutorial.html):
+    16-slide math-first starting point for software engineers: symbol-to-array
+    primer, Qwen4 tensor-shape ledger, per-topic systems analogies &amp; failure modes,
+    Roofline/GDN/RoPE/Split-KV/MoE/rejection/wave derivations + 4 labs (2&times;2 &amp;
+    bf16 router-flip stepper, live Equation &harr; Metal Code synchronizer,
+    Roofline/Coupon, Split-KV/GDN stability).
   - [Metal Kernel Optimizations &amp; Architecture Tutorial](slides/kernel-optimizations.html):
     54-slide deck &amp; searchable 31-file codebase directory covering Splash's
     5-layer stack, Metal register/INT8/MoE/GDN/QSA kernels, Option 27 Passes 1–3,

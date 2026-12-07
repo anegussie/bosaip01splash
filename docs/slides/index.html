@@ -71,11 +71,12 @@
   <section class="grid" aria-label="Tutorial decks">
     <article class="card">
       <div>
-        <div class="card-k">Step 01 &middot; Start Here (Math First) &middot; 14 Slides</div>
-        <h2>Math Behind Splash: Proofs, Worked Numbers &amp; Eq &harr; Code</h2>
-        <p>Start with the math before reading kernels: Roofline intensity, GDN online GD, RoPE orthogonality, exact Split-KV softmax merge, worked 2&times;2 numerical steppers, live Equation &harr; Metal synchronizer, and Hide/Show Code mode.</p>
+        <div class="card-k">Step 01 &middot; Start Here (Math First) &middot; 16 Slides</div>
+        <h2>Math Behind Splash: SWE Primer, Proofs &amp; Eq &harr; Code</h2>
+        <p>Built for software engineers: translate symbols into C arrays and Qwen4 tensor shapes first, read systems analogies &amp; &ldquo;what breaks&rdquo; notes on every topic, test 2&times;2 GDN / bf16 router-flip math live, and sync equations to Metal code.</p>
         <div class="badges">
-          <span class="badge lab">Lab: 2&times;2 Numerical Stepper</span>
+          <span class="badge">SWE Math Primer</span>
+          <span class="badge lab">Lab: 2&times;2 &amp; bf16 Flip</span>
           <span class="badge lab">Lab: Equation &harr; Code Sync</span>
           <span class="badge lab">Lab: Roofline &amp; Coupon</span>
           <span class="badge lab">Lab: Softmax &amp; GDN Proof</span>
@@ -156,7 +157,7 @@
   <section class="order-box">
     <h2>Recommended Math-First Reading Order (100% Offline / <code>file://</code> Safe)</h2>
     <ol>
-      <li><b>Start with the Math &amp; Worked Examples:</b> open <b>Step 01 &mdash; Math Foundations</b> (<a href="math-foundations-tutorial.html" style="color:var(--acc)">math-foundations-tutorial.html</a>) for pure derivations, then step through <b>Slide 10</b> (2&times;2 GDN, 4-element INT8 &amp; RoPE numeric checks) and <b>Slide 11</b> (clickable Equation &harr; Metal Code synchronizer). Press <kbd>C</kbd> anytime to hide code and focus strictly on math.</li>
+      <li><b>Start with the Math &amp; SWE Primer:</b> open <b>Step 01 &mdash; Math Foundations</b> (<a href="math-foundations-tutorial.html" style="color:var(--acc)">math-foundations-tutorial.html</a>) for the symbol-to-array cheat sheet &amp; Qwen4 tensor shapes (<b>Slides 2&ndash;3</b>), systems analogies &amp; failure modes (<b>Slides 4&ndash;11</b>), worked steppers + bf16 flip demo (<b>Slide 12</b>), and Equation &harr; Metal Code sync (<b>Slide 13</b>). Press <kbd>C</kbd> anytime to hide code.</li>
       <li><b>Build Architecture &amp; Quantization Intuition:</b> scan <a href="kernel-optimizations.html#4" style="color:var(--acc)">Step 02 &mdash; Master Deck (Slides 4&ndash;12)</a> for the 5-layer stack &amp; Qwen4 layer flow, then <b>Step 03</b> (<a href="quantization-and-roofline-tutorial.html" style="color:var(--acc)">quantization-and-roofline-tutorial.html</a>) for bit-level dequantization and bandwidth bounds.</li>
       <li><b>Map Equations to Production Kernels &amp; Systems:</b> follow <b>Step 04</b> (<a href="metal-kernel-workshop.html" style="color:var(--acc)">metal-kernel-workshop.html</a>) for ABI + Metal SIMD + C++ ops, and <b>Step 05</b> (<a href="speculative-and-memory-tutorial.html" style="color:var(--acc)">speculative-and-memory-tutorial.html</a>) for speculative tree verification and ARC memory management.</li>
     </ol>
