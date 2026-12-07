@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Splash - Interactive Kernel &amp; Architecture Tutorials</title>
 <style>
   :root{
@@ -26,6 +26,7 @@
   html[data-theme="light"] .topbar{background:rgba(255,255,255,.94)}
   .brand{display:flex;align-items:center;gap:10px}
   .brand-title{font-size:15px;font-weight:650}
+  .top-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
   .pill{display:inline-flex;align-items:center;background:var(--panel);border:1px solid var(--line);
     border-radius:999px;padding:2px 10px;font-size:12px;color:var(--acc)}
   .btn{appearance:none;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;
@@ -34,8 +35,8 @@
   .btn:focus-visible,a:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
   kbd{background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:1px 5px;font:11px/1.2 "SF Mono",Menlo,monospace;color:var(--dim)}
   main{max-width:1120px;margin:0 auto;padding:36px 24px 64px}
-  h1{font-size:38px;margin:0 0 8px}
-  .sub{color:var(--dim);font-size:18px;margin:0 0 28px}
+  h1{font-size:clamp(1.55rem,1.15rem + 1.8vw,2.375rem);margin:0 0 8px}
+  .sub{color:var(--dim);font-size:clamp(0.95rem,0.88rem + 0.4vw,1.125rem);margin:0 0 28px}
   .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin:18px 0 32px}
   .card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:20px;display:flex;flex-direction:column;justify-content:space-between;gap:14px}
   .card.featured{grid-column:1 / -1;border-color:rgba(88,166,255,.45);background:linear-gradient(135deg,var(--surface),rgba(88,166,255,.06))}
@@ -121,7 +122,29 @@
   .kbd-body table{width:100%;border-collapse:collapse}
   .kbd-body td{padding:7px 8px;border-bottom:1px solid var(--line);font-size:13.5px}
   footer{border-top:1px solid var(--line);padding:18px 24px;text-align:center;color:var(--dim);font-size:13px}
+  html{scroll-padding-top:64px}
+  body{overflow-wrap:break-word}
+  :where(a,code){overflow-wrap:anywhere}
+  h1,h2,h3{text-wrap:balance}
+  p,li{text-wrap:pretty}
   @media (max-width:920px){.grid,.search-results,.tracks-grid,.glossary-grid,.trace-meta,.sitemap-list,.docs-grid{grid-template-columns:1fr}}
+  @media (max-width:720px){
+    .topbar{height:auto;min-height:52px;flex-wrap:wrap;gap:8px;padding:max(8px,env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px)) 8px max(12px,env(safe-area-inset-left,0px))}
+    .topbar .pill,kbd,#kbd-btn{display:none}
+    .top-actions{gap:6px;width:100%;justify-content:space-between}
+    main{padding:20px max(14px,env(safe-area-inset-right,0px)) max(48px,env(safe-area-inset-bottom,0px)) max(14px,env(safe-area-inset-left,0px))}
+    .hub-search-input,.mastery-info,.glossary-filter{min-width:0;width:100%;max-width:none}
+    .card,.hub-search-wrap,.trace-box,.playlists-box,.glossary-box,.sitemap-box,.docs-box,.order-box{padding:14px}
+    .sr-item{flex-wrap:wrap}
+    .sr-title{white-space:normal}
+    dialog.kbd-dialog{width:min(96vw,620px);max-height:88dvh}
+    footer{padding:16px max(14px,env(safe-area-inset-right,0px)) max(18px,env(safe-area-inset-bottom,0px)) max(14px,env(safe-area-inset-left,0px))}
+  }
+  @media (pointer:coarse){
+    kbd{display:none}
+    .btn,.trace-btn,.stop-link,.sr-item,.sm-tab,.hub-search-input,.glossary-filter{min-height:44px}
+    .stop-link,.sm-tab{display:inline-flex;align-items:center}
+  }
   @media (prefers-reduced-motion:reduce){*{transition:none!important}}
   @media print{
     :root,html[data-theme="light"]{--bg:#ffffff;--surface:#ffffff;--panel:#f6f8fa;--ink:#1f2328;--dim:#57606a;--acc:#0969da;--acc2:#1a7f37;--warn:#9a6700;--pink:#bf3989;--code:#24292f;--line:#d0d7de}
@@ -137,7 +160,7 @@
     <span class="brand-title">Splash Engineering Tutorials</span>
     <span class="pill">Apple Silicon &middot; Metal &amp; Engine Internals</span>
   </div>
-  <div style="display:flex;gap:8px;align-items:center">
+  <div class="top-actions">
     <a class="btn resume" href="all.html">All-in-One Reader (1 Tab) &rarr;</a>
     <button type="button" class="btn" id="reset-prog-btn" style="display:none">Reset Progress</button>
     <button type="button" class="btn" id="theme-btn" aria-label="Switch to light theme">Light <kbd>L</kbd></button>

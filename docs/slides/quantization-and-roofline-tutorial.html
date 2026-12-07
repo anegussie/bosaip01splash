@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Splash - Quantization Formats &amp; In-Register Decode Tutorial</title>
 <style>
   :root{
@@ -142,6 +142,48 @@
   details.contract-box summary{cursor:pointer;font-weight:600;color:var(--acc);font-size:13.5px}
   details.contract-box[open] summary{margin-bottom:8px}
   details.contract-box pre{font-size:12px;background:var(--bg)}
+  html{scroll-padding-top:calc(56px + env(safe-area-inset-top,0px));scroll-padding-bottom:calc(64px + env(safe-area-inset-bottom,0px))}
+  body{overflow-wrap:break-word}
+  :where(a,code){overflow-wrap:anywhere} pre code{overflow-wrap:normal}
+  h1,h2,h3{text-wrap:balance} p,li{text-wrap:pretty}
+  pre,.svg-box{max-width:100%}
+  pre{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  .navfoot{padding-bottom:max(10px,env(safe-area-inset-bottom,0px));padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+  @media (max-width:720px){
+    html,body:not(.reading-mode){height:100%;height:100dvh}
+    body:not(.reading-mode){display:flex;flex-direction:column;overflow:hidden}
+    body:not(.reading-mode) .topbar{position:relative;flex-shrink:0}
+    body:not(.reading-mode) .deck{flex:1;min-height:0;height:auto;width:100%;padding-top:0;overflow:hidden}
+    body:not(.reading-mode) .slide{height:100%;padding:14px max(14px,env(safe-area-inset-right,0px)) calc(74px + env(safe-area-inset-bottom,0px)) max(14px,env(safe-area-inset-left,0px));overflow-y:auto;-webkit-overflow-scrolling:touch}
+    body.reading-mode .topbar{position:sticky;top:0}
+    body.reading-mode .deck{padding:14px max(10px,env(safe-area-inset-right,0px)) calc(78px + env(safe-area-inset-bottom,0px)) max(10px,env(safe-area-inset-left,0px))}
+    body.reading-mode .slide{padding:18px 14px;margin-bottom:16px}
+    .topbar{height:auto;min-height:46px;flex-wrap:wrap;gap:6px;padding:max(6px,env(safe-area-inset-top,0px)) max(10px,env(safe-area-inset-right,0px)) 6px max(10px,env(safe-area-inset-left,0px))}
+    .topbar .pill,.brand-title,kbd,#kbd-btn,#keys-btn{display:none}
+    .top-actions{flex-wrap:wrap;gap:5px;width:100%;justify-content:space-between}
+    .top-actions .btn{padding:5px 8px;font-size:12px}
+    h1{font-size:clamp(1.45rem,1.1rem + 2.2vw,2rem)}
+    h2{font-size:clamp(1.15rem,0.95rem + 1.2vw,1.45rem);margin-bottom:10px}
+    h3{font-size:1rem}
+    .sub{font-size:0.95rem;margin-bottom:12px}
+    table{display:block;overflow-x:auto;max-width:100%;-webkit-overflow-scrolling:touch}
+    th,td{font-size:12.5px;padding:6px 8px}
+    pre{font-size:12px;padding:10px 12px}
+    .lab-controls{gap:8px}
+    .lab-controls label,.ctl-row{flex-wrap:wrap;min-width:0;width:100%}
+    .ctl-row label{min-width:0}
+    .lab-controls input[type="range"],.ctl-row input[type="range"]{flex:1;min-width:120px;max-width:100%}
+    .lab-controls select{max-width:100%}
+    .simd-grid,.walk-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+    .num-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .panel,.lab-card,.math-box,.swe-box,.proof{padding:10px 12px}
+    dialog.toc-dialog,dialog.kbd-dialog{width:min(96vw,700px);max-height:88dvh}
+  }
+  @media (pointer:coarse){
+    kbd{display:none}
+    .btn,.mq-btn,.quiz-opt,.toc-link,.roadmap-item,select,input[type="search"]{min-height:44px}
+    .top-actions .btn{min-height:38px}
+  }
   @media print{
     :root,html[data-theme="light"]{--bg:#ffffff;--surface:#ffffff;--panel:#f6f8fa;--ink:#1f2328;--dim:#57606a;--acc:#0969da;--acc2:#1a7f37;--warn:#9a6700;--pink:#bf3989;--code:#24292f;--line:#d0d7de}
     html,body{height:auto!important;overflow:visible!important;background:#fff!important;color:#1f2328!important}
@@ -777,6 +819,21 @@ struct SafetensorsSource { const SourceTensor *codes = nullptr, *scales = nullpt
   const h = parseInt(location.hash.slice(1),10); show(Number.isNaN(h)?0:h-1);
   addEventListener('hashchange', ()=>{ const nh = parseInt(location.hash.slice(1),10); if(!Number.isNaN(nh) && nh-1!==current) show(nh-1); });
   addEventListener('storage', e=>{ if(e.key==='splash-deck-theme') applyTheme(e.newValue==='light'?'light':'dark'); });
+  let touchX = null, touchY = null;
+  document.addEventListener('touchstart', e => {
+    if (e.touches.length !== 1 || document.body.classList.contains('reading-mode') || document.querySelector('dialog[open]')) { touchX = null; return; }
+    if (e.target.closest('pre, table, input, select, textarea, .dir-table-wrap, .svg-box')) { touchX = null; return; }
+    touchX = e.touches[0].clientX;
+    touchY = e.touches[0].clientY;
+  }, { passive: true });
+  document.addEventListener('touchend', e => {
+    if (touchX === null || !e.changedTouches.length) return;
+    const dx = e.changedTouches[0].clientX - touchX;
+    const dy = e.changedTouches[0].clientY - touchY;
+    touchX = touchY = null;
+    if (Math.abs(dx) >= 56 && Math.abs(dx) > Math.abs(dy) * 1.4) show(current + (dx < 0 ? 1 : -1), true);
+  }, { passive: true });
+  document.addEventListener('touchcancel', () => { touchX = touchY = null; }, { passive: true });
 })();
 </script>
 </body>

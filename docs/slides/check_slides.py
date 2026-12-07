@@ -252,6 +252,15 @@ def check_render_chrome(slides_dir: Path) -> None:
         "kernel-optimization-techniques-tutorial.html#11",
         "kernel-optimization-techniques-tutorial.html#13",
     ]
+    mobile_targets = [
+        "index.html",
+        "all.html",
+        "math-foundations-tutorial.html#3",
+        "kernel-optimizations.html#30",
+        "ane-and-host-steps-tutorial.html#2",
+        "metal-kernel-workshop.html#11",
+        "model-math-architecture-tutorial.html#3",
+    ]
     with tempfile.TemporaryDirectory() as td:
         for t in targets:
             url = f"file://{slides_dir / t.split('#')[0]}" + (f"#{t.split('#')[1]}" if "#" in t else "")
@@ -273,7 +282,19 @@ def check_render_chrome(slides_dir: Path) -> None:
                 )
                 if dom_proc.returncode != 0 or "<html" not in dom_proc.stdout.lower():
                     raise AssertionError(f"DOM check failed for {t}: rc={dom_proc.returncode}")
+        for t in mobile_targets:
+            url = f"file://{slides_dir / t.split('#')[0]}" + (f"#{t.split('#')[1]}" if "#" in t else "")
+            png = Path(td) / ("mobile_" + t.replace("/", "_").replace("#", "_") + ".png")
+            proc = subprocess.run(
+                [chrome, "--headless=new", "--disable-gpu", "--window-size=390,844", f"--screenshot={png}", url],
+                capture_output=True,
+                text=True,
+                timeout=20,
+            )
+            if proc.returncode != 0 or not png.is_file() or png.stat().st_size < 4096:
+                raise AssertionError(f"Mobile render check failed for {t}: rc={proc.returncode} err={proc.stderr}")
     print(f"Render check (Chrome 1280x800): {len(targets)}/{len(targets)} views rendered OK")
+    print(f"Render check (Chrome 390x844 mobile): {len(mobile_targets)}/{len(mobile_targets)} views rendered OK")
 
 
 def main() -> int:
