@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Splash - ANE Hybrid Prefill &amp; Mid-Command Host Steps</title>
+<style>
+  :root{
+    --bg:#0d1117; --surface:#0f141c; --panel:#161b22; --ink:#e6edf3; --dim:#8b949e;
+    --acc:#58a6ff; --acc2:#3fb950; --warn:#d29922; --pink:#f778ba; --code:#c9d1d9;
+    --line:#30363d;
+  }
+  html[data-theme="light"]{
+    --bg:#ffffff; --surface:#f6f8fa; --panel:#eaeef2; --ink:#1f2328; --dim:#57606a;
+    --acc:#0969da; --acc2:#1a7f37; --warn:#9a6700; --pink:#bf3989; --code:#24292f;
+    --line:#d0d7de;
+  }
+  html[data-theme="light"] .topbar,
+  html[data-theme="light"] .navfoot{background:rgba(255,255,255,.94)}
+  html[data-theme="light"] .copy-btn{background:rgba(246,248,250,.92)}
+
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);
+    font:16px/1.45 -apple-system,"SF Pro Text","Segoe UI",Helvetica,Arial,sans-serif}
+  .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+  .topbar{position:fixed;top:0;left:0;right:0;z-index:20;height:48px;background:rgba(13,17,23,.92);backdrop-filter:blur(8px);
+    border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 20px}
+  .brand{display:flex;align-items:center;gap:10px;min-width:0}
+  .brand-title{font-size:14px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .pill{display:inline-flex;align-items:center;gap:6px;background:var(--panel);border:1px solid var(--line);
+    border-radius:999px;padding:2px 10px;font-size:12px;color:var(--acc);white-space:nowrap}
+  .top-actions{display:flex;align-items:center;gap:8px}
+  .btn{appearance:none;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:5px 11px;
+    font-size:13px;font-weight:550;cursor:pointer;display:inline-flex;align-items:center;gap:6px;line-height:1.2;text-decoration:none}
+  .btn:hover{border-color:var(--acc);color:var(--acc)}
+  .btn:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+  .btn:disabled{opacity:.42;cursor:not-allowed}
+  kbd{background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:1px 5px;font:11px/1.2 "SF Mono",Menlo,monospace;color:var(--dim)}
+
+  .deck{height:100%;padding-top:48px}
+  .slide{display:none;height:100%;padding:28px 60px 80px;overflow:auto;flex-direction:column}
+  .slide.on{display:flex}
+  body.reading-mode{height:auto;overflow:auto}
+  body.reading-mode .deck{height:auto;max-width:1120px;margin:0 auto;padding:64px 20px 88px}
+  body.reading-mode .slide{display:flex;height:auto;overflow:visible;background:var(--surface);border:1px solid var(--line);
+    border-radius:14px;padding:32px 38px;margin-bottom:28px;scroll-margin-top:64px}
+  body.reading-mode .slide::before{content:attr(data-slide-label);align-self:flex-start;margin-bottom:10px;font-size:12px;
+    font-weight:600;color:var(--dim);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:2px 10px}
+
+  h1{font-size:40px;margin:0 0 8px} h2{font-size:29px;margin:0 0 16px;color:var(--acc)} h3{font-size:18px;margin:10px 0 6px}
+  p,li{color:var(--code)} ul,ol{margin:6px 0;padding-left:22px} li{margin:4px 0}
+  .sub{color:var(--dim);font-size:18px;margin-bottom:16px}
+  .cols{display:flex;gap:24px;flex:1;min-height:0} .col{flex:1;min-width:0}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 18px;margin:8px 0}
+  code,pre{font-family:"SF Mono",Menlo,Consolas,monospace;font-size:13px;color:var(--warn)}
+  pre{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 16px;overflow:auto;position:relative;margin:0}
+  .pre-wrap{position:relative;margin:6px 0}
+  .copy-btn{position:absolute;top:8px;right:8px;z-index:2;background:rgba(13,17,23,.85);color:var(--dim);border:1px solid var(--line);
+    border-radius:6px;padding:3px 8px;font-size:11px;cursor:pointer}
+  .copy-btn:hover,.copy-btn.copied{color:var(--acc2);border-color:var(--acc2)}
+  .math-box{background:rgba(247,120,186,.08);border:1px solid rgba(247,120,186,.32);border-left:4px solid var(--pink);
+    border-radius:8px;padding:10px 16px;margin:4px 0 10px;font-size:14.5px;color:var(--ink);line-height:1.55}
+  .math-box b{color:var(--pink);text-transform:uppercase;letter-spacing:.4px;font-size:11.5px}
+  .swe-box{background:rgba(88,166,255,.08);border:1px solid rgba(88,166,255,.32);border-left:4px solid var(--acc);
+    border-radius:8px;padding:9px 15px;margin:6px 0 10px;font-size:13.5px;color:var(--code);line-height:1.5}
+  .swe-box b{color:var(--acc);text-transform:uppercase;letter-spacing:.4px;font-size:11.5px}
+  .sym-map{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 10px}
+  .sym-chip{display:inline-flex;align-items:center;gap:5px;background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:3px 9px;font-size:12px;color:var(--code)}
+  .sym-chip em{font-style:normal;color:var(--pink);font-family:"SF Mono",Menlo,monospace;font-weight:600}
+  .eq{font-family:"SF Mono",Menlo,Consolas,monospace;color:var(--ink);font-size:13.5px}
+  .src-strip{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:-8px 0 12px}
+  .src-lbl{font-size:11px;text-transform:uppercase;letter-spacing:.4px;color:var(--dim)}
+  .src-path,.src-test,.src-sym{font-family:"SF Mono",Menlo,monospace;font-size:11.5px;border-radius:6px;padding:2px 8px;border:1px solid var(--line)}
+  .src-path{background:rgba(88,166,255,.10);border-color:rgba(88,166,255,.32);color:var(--acc)}
+  .src-sym{background:rgba(63,185,80,.10);border-color:rgba(63,185,80,.32);color:var(--acc2)}
+  .src-test{background:rgba(210,153,34,.10);border-color:rgba(210,153,34,.32);color:var(--warn)}
+  details.contract-box{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--acc);border-radius:10px;padding:9px 14px;margin:10px 0 0}
+  details.contract-box summary{cursor:pointer;font-weight:600;color:var(--acc);font-size:13.5px}
+  details.contract-box[open] summary{margin-bottom:8px}
+  details.contract-box pre{font-size:12px;background:var(--bg)}
+  body.math-only .pre-wrap,body.math-only pre,body.math-only details.contract-box{display:none}
+  table{border-collapse:collapse;width:100%}
+  th,td{border:1px solid var(--line);padding:6px 10px;text-align:left;font-size:13.5px}
+  th{background:var(--panel);color:var(--acc)}
+  .g{color:var(--acc2)} .w{color:var(--warn)} .k{color:var(--acc)} .p{color:var(--pink)} .d{color:var(--dim)} .mono{font-family:"SF Mono",Menlo,monospace}
+  .small{font-size:13.5px;color:var(--dim)} .center{align-items:center;justify-content:center;text-align:center}
+
+  .roadmap{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;max-width:880px;margin:18px auto 0;text-align:left}
+  .roadmap-item{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px;cursor:pointer;color:var(--ink);text-align:left}
+  .roadmap-item:hover{border-color:var(--acc)}
+  .roadmap-item .rm-k{font-size:11px;text-transform:uppercase;color:var(--acc);display:block}
+  .roadmap-item .rm-t{font-size:14px;font-weight:600;display:block}
+  .roadmap-item .rm-s{font-size:12px;color:var(--dim);display:block}
+
+  .lab-card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin:8px 0}
+  .lab-controls{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:8px 0 12px}
+  .lab-controls label{font-size:13px;color:var(--code);display:flex;align-items:center;gap:6px}
+  .lab-controls select,.lab-controls input{accent-color:var(--acc);background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:4px 8px}
+  .lab-output{background:var(--bg);border:1px solid var(--line);border-left:4px solid var(--acc2);border-radius:8px;padding:10px 14px;font-size:14px}
+  .metric-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0}
+  .metric-box{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+  .metric-box .ml{display:block;font-size:11px;text-transform:uppercase;color:var(--dim)}
+  .metric-box .mv{display:block;font-size:18px;font-weight:700;color:var(--acc2)}
+  .meter{height:16px;background:var(--bg);border:1px solid var(--line);border-radius:999px;overflow:hidden;margin:8px 0}
+  .meter-fill{height:100%;background:linear-gradient(90deg,var(--acc),var(--acc2));transition:width .2s}
+
+  dialog.toc-dialog{width:min(700px,94vw);max-height:84vh;padding:0;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink)}
+  dialog.toc-dialog::backdrop{background:rgba(1,4,9,.72);backdrop-filter:blur(4px)}
+  .toc-head{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--line)}
+  .toc-search{padding:10px 18px;border-bottom:1px solid var(--line);background:var(--panel)}
+  .toc-search input{width:100%;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+  .toc-list{padding:12px 18px;overflow:auto;max-height:60vh}
+  .toc-link{width:100%;text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 10px;color:var(--code);cursor:pointer;margin-bottom:6px;display:flex;gap:8px}
+  .toc-link:hover{border-color:var(--acc)}
+
+  .navfoot{position:fixed;bottom:0;left:0;right:0;z-index:20;background:rgba(13,17,23,.94);backdrop-filter:blur(8px);
+    border-top:1px solid var(--line);padding:8px 20px 10px;display:flex;align-items:center;justify-content:space-between}
+  .bar{position:fixed;bottom:0;left:0;height:3px;background:var(--acc);transition:width .2s;z-index:25}
+  @media (max-width:900px){.slide{padding:20px 18px 82px}.cols{flex-direction:column}.roadmap,.metric-row{grid-template-columns:1fr}.brand-title{display:none}}
+  @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+  @media print{
+    :root,html[data-theme="light"]{--bg:#ffffff;--surface:#ffffff;--panel:#f6f8fa;--ink:#1f2328;--dim:#57606a;--acc:#0969da;--acc2:#1a7f37;--warn:#9a6700;--pink:#bf3989;--code:#24292f;--line:#d0d7de}
+    html,body{height:auto!important;overflow:visible!important;background:#fff!important;color:#1f2328!important}
+    .topbar,.navfoot,.bar,.copy-btn,dialog{display:none!important}
+    .deck{height:auto!important;padding:0!important;max-width:none!important}
+    .slide{display:flex!important;height:auto!important;overflow:visible!important;page-break-after:always;break-after:page;padding:18px 14px!important;border:0!important}
+    pre{white-space:pre-wrap;word-break:break-word}
+  }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-title">Step 06 &middot; ANE Hybrid Prefill &amp; Host Steps</span>
+    <span class="pill" id="chapter-pill">ANE Channel Split &amp; Math</span>
+  </div>
+  <div class="top-actions">
+    <a class="btn" href="index.html">&larr; Hub</a>
+    <button type="button" class="btn" id="toc-btn">Contents <kbd>T</kbd></button>
+    <button type="button" class="btn" id="code-btn" aria-pressed="false">Hide Code <kbd>C</kbd></button>
+    <button type="button" class="btn" id="mode-btn" aria-pressed="false">Reading Mode <kbd>M</kbd></button>
+    <button type="button" class="btn" id="theme-btn" aria-pressed="false">Light <kbd>L</kbd></button>
+  </div>
+</header>
+
+<dialog id="toc-dialog" class="toc-dialog" closedby="any" aria-labelledby="toc-title">
+  <div class="toc-head"><h2 id="toc-title" style="margin:0;font-size:18px">ANE &amp; Host Steps Contents</h2><form method="dialog"><button type="submit" class="btn">Close <kbd>Esc</kbd></button></form></div>
+  <div class="toc-search"><search><input type="search" id="toc-filter" placeholder="Filter slides (e.g. ANE, Hadamard, IOSurface, SharedEvent, coherent, system)..."></search></div>
+  <nav class="toc-list" id="toc-list" aria-label="Slide list"></nav>
+</dialog>
+
+<main class="deck">
+
+<!-- 01 TITLE -->
+<section class="slide center">
+  <h1>ANE Hybrid Prefill &amp; Mid-Command Host Steps</h1>
+  <p class="sub">Step 06: co-scheduling Apple Neural Engine W8A8 FFN splits over zero-copy <code>IOSurface</code> + waking spinning GPU threads mid-command via <code>coherent(system)</code>.</p>
+  <div class="roadmap">
+    <button type="button" class="roadmap-item" data-jump="1"><span class="rm-k">Slides 2&ndash;3</span><span class="rm-t">Channel-Split Pipeline &amp; Walsh-Hadamard Math</span><span class="rm-s">Pipelined steps + H(Dx)/&radic;n outlier dispersion</span></button>
+    <button type="button" class="roadmap-item" data-jump="3"><span class="rm-k">Slides 4&ndash;5</span><span class="rm-t">Zero-Copy IOSurface &amp; SharedEvent Handoff</span><span class="rm-s">Bank-free packing, monotonic fence &amp; circuit breaker</span></button>
+    <button type="button" class="roadmap-item" data-jump="5"><span class="rm-k">Slides 6&ndash;7</span><span class="rm-t">Mid-Command CPU Host Steps &amp; coherent(system)</span><span class="rm-s">PassCommand + why device scope misses CPU writes</span></button>
+    <button type="button" class="roadmap-item" data-jump="7"><span class="rm-k">Slides 8&ndash;10</span><span class="rm-t">ANE Split Sim, Hadamard Demo &amp; Tests</span><span class="rm-s">Interactive co-processor overlap &amp; outlier lab</span></button>
+  </div>
+</section>
+
+<!-- 02 WHY SPLIT PREFILL ACROSS GPU + ANE -->
+<section class="slide">
+  <h2>1. Why Split Dense FFN Prefill Across GPU + ANE?</h2>
+  <div class="src-strip"><span class="src-lbl">C++ &amp; ANE</span><span class="src-path">runtime/ops/AneFfn.hpp</span><span class="src-path">runtime/ops/AneFfn.cpp</span><span class="src-path">runtime/ops/AneFfnCalibration.hpp</span></div>
+  <div class="math-box"><b>Channel-Split SwiGLU Linearity:</b> splitting intermediate width <span class="eq">D = D<sub>GPU</sub> + D<sub>ANE</sub></span> lets two processors compute partial outputs simultaneously on shared RAM:<br>
+  <span class="eq">Y = Down<sub>GPU</sub>(SwiGLU<sub>GPU</sub>(X)) + Down<sub>ANE</sub>(SwiGLU<sub>ANE</sub>(X))</span>, &nbsp;and with 2 pipelined halves: <span class="eq">T<sub>pipe</sub> &approx; max(T<sub>GPU,mixer+ffn</sub>, T<sub>ANE,ffn</sub>) + T<sub>handoff</sub></span>.</div>
+  <div class="cols">
+    <div class="col">
+      <div class="panel">
+        <h3>Key Structural Constants (<code>AneFfn.hpp</code>)</h3>
+        <ul>
+          <li><code>kMinimumRows = 512</code>, <code>kProgramStep = 128</code> &mdash; below 512 rows, ANE launch overhead exceeds compute savings.</li>
+          <li><code>kTwoStepRows = 1024</code> &mdash; splits a chunk into two halves so ANE runs FFN of half A while GPU runs attention/GDN mixer of half B!</li>
+          <li><code>kMostInFlight = 127</code> &mdash; macOS ANE queue cap; 64 layers &times; 2 steps = 126 queued jobs (plus last layer GPU-only).</li>
+          <li><b>&le;15 ANE functions:</b> Apple9 refuses 22 functions in <code>ANECCompile()</code>, pinning function steps strictly.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="col">
+      <div class="swe-box"><b>SWE Mental Model &amp; Automatic Circuit Breaker:</b> treat the ANE like a second microservice sharing unified RAM through <code>IOSurface</code>. If ANE latency ever benchmarks slower than GPU-only (<code>AneFfn::setBreaker</code>), Splash pauses splitting and runs pure GPU; if any ANE job faults or times out, it retires ANE for the process lifetime and retries the chunk safely on GPU!</div>
+    </div>
+  </div>
+</section>
+
+<!-- 03 WALSH HADAMARD ROTATION -->
+<section class="slide">
+  <h2>2. Orthogonal Walsh-Hadamard Rotation Before W8A8</h2>
+  <div class="src-strip"><span class="src-lbl">Shader &amp; ABI</span><span class="src-path">runtime/metal/kernels/prefill/ane_ffn.metal</span><span class="src-path">runtime/metal/abi/AneFfn.h</span><span class="src-sym">ane_ffn_rotate_block&lt;K&gt;</span></div>
+  <div class="math-box"><b>Outlier-Spreading Orthogonal Transform:</b> for <span class="eq">n = 128</span> (input) or <span class="eq">512</span> (intermediate) and random sign diagonal <span class="eq">D<sub>sign</sub> = diag(&plusmn;1)</span>:<br>
+  <span class="eq">Q = D<sub>sign</sub> &middot; H<sub>n</sub> / &radic;n</span> &nbsp;satisfies&nbsp; <span class="eq">Q<sup>T</sup>Q = I</span> &rArr; <span class="eq">&langle;Q x, Q w&rangle; = x<sup>T</sup> Q<sup>T</sup> Q w = &langle;x, w&rangle;</span> (zero exact dot-product loss while amortizing single-channel spikes by <span class="eq">&sim;&radic;n</span> before INT8 clipping!).</div>
+  <div class="sym-map"><span class="sym-chip"><em>Q x</em> &rarr; <code>ane_ffn_rotate_block</code></span><span class="sym-chip"><em>H<sub>n</sub></em> &rarr; <code>in-lane + simd_shuffle_xor(1..16)</code></span><span class="sym-chip"><em>1/&radic;n</em> &rarr; <code>rsqrt(float(K * 128))</code></span><span class="sym-chip"><em>D<sub>sign</sub></em> &rarr; <code>sign[...]</code></span></div>
+  <pre><span class="d">// runtime/metal/kernels/prefill/ane_ffn.metal (verbatim butterfly excerpt)</span>
+for (uint mask = 1; mask &lt; 32; mask &lt;&lt;= 1)
+  for (uint e = 0; e &lt; 4; ++e) {
+    const float other = simd_shuffle_xor(v[e], mask);
+    v[e] = (lane &amp; mask) ? other - v[e] : v[e] + other;
+  }
+const float norm = rsqrt(float(K * ANE_FFN_ROTATION_UNIT));
+for (uint k = 0; k &lt; K; ++k)
+  for (uint e = 0; e &lt; 4; ++e) value[k][e] *= sign[k * ANE_FFN_ROTATION_UNIT + lane * 4 + e] * norm;</pre>
+  <details class="contract-box">
+    <summary>Header Contract: <code>runtime/metal/abi/AneFfn.h</code></summary>
+    <pre>#define ANE_FFN_ROTATION_UNIT 128u
+#define ANE_FFN_INT8_PEAK 127.0f
+#define ANE_FFN_INT8_UNIT 128.0f
+struct AneFfnRotateParams { uint32_t hidden; };
+struct AneFfnJoinParams   { uint32_t hidden, stride, rows; };
+static_assert(sizeof(AneFfnJoinParams) == 12, "ANE FFN join parameters are 12 bytes");</pre>
+  </details>
+</section>
+
+<!-- 04 ZERO COPY IOSURFACE PACKING & JOIN -->
+<section class="slide">
+  <h2>3. Zero-Copy GPU &harr; ANE <code>IOSurface</code> Packing &amp; fp32 Join</h2>
+  <div class="src-strip"><span class="src-lbl">Code &amp; Contract</span><span class="src-path">runtime/metal/kernels/prefill/ane_ffn.metal</span><span class="src-path">runtime/ane/Program.hpp</span><span class="src-sym">ane_ffn_pack / ane_ffn_join</span></div>
+  <div class="math-box"><b>Layout Transpose &amp; Exact Re-Scaling Join:</b> GPU writes row-major <code>[rows][hidden]</code>; ANE expects channel-major <code>[channel][rows]</code> on 64-byte aligned surfaces. After ANE W8A8 finishes, GPU adds back both ANE scale factors: <span class="eq">Y[t][c] += partial[c][t] &middot; partial[H][t] &middot; token_scale[t]</span>.</div>
+  <div class="cols">
+    <div class="col">
+      <pre><span class="d">// Bank-conflict-free 32x32 transpose into channel-major IOSurface:</span>
+threadgroup half staged[ANE_FFN_TILE][ANE_FFN_TILE + 1];
+const uint row = tile.x * ANE_FFN_TILE, channel = tile.y * ANE_FFN_TILE;
+for (uint j = position.y; j &lt; ANE_FFN_TILE; j += ANE_FFN_TILE_ROWS)
+  staged[j][position.x] = rotated[(row + j) * params.hidden + ...];
+threadgroup_barrier(mem_flags::mem_threadgroup);
+for (uint j = position.y; j &lt; ANE_FFN_TILE; j += ANE_FFN_TILE_ROWS)
+  packed[(channel + j) * params.stride + row + position.x] = ...</pre>
+    </div>
+    <div class="col">
+      <details class="contract-box" style="margin-top:0" open>
+        <summary>Header Contract: <code>runtime/ane/Program.hpp</code></summary>
+        <pre><span class="d">// Zero-copy GPU/ANE memory backed by 64B-aligned IOSurface</span>
+struct Surface final {
+  enum class Element : uint8_t { Float16, Int8 };
+  static Surface create(metal::MetalBackend &amp;backend, uint32_t rows,
+                        uint32_t width, Element element);
+  std::shared_ptr&lt;void&gt; surface;
+  metal::MetalBuffer buffer;
+  Element element = Element::Float16;
+  uint32_t strideBytes = 0;
+};</pre>
+      </details>
+      <div class="swe-box"><b>Why <code>+1</code> on <code>staged[32][33]</code>?</b> Padding each 32-element row by 1 half prevents 32-way shared-memory bank conflicts when transposing columns back out!</div>
+    </div>
+  </div>
+</section>
+
+<!-- 05 SHARED EVENT HANDOFF & RETIREMENT -->
+<section class="slide">
+  <h2>4. Monotonic <code>SharedEvent</code> Handoff &amp; Safe Retirement</h2>
+  <div class="src-strip"><span class="src-lbl">Contracts</span><span class="src-path">runtime/ane/Handoff.hpp</span><span class="src-path">runtime/ane/Handoff.mm</span><span class="src-path">runtime/ops/AneFfn.hpp</span></div>
+  <div class="swe-box"><b>How GPU and ANE Never Deadlock on Failure:</b> every ANE job waits for GPU to raise one shared <code>MTLSharedEvent</code> to <code>ready</code>, and signals <code>done</code> back to the GPU. If ANE ever times out past <code>bound</code> or throws an error, <code>Handoff::retire()</code> immediately bumps the shared event to the highest allocated counter so waiting GPU encoders unblock instantly, discards results cleanly, and runs GPU-only for the rest of the process.</div>
+  <div class="cols">
+    <div class="col">
+      <details class="contract-box" style="margin-top:0" open>
+        <summary>Class Contract: <code>runtime/ane/Handoff.hpp</code></summary>
+        <pre>class Handoff final {
+public:
+  Handoff(metal::MetalBackend &amp;backend, AwakeClock::duration bound);
+  [[nodiscard]] const metal::SharedEvent &amp;event() const noexcept;
+  [[nodiscard]] uint64_t next();
+  void queue(uint64_t ready, uint64_t done, const Start &amp;start);
+  [[nodiscard]] std::optional&lt;Ran&gt; finish();
+  void retire(std::string reason);
+  [[nodiscard]] bool retired() const;
+};</pre>
+      </details>
+    </div>
+    <div class="col">
+      <details class="contract-box" style="margin-top:0" open>
+        <summary>Class Contract: <code>runtime/ops/AneFfn.hpp</code></summary>
+        <pre>class AneFfn final {
+public:
+  static constexpr uint32_t kProgramStep = 128, kMinimumRows = 512,
+                            kTwoStepRows = 2 * kMinimumRows, kMostInFlight = 127;
+  enum class Steps : uint8_t { One, Two };
+  static constexpr bool fits(uint32_t layers, Steps steps) noexcept {
+    return layers &amp;&amp; uint64_t{layers - 1} * (steps == Steps::Two ? 2 : 1) &lt;= kMostInFlight;
+  }
+};</pre>
+      </details>
+    </div>
+  </div>
+</section>
+
+<!-- 06 PART B: WHY MID-COMMAND HOST STEPS EXIST -->
+<section class="slide">
+  <h2>5. Part B &middot; Why CPU-in-the-Middle Host Steps Exist</h2>
+  <div class="src-strip"><span class="src-lbl">Host Control</span><span class="src-path">runtime/engine/PassCommand.hpp</span><span class="src-path">runtime/engine/PassCommand.cpp</span><span class="src-path">runtime/metal/MetalBackend.mm</span></div>
+  <div class="swe-box"><b>Why pause a GPU command mid-flight to run C++ on the CPU?</b> During prefill chunks or verify steps, the CPU must perform dynamic tasks mid-layer &mdash; dispatching async NVMe <code>ExpertStore</code> reads for just-routed experts, updating <code>PassCommand</code> state captures, or yielding gracefully when a client cancels &mdash; without closing the entire GPU command buffer!</div>
+  <div class="cols">
+    <div class="col">
+      <div class="panel">
+        <h3>Traditional Split vs Splash Host Step</h3>
+        <ol>
+          <li><b>Naive commit-and-wait:</b> split GPU work into 40 tiny command buffers &rarr; pays full Metal kernel launch &amp; command-buffer wakeup overhead (~100&ndash;300 &mu;s each).</li>
+          <li><b>Splash <code>encodeHostStep</code>:</b> keeps one GPU stream open while a single lightweight thread runs <code>host_step_wait</code> polling a shared CPU release counter.</li>
+        </ol>
+      </div>
+    </div>
+    <div class="col">
+      <details class="contract-box" style="margin-top:0">
+        <summary>Class Contract: <code>runtime/engine/PassCommand.hpp</code></summary>
+        <pre>class PassCommand final {
+public:
+  PassCommand(Scheduler &amp;scheduler, std::function&lt;bool(uint64_t)&gt; ended);
+  void start(const BatchPlan &amp;plan, std::vector&lt;ModelBatchItem&gt; items, ...);
+  void nextPass(std::vector&lt;ModelBatchItem&gt; &amp;items, ...) const;
+  [[nodiscard]] std::vector&lt;uint64_t&gt; passCompleted(const BatchPlan &amp;plan);
+  [[nodiscard]] std::vector&lt;uint64_t&gt; yield();
+};</pre>
+      </details>
+    </div>
+  </div>
+</section>
+
+<!-- 07 HOST_STEP_WAIT & COHERENT(SYSTEM) -->
+<section class="slide">
+  <h2>6. <code>host_step_wait</code>: Why Only <code>coherent(system)</code> Sees CPU Writes</h2>
+  <div class="src-strip"><span class="src-lbl">Metal Private Scope</span><span class="src-path">runtime/metal/kernels/host_step.metal</span><span class="src-path">runtime/metal/MetalBackend.mm</span><span class="src-sym">host_step_wait / checkHostStepSpin</span></div>
+  <div class="swe-box"><b>Hard-Won Apple Silicon Hardware Discovery:</b> across M3 Max, M5 Pro, M5 Max, and M6, standard Metal <code>volatile</code>, <code>coherent(device)</code>, and even device-scope <code>seq_cst</code> fences <strong style="color:var(--acc)">never observe CPU RAM stores inside a spinning shader</strong>! Only <code>#pragma METAL internals : enable</code> + <code>coherent(system)</code> + <code>thread_scope(3)</code> bypasses GPU L2 staleness and wakes the GPU in <strong style="color:var(--acc)">&lt; 2 &mu;s</strong>.</div>
+  <pre><span class="d">// runtime/metal/kernels/host_step.metal (verbatim)</span>
+#pragma METAL internals : enable
+#include &lt;metal_stdlib&gt;
+using namespace metal;
+constexpr constant thread_scope kSystemScope = static_cast&lt;thread_scope&gt;(3);
+
+kernel void host_step_wait(volatile coherent(system) device const uint *released [[buffer(0)]],
+                           constant uint2 &amp;release [[buffer(1)]], device uint *seen [[buffer(2)]]) {
+  for (uint n = 0; n &lt; release.y; ++n) {
+    atomic_thread_fence(mem_flags::mem_device, memory_order_seq_cst, kSystemScope);
+    if (as_type&lt;int&gt;(released[0] - release.x) &gt;= 0) {
+      seen[1] = n;
+      seen[0] = release.x;
+      return;
+    }
+  }
+}</pre>
+</section>
+
+<!-- 08 LAB 1: ANE VS GPU OVERLAP SIMULATOR -->
+<section class="slide">
+  <h2>Interactive Lab 1 &middot; ANE vs GPU Prefill Overlap Simulator</h2>
+  <p class="sub">Explore when splitting FFN channels between GPU + ANE wins (two-step interleaving at <code>M &ge; 1024</code>) vs when queue depth or overhead trips <code>AneFfn</code> constraints.</p>
+  <div class="lab-card">
+    <div class="lab-controls">
+      <label>Chunk Rows M: <input type="range" id="ane-rows" min="256" max="2048" step="128" value="2048"> <span class="mono" id="ane-rv">2048</span></label>
+      <label>Model Layers:
+        <select id="ane-layers">
+          <option value="32">32 Layers (Qwen4-27B / Dense)</option>
+          <option value="40">40 Layers</option>
+          <option value="64" selected>64 Layers (Qwen3.8-27B)</option>
+        </select>
+      </label>
+      <label>ANE Channel Share: <input type="range" id="ane-share" min="0" max="60" step="5" value="35"> <span class="mono" id="ane-sv">35%</span></label>
+      <label>Mac Profile:
+        <select id="ane-chip">
+          <option value="1.0">M6 12-core + ANE</option>
+          <option value="1.4" selected>M5 Pro 20-core + ANE</option>
+          <option value="2.2">M5 Max 40-core + ANE</option>
+        </select>
+      </label>
+      <label><input type="checkbox" id="ane-twostep" checked> Two-Step Interleave (<code>Steps::Two</code>)</label>
+    </div>
+    <div class="metric-row">
+      <div class="metric-box"><span class="ml">GPU-Only Step (ms)</span><span class="mv" id="ane-gpu">-</span></div>
+      <div class="metric-box"><span class="ml">Hybrid GPU+ANE (ms)</span><span class="mv" id="ane-hyb">-</span></div>
+      <div class="metric-box"><span class="ml">ANE Constraints &amp; Net Gain</span><span class="mv" id="ane-gain">-</span></div>
+    </div>
+    <div class="meter"><div class="meter-fill" id="ane-bar" style="width:40%"></div></div>
+    <div class="lab-output" id="ane-out"></div>
+  </div>
+</section>
+
+<!-- 09 LAB 2: WALSH-HADAMARD OUTLIER DISPERSION -->
+<section class="slide">
+  <h2>Interactive Lab 2 &middot; Walsh-Hadamard Outlier Dispersion Check</h2>
+  <p class="sub">Raise the single outlier coordinate in <code>x = [spike, 0.2, -0.1, 0.1]</code> and see how orthogonal <code>H<sub>4</sub> x / 2</code> cuts INT8 quantization error while preserving exact dot product <code>&langle;x, w&rangle;</code>.</p>
+  <div class="lab-card">
+    <div class="lab-controls">
+      <label>Outlier spike x[0]: <input type="range" id="had-spike" min="1" max="32" step="1" value="16"> <span class="mono" id="had-sv">16</span></label>
+    </div>
+    <div class="metric-row">
+      <div class="metric-box"><span class="ml">Original Vector Peak</span><span class="mv" id="had-p0">-</span></div>
+      <div class="metric-box"><span class="ml">Rotated Vector Peak</span><span class="mv" id="had-p1">-</span></div>
+      <div class="metric-box"><span class="ml">INT8 MSE Reduction</span><span class="mv" id="had-mse">-</span></div>
+    </div>
+    <div class="lab-output" id="had-out"></div>
+  </div>
+</section>
+
+<!-- 10 SUMMARY & TESTS -->
+<section class="slide">
+  <h2>Verification Oracles &amp; Next Tutorials</h2>
+  <div class="src-strip"><span class="src-lbl">Tests</span><span class="src-test">dev/tests/engine/ane_ffn_test.mm</span><span class="src-test">dev/tests/engine/command_limits_test.cpp</span></div>
+  <pre>make -C /Users/mymac/splash/qwen4-option27 -j8 build/engine-tests/engine
+/Users/mymac/splash/qwen4-option27/build/engine-tests/engine \
+  --gtest_filter="*AneFfn*:*CommandLimits*"</pre>
+  <div class="swe-box" style="margin-top:12px"><b>Where to Go Next:</b> <a href="index.html" style="color:var(--acc)">Interactive Tutorial Hub</a> &middot; <a href="kernel-optimizations.html#30" style="color:var(--acc)">Master Deck Slide 30 (ANE Split)</a> &middot; <a href="metal-kernel-workshop.html" style="color:var(--acc)">Workshop 01 (Write a Metal Kernel)</a> &middot; <a href="math-foundations-tutorial.html" style="color:var(--acc)">Math Foundations</a></div>
+</section>
+
+</main>
+<div class="bar" id="bar"></div>
+<footer class="navfoot">
+  <div><button type="button" class="btn" id="prev-btn">&larr; Prev</button> <button type="button" class="btn" id="next-btn">Next &rarr;</button></div>
+  <div class="small"><span id="live-status" class="sr-only" aria-live="polite"></span>Slide <strong id="num">1</strong> of <span id="tot"></span></div>
+</footer>
+
+<script>
+(() => {
+  const slides = [...document.querySelectorAll('.slide')];
+  const tot = document.getElementById('tot'), num = document.getElementById('num'), bar = document.getElementById('bar');
+  const prevBtn = document.getElementById('prev-btn'), nextBtn = document.getElementById('next-btn');
+  const tocBtn = document.getElementById('toc-btn'), codeBtn = document.getElementById('code-btn'), modeBtn = document.getElementById('mode-btn'), themeBtn = document.getElementById('theme-btn');
+  const tocDialog = document.getElementById('toc-dialog'), tocList = document.getElementById('toc-list'), tocFilter = document.getElementById('toc-filter');
+  const pill = document.getElementById('chapter-pill'), liveStatus = document.getElementById('live-status');
+  const chapters = [[0,'ANE Channel Split & Math'],[3,'IOSurface & SharedEvent'],[5,'CPU Host Steps & coherent(system)'],[7,'ANE Overlap Lab, Hadamard & Oracles']];
+  let current = 0;
+
+  function chapterFor(i){ let c = chapters[0][1]; for(const [s,l] of chapters) if(i>=s) c=l; return c; }
+  function titleFor(s,i){ const h = s.querySelector('h1,h2'); return h ? h.textContent.trim() : `Slide ${i+1}`; }
+  slides.forEach((s,i)=>{ s.dataset.slideLabel = `Slide ${i+1} · ${chapterFor(i)}`; s.id = `slide-${i+1}`; });
+  tot.textContent = slides.length;
+
+  function show(n, scroll=false){
+    current = Math.max(0, Math.min(slides.length-1, n));
+    slides.forEach((s,k)=>s.classList.toggle('on', k===current));
+    num.textContent = current+1;
+    bar.style.width = ((current+1)/slides.length*100)+'%';
+    pill.textContent = chapterFor(current);
+    prevBtn.disabled = current===0; nextBtn.disabled = current===slides.length-1;
+    liveStatus.textContent = `Slide ${current+1} of ${slides.length}: ${titleFor(slides[current], current)}`;
+    history.replaceState(null, '', `#${current+1}`);
+    try{
+      const key = 'ane-and-host-steps-tutorial.html';
+      const store = JSON.parse(localStorage.getItem('splash-progress-v1') || '{}');
+      const prev = store[key] || { visited: [] };
+      const set = new Set(prev.visited); set.add(current + 1);
+      store[key] = { last: current + 1, total: slides.length, visited: [...set].sort((a,b)=>a-b) };
+      localStorage.setItem('splash-progress-v1', JSON.stringify(store));
+    }catch{}
+    if(document.body.classList.contains('reading-mode') && scroll) slides[current].scrollIntoView({behavior:'smooth',block:'start'});
+  }
+  function renderToc(q=''){
+    const needle = q.trim().toLowerCase(); tocList.textContent = '';
+    slides.forEach((s,i)=>{
+      const t = titleFor(s,i);
+      if(needle && !(t + ' ' + s.textContent).toLowerCase().includes(needle)) return;
+      const b = document.createElement('button'); b.type='button'; b.className='toc-link';
+      b.innerHTML = `<span class="mono" style="color:var(--dim)">${String(i+1).padStart(2,'0')}</span><span>${t}</span>`;
+      b.addEventListener('click', ()=>{ show(i,true); if(tocDialog.open) tocDialog.close(); });
+      tocList.appendChild(b);
+    });
+  }
+  function applyTheme(t){
+    const light = t==='light';
+    if(light) document.documentElement.dataset.theme='light'; else document.documentElement.removeAttribute('data-theme');
+    themeBtn.setAttribute('aria-pressed', light?'true':'false');
+    themeBtn.innerHTML = light ? 'Dark <kbd>L</kbd>' : 'Light <kbd>L</kbd>';
+    try{ localStorage.setItem('splash-deck-theme', light?'light':'dark'); }catch{}
+  }
+  function toggleTheme(){ applyTheme(document.documentElement.dataset.theme==='light'?'dark':'light'); }
+  function toggleMode(){
+    const on = document.body.classList.toggle('reading-mode');
+    modeBtn.setAttribute('aria-pressed', on?'true':'false');
+    modeBtn.innerHTML = on ? 'Slide Mode <kbd>M</kbd>' : 'Reading Mode <kbd>M</kbd>';
+    if(on) slides[current].scrollIntoView({behavior:'auto',block:'start'});
+  }
+  function toggleMathOnly(){
+    const on = document.body.classList.toggle('math-only');
+    codeBtn.setAttribute('aria-pressed', on?'true':'false');
+    codeBtn.innerHTML = on ? 'Show Code <kbd>C</kbd>' : 'Hide Code <kbd>C</kbd>';
+  }
+
+  prevBtn.addEventListener('click', ()=>show(current-1,true));
+  nextBtn.addEventListener('click', ()=>show(current+1,true));
+  codeBtn.addEventListener('click', toggleMathOnly);
+  modeBtn.addEventListener('click', toggleMode);
+  themeBtn.addEventListener('click', toggleTheme);
+  tocBtn.addEventListener('click', ()=>{ renderToc(tocFilter.value); tocDialog.showModal(); tocFilter.focus(); });
+  tocFilter.addEventListener('input', ()=>renderToc(tocFilter.value));
+  document.addEventListener('click', e=>{ const b = e.target.closest('[data-jump]'); if(b) show(parseInt(b.dataset.jump,10), true); });
+  addEventListener('keydown', e=>{
+    const tag = (document.activeElement && document.activeElement.tagName)||'';
+    if(tag==='INPUT'||tag==='SELECT'||tocDialog.open) return;
+    if(['ArrowRight','ArrowDown','PageDown',' '].includes(e.key)){ e.preventDefault(); show(current+1,true); }
+    else if(['ArrowLeft','ArrowUp','PageUp'].includes(e.key)){ e.preventDefault(); show(current-1,true); }
+    else if(e.key==='t'||e.key==='T'||e.key==='/'){ e.preventDefault(); renderToc(tocFilter.value); tocDialog.showModal(); tocFilter.focus(); }
+    else if(e.key==='c'||e.key==='C'){ e.preventDefault(); toggleMathOnly(); }
+    else if(e.key==='m'||e.key==='M'){ e.preventDefault(); toggleMode(); }
+    else if(e.key==='l'||e.key==='L'){ e.preventDefault(); toggleTheme(); }
+  });
+
+  document.querySelectorAll('pre').forEach(pre=>{
+    const wrap = document.createElement('div'); wrap.className='pre-wrap'; pre.parentNode.insertBefore(wrap,pre); wrap.appendChild(pre);
+    const c = document.createElement('button'); c.type='button'; c.className='copy-btn'; c.textContent='Copy';
+    c.addEventListener('click', async ()=>{ try{ await navigator.clipboard.writeText(pre.innerText); }catch{} c.textContent='Copied'; setTimeout(()=>c.textContent='Copy',1200); });
+    wrap.appendChild(c);
+  });
+
+  // Lab 1: ANE vs GPU Overlap Simulator
+  const aRows = document.getElementById('ane-rows'), aRv = document.getElementById('ane-rv');
+  const aLayers = document.getElementById('ane-layers'), aShare = document.getElementById('ane-share'), aSv = document.getElementById('ane-sv');
+  const aChip = document.getElementById('ane-chip'), aTwo = document.getElementById('ane-twostep');
+  const aGpu = document.getElementById('ane-gpu'), aHyb = document.getElementById('ane-hyb'), aGain = document.getElementById('ane-gain'), aBar = document.getElementById('ane-bar'), aOut = document.getElementById('ane-out');
+  function updateAneLab(){
+    const M = parseInt(aRows.value,10), L = parseInt(aLayers.value,10), share = parseFloat(aShare.value)/100;
+    const gpuSpeed = parseFloat(aChip.value), twoStep = aTwo.checked;
+    aRv.textContent = M; aSv.textContent = Math.round(share*100) + '%';
+    const baseFfnMs = (M * 0.55 * (L/64)) / gpuSpeed;
+    const mixerMs = (M * 0.25 * (L/64)) / gpuSpeed;
+    const gpuOnly = baseFfnMs + mixerMs;
+    const jobs = (L - 1) * (twoStep ? 2 : 1);
+    const minOk = M >= 512, twoOk = !twoStep || M >= 1024, queueOk = jobs <= 127;
+    const eligible = share > 0 && minOk && twoOk && queueOk;
+    let hyb = gpuOnly;
+    if(eligible){
+      const gpuPartFfn = baseFfnMs * (1 - share);
+      const aneWork = (M * 0.65 * share * (L/64));
+      const rotatePack = 18 * (M/2048) / gpuSpeed;
+      hyb = twoStep
+        ? Math.max(mixerMs + gpuPartFfn, aneWork) + rotatePack
+        : mixerMs + Math.max(gpuPartFfn, aneWork) + rotatePack;
+    }
+    const pct = ((gpuOnly - hyb) / gpuOnly) * 100;
+    aGpu.textContent = `${gpuOnly.toFixed(0)} ms`;
+    aHyb.textContent = eligible ? `${hyb.toFixed(0)} ms` : 'GPU Fallback';
+    aGain.textContent = !eligible ? 'Blocked' : (pct > 0 ? `+${pct.toFixed(1)}% faster` : `${pct.toFixed(1)}% (breaker pauses)`);
+    aGain.style.color = !eligible ? 'var(--warn)' : (pct > 0 ? 'var(--acc2)' : 'var(--warn)');
+    aBar.style.width = Math.max(8, Math.min(100, eligible ? 50 + pct*1.5 : 15)) + '%';
+    aOut.innerHTML = eligible
+      ? `<strong class="${pct>0?'g':'w'}">${pct>0?'Overlap Wins':'Breaker Pauses Split'}: queued ANE jobs = ${jobs} &le; 127.</strong><br><span class="small">${twoStep?'Two-step interleave overlaps ANE FFN of half A behind GPU mixer of half B.':'Single-step runs only parallelize ANE vs GPU FFN channels without hiding mixer latency.'}</span>`
+      : `<strong class="w">Rejected by <code>AneFfn</code> guard:</strong> <span class="small">${!minOk?'M &lt; kMinimumRows (512). ':''}${!twoOk?'M &lt; kTwoStepRows (1024). ':''}${!queueOk?`jobs=${jobs} &gt; kMostInFlight (127). `:''}${share===0?'Share = 0%.':''}</span>`;
+  }
+  [aRows,aLayers,aShare,aChip,aTwo].forEach(el=>{ el.addEventListener('input', updateAneLab); el.addEventListener('change', updateAneLab); });
+  updateAneLab();
+
+  // Lab 2: 4-Element Walsh-Hadamard Dispersion
+  const hSpike = document.getElementById('had-spike'), hSv = document.getElementById('had-sv');
+  const hP0 = document.getElementById('had-p0'), hP1 = document.getElementById('had-p1'), hMse = document.getElementById('had-mse'), hOut = document.getElementById('had-out');
+  function qMse(vec){
+    const pk = Math.max(...vec.map(Math.abs), 1e-6), s = pk / 127;
+    return vec.reduce((a,x)=>{ const xq = Math.round(x/s)*s; return a + (x-xq)*(x-xq); }, 0) / vec.length;
+  }
+  function updateHadLab(){
+    const sp = parseFloat(hSpike.value); hSv.textContent = sp.toFixed(0);
+    const x = [sp, 0.2, -0.1, 0.1];
+    // H4 * x / 2
+    const hx = [
+      (x[0]+x[1]+x[2]+x[3])*0.5,
+      (x[0]-x[1]+x[2]-x[3])*0.5,
+      (x[0]+x[1]-x[2]-x[3])*0.5,
+      (x[0]-x[1]-x[2]+x[3])*0.5
+    ];
+    const pk0 = Math.max(...x.map(Math.abs)), pk1 = Math.max(...hx.map(Math.abs));
+    const m0 = qMse(x), m1 = qMse(hx), ratio = m0 / Math.max(m1, 1e-12);
+    hP0.textContent = pk0.toFixed(2);
+    hP1.textContent = pk1.toFixed(2);
+    hMse.textContent = `${ratio.toFixed(1)}× lower`;
+    hOut.innerHTML = `<strong class="g">H<sub>4</sub>x/2 = [${hx.map(v=>v.toFixed(2)).join(', ')}] &mdash; exact L2 norm preserved (‖x‖=‖Hx‖)</strong><br><span class="small">Peak drops from <code>${pk0.toFixed(2)}</code> to <code>${pk1.toFixed(2)}</code> (~${(pk0/pk1).toFixed(2)}&times; smaller int8 step &Delta; = more resolution for small channels)! Real <code>ane_ffn_rotate_block</code> uses 128-wide blocks (~11&times; peak reduction).</span>`;
+  }
+  hSpike.addEventListener('input', updateHadLab);
+  updateHadLab();
+
+  try{ if(localStorage.getItem('splash-deck-theme')==='light') applyTheme('light'); }catch{}
+  const h = parseInt(location.hash.slice(1),10); show(Number.isNaN(h)?0:h-1);
+})();
+</script>
+</body>
+</html>

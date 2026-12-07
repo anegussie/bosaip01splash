@@ -130,7 +130,11 @@
   .bar{position:fixed;bottom:0;left:0;height:3px;background:var(--acc);transition:width .2s;z-index:25}
   @media (max-width:900px){.slide{padding:20px 18px 82px}.cols,.pair,.arc-lanes{flex-direction:column;grid-template-columns:1fr}.roadmap,.metric-row{grid-template-columns:1fr}.brand-title{display:none}}
   @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
-  body.math-only .pre-wrap,body.math-only pre{display:none}
+  body.math-only .pre-wrap,body.math-only pre,body.math-only details.contract-box{display:none}
+  details.contract-box{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--acc);border-radius:10px;padding:9px 14px;margin:8px 0 0}
+  details.contract-box summary{cursor:pointer;font-weight:600;color:var(--acc);font-size:13.5px}
+  details.contract-box[open] summary{margin-bottom:8px}
+  details.contract-box pre{font-size:12px;background:var(--bg)}
   @media print{
     :root,html[data-theme="light"]{--bg:#ffffff;--surface:#ffffff;--panel:#f6f8fa;--ink:#1f2328;--dim:#57606a;--acc:#0969da;--acc2:#1a7f37;--warn:#9a6700;--pink:#bf3989;--code:#24292f;--line:#d0d7de}
     html,body{height:auto!important;overflow:visible!important;background:#fff!important;color:#1f2328!important}
@@ -235,6 +239,13 @@ for (uint i = 0; i &lt; Candidates; ++i) {
 }
 for (uint i = 0; i &lt; Candidates; ++i)
   lattice.probability[position][predecessor][i] = weight[i] / mass;</pre>
+  <details class="contract-box">
+    <summary>Header Contract: <code>runtime/metal/abi/VerifyTree.h</code></summary>
+    <pre><span class="d">// runtime/metal/abi/VerifyTree.h (8 B each, shared CPU/Metal layout)</span>
+struct SplashTreeRow  { uint32_t ancestors; uint16_t parent, depth; };
+struct SplashLaneRows { uint32_t first, rows; };
+static_assert(sizeof(SplashTreeRow) == 8 &amp;&amp; sizeof(SplashLaneRows) == 8, "8 bytes on both sides");</pre>
+  </details>
 </section>
 
 <!-- 05 VERIFY & FOLD -->
@@ -338,6 +349,13 @@ HostMemory estimateHostMemory(const HostMemoryPages &amp;statistics, uint64_t pa
 ClaimClass hostClass(const ClaimSpec &amp;spec) noexcept {
   return spec.laneNeeds ? ClaimClass::InService : spec.cls;
 }</pre>
+  <details class="contract-box">
+    <summary>Header Contract: <code>runtime/engine/MemoryGovernor.hpp</code></summary>
+    <pre><span class="d">// runtime/engine/MemoryGovernor.hpp</span>
+struct HostMemoryPages { uint64_t freePages = 0, activePages = 0, inactivePages = 0, wiredPages = 0, compressedPages = 0; };
+struct HostMemory final { bool valid = false; uint64_t availableBytes = 0, headroomBytes = 0; };
+struct HostTelemetry final { HostPressure pressure = HostPressure::None; uint64_t footprintBytes = 0; };</pre>
+  </details>
 </section>
 
 <!-- 10 ENGINE MEMORY & CAPTURE CUTS -->
@@ -385,6 +403,18 @@ uint32_t SlotRecycler::replace(uint64_t load, bool frequentGhost, bool chunk) {
   uint32_t slot = oldest(fromRecent ? Recent : Frequent, load);
   ...
 }</pre>
+  <details class="contract-box">
+    <summary>Class Contract: <code>runtime/model/SlotRecycler.hpp</code></summary>
+    <pre><span class="d">// runtime/model/SlotRecycler.hpp (zero heap allocation inside claim/touch)</span>
+class SlotRecycler final {
+public:
+  explicit SlotRecycler(uint32_t slots);
+  std::optional&lt;uint32_t&gt; find(uint64_t key) const noexcept;
+  void touch(uint32_t slot, uint64_t load, bool chunk);
+  uint32_t claim(uint64_t key, uint64_t load, bool chunk);
+  void compact(uint32_t slots, const std::function&lt;void(uint32_t)&gt; &amp;evicted, const std::function&lt;void(uint32_t, uint32_t)&gt; &amp;moved);
+};</pre>
+  </details>
 </section>
 
 <!-- 12 TIERED CACHE & WRITEBEHIND -->

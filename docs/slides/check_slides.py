@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Verify Splash interactive HTML slide decks (syntax, DOM balance, search index, disk paths)."""
+"""Verify Splash interactive HTML slide decks and optionally sync Hub SEARCH_INDEX."""
 
 from __future__ import annotations
 
 import argparse
+import html
 import json
 import os
 import re
@@ -15,14 +16,16 @@ from collections import Counter
 from html.parser import HTMLParser
 from pathlib import Path
 
-EXPECTED_SLIDES: dict[str, int] = {
-    "index.html": 0,
-    "math-foundations-tutorial.html": 16,
-    "kernel-optimizations.html": 54,
-    "metal-kernel-workshop.html": 14,
-    "quantization-and-roofline-tutorial.html": 10,
-    "speculative-and-memory-tutorial.html": 14,
+DECK_META: dict[str, tuple[int, str]] = {
+    "index.html": (0, "Hub"),
+    "math-foundations-tutorial.html": (16, "Step 01 · Math"),
+    "kernel-optimizations.html": (54, "Step 02 · Master"),
+    "quantization-and-roofline-tutorial.html": (10, "Step 03 · Quant"),
+    "metal-kernel-workshop.html": (14, "Step 04 · Workshop"),
+    "speculative-and-memory-tutorial.html": (14, "Step 05 · Spec & Mem"),
+    "ane-and-host-steps-tutorial.html": (10, "Step 06 · ANE & Host"),
 }
+EXPECTED_SLIDES: dict[str, int] = {k: v[0] for k, v in DECK_META.items()}
 
 
 class SlideAuditParser(HTMLParser):
@@ -65,6 +68,57 @@ class SlideAuditParser(HTMLParser):
             self.unmatched.append((tag, self.stack[-3:]))
 
 
+def build_search_index(slides_dir: Path) -> list[list]:
+    """Extract slide titles, repo paths, and code tokens from all slide decks."""
+    entries: list[list] = []
+    for filename, (count, label) in DECK_META.items():
+        if count == 0:
+            continue
+        raw = (slides_dir / filename).read_text(encoding="utf-8")
+        slides = re.findall(r'<section class="slide[^>]*>(.*?)</section>', raw, flags=re.S)
+        for num, body in enumerate(slides, 1):
+            heading = re.search(r"<h[12][^>]*>(.*?)</h[12]>", body, flags=re.S)
+            title = html.unescape(re.sub(r"<[^>]+>", "", heading.group(1)).strip()) if heading else f"Slide {num}"
+            title = re.sub(r"\s+", " ", title)
+            paths = re.findall(r"(?:runtime|dev/tests/engine)/[A-Za-z0-9_./+-]+", body)
+            codes = re.findall(r'<code[^>]*>(.*?)</code>|<span class="src-sym"[^>]*>(.*?)</span>', body, flags=re.S)
+            tokens: list[str] = []
+            for p in paths:
+                tokens.append(p.rstrip(".,;:)'\""))
+            for c1, c2 in codes:
+                tok = html.unescape(re.sub(r"<[^>]+>", "", c1 or c2)).strip()
+                if 2 <= len(tok) <= 48:
+                    tokens.append(tok)
+            seen: set[str] = set()
+            uniq: list[str] = []
+            for tok in tokens:
+                low = tok.lower()
+                if low not in seen:
+                    seen.add(low)
+                    uniq.append(tok)
+            entries.append([filename, label, num, title, " ".join(uniq[:14])])
+    return entries
+
+
+def update_hub_index(slides_dir: Path) -> int:
+    """Rewrite const SEARCH_INDEX in index.html from current slide files."""
+    hub_path = slides_dir / "index.html"
+    raw = hub_path.read_text(encoding="utf-8")
+    index = build_search_index(slides_dir)
+    serialized = json.dumps(index, ensure_ascii=False).replace("<", "\\u003c")
+    updated, count = re.subn(
+        r"^  const SEARCH_INDEX = \[.*\];$",
+        lambda _m: f"  const SEARCH_INDEX = {serialized};",
+        raw,
+        count=1,
+        flags=re.M,
+    )
+    if count != 1:
+        raise AssertionError("Could not locate const SEARCH_INDEX = [...]; in index.html")
+    hub_path.write_text(updated, encoding="utf-8")
+    return len(index)
+
+
 def check_js_blocks(raw: str, filename: str, node_bin: str | None) -> str:
     """Syntax-check all inline <script> blocks with Node if available."""
     if not node_bin:
@@ -91,7 +145,12 @@ def main() -> int:
 
     parser = argparse.ArgumentParser(description="Verify Splash interactive tutorial HTML decks.")
     parser.add_argument("--repo", type=Path, default=default_repo, help="Source repo root for verifying file paths.")
+    parser.add_argument("--update-index", action="store_true", help="Rebuild Hub SEARCH_INDEX before validating.")
     args = parser.parse_args()
+
+    if args.update_index:
+        synced = update_hub_index(slides_dir)
+        print(f"Updated index.html SEARCH_INDEX ({synced} entries)")
 
     node_bin = shutil.which("node")
     all_paths: set[str] = set()
@@ -121,9 +180,8 @@ def main() -> int:
 
         print(f"{filename}: js={js_status} slides={audit.slide_count} h1={audit.h1_count} dups={{}} unmatched=[]")
 
-    # Verify Hub SEARCH_INDEX matches exact total slide count across decks
     hub_raw = (slides_dir / "index.html").read_text(encoding="utf-8")
-    search_match = re.search(r"const SEARCH_INDEX = (\[.*?\]);", hub_raw)
+    search_match = re.search(r"^  const SEARCH_INDEX = (\[.*\]);$", hub_raw, flags=re.M)
     if not search_match:
         raise AssertionError("index.html is missing const SEARCH_INDEX")
     search_index = json.loads(search_match.group(1))
@@ -135,7 +193,6 @@ def main() -> int:
             raise AssertionError(f"Invalid SEARCH_INDEX target: {fn}#{slide_num}")
     print(f"SEARCH_INDEX: {len(search_index)}/{expected_total} slide entries verified")
 
-    # Verify referenced codebase paths exist on disk when checked against full repo root
     missing = sorted(rel for rel in all_paths if not (args.repo / rel).exists())
     if missing:
         raise AssertionError(f"Missing paths under {args.repo}: {missing}")

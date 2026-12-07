@@ -127,7 +127,11 @@
   .bar{position:fixed;bottom:0;left:0;height:3px;background:var(--acc);transition:width .2s;z-index:25}
   @media (max-width:900px){.slide{padding:20px 18px 82px}.cols,.pair{flex-direction:column}.roadmap,.metric-row{grid-template-columns:1fr}.brand-title{display:none}}
   @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
-  body.math-only .pre-wrap,body.math-only pre{display:none}
+  body.math-only .pre-wrap,body.math-only pre,body.math-only details.contract-box{display:none}
+  details.contract-box{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--acc);border-radius:10px;padding:9px 14px;margin:8px 0 0}
+  details.contract-box summary{cursor:pointer;font-weight:600;color:var(--acc);font-size:13.5px}
+  details.contract-box[open] summary{margin-bottom:8px}
+  details.contract-box pre{font-size:12px;background:var(--bg)}
   @media print{
     :root,html[data-theme="light"]{--bg:#ffffff;--surface:#ffffff;--panel:#f6f8fa;--ink:#1f2328;--dim:#57606a;--acc:#0969da;--acc2:#1a7f37;--warn:#9a6700;--pink:#bf3989;--code:#24292f;--line:#d0d7de}
     html,body{height:auto!important;overflow:visible!important;background:#fff!important;color:#1f2328!important}
@@ -219,6 +223,14 @@ enum QuantKind : ushort {
       </div>
     </div>
   </div>
+  <details class="contract-box">
+    <summary>Header Contract: <code>runtime/metal/abi/QuantFormat.h</code> (<code>plane0 / plane1 / meta</code> Layout)</summary>
+    <pre><span class="d">// runtime/metal/abi/QuantFormat.h — repacked MDGG0001 layout for [N, K], G = K / 32, T = QUANT_TILE_ROWS:</span>
+plane0 [N / T][G][T][plane0_bytes]
+plane1 [N / T][G][T][plane1_bytes]   <span class="d">// none when plane1_bytes is 0</span>
+meta   [N / T][G / meta_groups][T][meta_bytes]
+<span class="d">// Group element e maps to chunk-owned slot quant_slot(e) = 8c + 2p + (e &amp; 1)</span></pre>
+  </details>
 </section>
 
 <!-- 04 FMTIQ3XXS -->
@@ -345,6 +357,15 @@ inline half2 quant_e4m3_pair(uint pair) {
     <tr><td><b>M = 33&ndash;128 (Large Verify / Chunk)</b></td><td>TGM <code>half</code> buffer &rarr; <code>matmul2d</code></td><td>Each dequantized block reused across 64&ndash;128 rows</td><td><code>common/gguf_staged.h</code></td></tr>
     <tr><td><b>M &gt; 64 Prefill (AF4/Q8)</b></td><td>TGM stage + int8 activations</td><td>2&times; neural accelerator rate on Apple10/11</td><td><code>prefill/gguf_prefill_int8.metal</code></td></tr>
   </table>
+  <details class="contract-box">
+    <summary>Class &amp; Struct Contract: <code>runtime/model/GgufImage.hpp</code></summary>
+    <pre><span class="d">// runtime/model/GgufImage.hpp</span>
+constexpr uint64_t tiledRows(uint64_t rows) noexcept {
+  return (rows + QUANT_TILE_ROWS - 1) / QUANT_TILE_ROWS * QUANT_TILE_ROWS;
+}
+struct RowOrder { uint64_t from = UINT64_MAX; uint32_t headRows = 0, keyHeads = 0, valueHeadsPerKey = 0; bool reversed = false; };
+struct SafetensorsSource { const SourceTensor *codes = nullptr, *scales = nullptr, *biases = nullptr, *bfloat16 = nullptr; };</pre>
+  </details>
 </section>
 
 <!-- 08 LAB 1: BIT INSPECTOR -->
@@ -413,6 +434,11 @@ inline half2 quant_e4m3_pair(uint pair) {
       <div class="metric-box"><span class="ml">Active Bytes Read / Step</span><span class="mv" id="r-bytes">-</span></div>
       <div class="metric-box"><span class="ml">Raw 1-Tok DRAM Ceiling</span><span class="mv" id="r-raw">-</span></div>
       <div class="metric-box"><span class="ml">Effective Speculative Ceiling</span><span class="mv" id="r-eff">-</span></div>
+    </div>
+    <div class="metric-row">
+      <div class="metric-box"><span class="ml">Full Model Weights (Plane0+1+Meta)</span><span class="mv" id="r-wt">-</span></div>
+      <div class="metric-box"><span class="ml">Scale / Meta Overhead</span><span class="mv" id="r-meta">-</span></div>
+      <div class="metric-box"><span class="ml">16 GB Unified RAM Verdict</span><span class="mv" id="r-fit">-</span></div>
     </div>
     <div class="meter"><div class="meter-fill" id="r-meter" style="width:40%"></div></div>
     <div class="lab-output" id="r-out"></div>
@@ -607,19 +633,29 @@ inline half2 quant_e4m3_pair(uint pair) {
   const rChip = document.getElementById('r-chip'), rModel = document.getElementById('r-model'), rFmt = document.getElementById('r-fmt');
   const rAcc = document.getElementById('r-acc'), rAccV = document.getElementById('r-acc-v');
   const rBytes = document.getElementById('r-bytes'), rRaw = document.getElementById('r-raw'), rEff = document.getElementById('r-eff'), rMeter = document.getElementById('r-meter'), rOut = document.getElementById('r-out');
+  const rWt = document.getElementById('r-wt'), rMeta = document.getElementById('r-meta'), rFit = document.getElementById('r-fit');
   function updateRoof(){
-    const bw = parseFloat(rChip.value), activeB = rModel.value==='moe35' ? 3.1 : rModel.value==='d27' ? 27.0 : 70.0;
+    const bw = parseFloat(rChip.value);
+    const activeB = rModel.value==='moe35' ? 3.1 : rModel.value==='d27' ? 27.0 : 70.0;
+    const totalB = rModel.value==='moe35' ? 35.0 : rModel.value==='d27' ? 27.0 : 70.0;
     const bpw = parseFloat(rFmt.value), acc = parseFloat(rAcc.value);
     rAccV.textContent = acc.toFixed(1);
     const gbStep = activeB * (bpw / 8) + 0.15; // +~0.15 GB KV/state overhead per step
     const util = 0.72; // realistic ~72% sustained Apple Silicon DRAM utilization after verify/dispatch overhead
     const rawTps = (bw / gbStep) * util;
     const specTps = rawTps * (acc / (1 + 0.22 * (acc - 1)));
+    const fullGb = totalB * (bpw / 8);
+    const metaPct = bpw < 4 ? 19.6 : bpw < 5 ? 11.1 : bpw < 9 ? 5.9 : 0.0;
+    const fits16 = fullGb <= 10.5;
     rBytes.textContent = `${gbStep.toFixed(2)} GB`;
     rRaw.textContent = `${rawTps.toFixed(1)} tok/s`;
     rEff.textContent = `${specTps.toFixed(1)} tok/s`;
+    rWt.textContent = `${fullGb.toFixed(1)} GiB`;
+    rMeta.textContent = `~${metaPct.toFixed(1)}% meta`;
+    rFit.textContent = fits16 ? 'Fits RAM (Resident)' : (rModel.value==='moe35' && fullGb <= 19 ? 'Streams via ExpertStore' : 'Needs 32+ GB');
+    rFit.style.color = fits16 ? 'var(--acc2)' : 'var(--warn)';
     rMeter.style.width = Math.min(100, (specTps / 180) * 100) + '%';
-    rOut.innerHTML = `<strong class="k">Theoretical @72% DRAM utilization: ${specTps.toFixed(1)} tok/s</strong><br><span class="small">Why it differs on 16 GB: if experts spill to SSD (~21.1% resident on Qwen4), NVMe latency caps actual decode at ~30 tok/s; at 32 GB+ (100% resident), this DRAM roofline governs real speed (65&ndash;85 M5 Air, 120&ndash;160 M5 Pro).</span>`;
+    rOut.innerHTML = `<strong class="k">Theoretical @72% DRAM utilization: ${specTps.toFixed(1)} tok/s (${fullGb.toFixed(1)} GiB repacked weights)</strong><br><span class="small">Why it differs on 16 GB: if experts spill to SSD (~21.1% resident on Qwen4), NVMe latency caps actual decode at ~30 tok/s; at 32 GB+ (100% resident), this DRAM roofline governs real speed (65&ndash;85 M5 Air, 120&ndash;160 M5 Pro).</span>`;
   }
   [rChip,rModel,rFmt,rAcc].forEach(el=>{ el.addEventListener('input', updateRoof); el.addEventListener('change', updateRoof); });
   updateRoof();
