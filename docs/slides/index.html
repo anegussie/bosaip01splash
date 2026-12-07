@@ -66,12 +66,29 @@
 
 <main>
   <h1>Splash Interactive Tutorial Hub</h1>
-  <p class="sub">Self-contained slide decks &amp; browser simulators covering Splash's 5-layer engine architecture, Metal quantization kernels, DFlash2 speculative tree verification, ARC expert caching, and Qwen4 Option 27 telemetry.</p>
+  <p class="sub">Math-first, self-contained slide decks &amp; browser simulators: start with exact equations, worked 2&times;2 numbers, and Equation &harr; Metal code links before diving into Splash's 5-layer engine and Qwen4 kernels.</p>
 
   <section class="grid" aria-label="Tutorial decks">
     <article class="card">
       <div>
-        <div class="card-k">Deck 01 &middot; 54 Slides &middot; Master Reference</div>
+        <div class="card-k">Step 01 &middot; Start Here (Math First) &middot; 14 Slides</div>
+        <h2>Math Behind Splash: Proofs, Worked Numbers &amp; Eq &harr; Code</h2>
+        <p>Start with the math before reading kernels: Roofline intensity, GDN online GD, RoPE orthogonality, exact Split-KV softmax merge, worked 2&times;2 numerical steppers, live Equation &harr; Metal synchronizer, and Hide/Show Code mode.</p>
+        <div class="badges">
+          <span class="badge lab">Lab: 2&times;2 Numerical Stepper</span>
+          <span class="badge lab">Lab: Equation &harr; Code Sync</span>
+          <span class="badge lab">Lab: Roofline &amp; Coupon</span>
+          <span class="badge lab">Lab: Softmax &amp; GDN Proof</span>
+        </div>
+      </div>
+      <div>
+        <a class="btn" href="math-foundations-tutorial.html">Start Here: Math Foundations &rarr;</a>
+      </div>
+    </article>
+
+    <article class="card">
+      <div>
+        <div class="card-k">Step 02 &middot; 54 Slides &middot; Architecture &amp; Master Reference</div>
         <h2>Metal Kernel Optimizations &amp; Architecture</h2>
         <p>Splash's 5-layer stack, Qwen4 hybrid layer dataflow, tile ladder, GDN 2-row scan, MoE combine, <code>ExpertStore</code> staging, decode state folding, <code>capture_cuts</code>, and Mac hardware scaling.</p>
         <div class="badges">
@@ -89,23 +106,7 @@
 
     <article class="card">
       <div>
-        <div class="card-k">Workshop 01 &middot; 12 Slides &middot; Hands-On + Linear Algebra</div>
-        <h2>Write Your First Metal Kernel in Splash</h2>
-        <p>Step-by-step developer workflow paired with exact Linear Algebra alongside the code: dual-side ABI structs, RMSNorm &amp; GDN equations, <code>CommandGraph</code> C++ ops, fp64 oracle tests, and <code>decode-profile</code>.</p>
-        <div class="badges">
-          <span class="badge lab">Lab: 32 KiB TGM Occupancy</span>
-          <span class="badge">Linear Algebra + Code</span>
-          <span class="badge">7-Step PR Guide</span>
-        </div>
-      </div>
-      <div>
-        <a class="btn" href="metal-kernel-workshop.html">Open Kernel Workshop &rarr;</a>
-      </div>
-    </article>
-
-    <article class="card">
-      <div>
-        <div class="card-k">Tutorial 02 &middot; 10 Slides &middot; Bit-Level + Roofline</div>
+        <div class="card-k">Step 03 &middot; 10 Slides &middot; Bit-Level Math + Roofline</div>
         <h2>Quantization Formats &amp; In-Register Decode</h2>
         <p>Inspect bit layouts inside <span class="mono">quant_formats.h</span>: <span class="mono">FmtIQ3XXS</span> parity signs, <span class="mono">FmtAF4G64</span> affine scales, <span class="mono">FmtQ4K</span> shift decoding, <span class="mono">FmtQ80</span> 34-byte blocks, and E4M3 FP8 bit-twiddling.</p>
         <div class="badges">
@@ -121,7 +122,23 @@
 
     <article class="card">
       <div>
-        <div class="card-k">Tutorials 03 &amp; 04 &middot; 14 Slides &middot; Decode &amp; Systems</div>
+        <div class="card-k">Step 04 &middot; 12 Slides &middot; Hands-On Metal + Linear Algebra</div>
+        <h2>Write Your First Metal Kernel in Splash</h2>
+        <p>Connect the math directly to dual-side ABI structs, RMSNorm &amp; interactive GDN Equation &harr; Code highlighting, <code>CommandGraph</code> C++ ops, fp64 oracle tests, and <code>decode-profile</code> (with <kbd>C</kbd> Math-Only toggle).</p>
+        <div class="badges">
+          <span class="badge lab">Lab: 32 KiB TGM Occupancy</span>
+          <span class="badge">Linear Algebra + Code</span>
+          <span class="badge">7-Step PR Guide</span>
+        </div>
+      </div>
+      <div>
+        <a class="btn" href="metal-kernel-workshop.html">Open Kernel Workshop &rarr;</a>
+      </div>
+    </article>
+
+    <article class="card">
+      <div>
+        <div class="card-k">Step 05 &middot; 14 Slides &middot; Probability &amp; Memory Systems</div>
         <h2>DFlash2 Speculative Tree &amp; ARC Memory Governor</h2>
         <p>Trace speculative candidate trees from Q8_0 edge scoring to <code>addStateFold()</code>, then explore how <code>MemoryGovernor</code>, <code>SlotRecycler</code> ARC <code>scan_</code> protection, and the 8 GiB SSD tier work on 16 GB Macs.</p>
         <div class="badges">
@@ -137,11 +154,11 @@
   </section>
 
   <section class="order-box">
-    <h2>Recommended Reading Order (100% Offline / <code>file://</code> Safe)</h2>
+    <h2>Recommended Math-First Reading Order (100% Offline / <code>file://</code> Safe)</h2>
     <ol>
-      <li><b>New to Splash?</b> Start with <a href="kernel-optimizations.html#4" style="color:var(--acc)">Deck 01 (Slides 4&ndash;7)</a> for Splash's 5-layer architecture &amp; Qwen4 layer flow.</li>
-      <li><b>Ready to write or modify a Metal kernel?</b> Follow <b>Workshop 01</b> (<a href="metal-kernel-workshop.html" style="color:var(--acc)">metal-kernel-workshop.html</a>) to connect the linear algebra directly to ABI headers, Metal SIMD shaders, C++ wrappers, and oracle tests.</li>
-      <li><b>Deep-diving bandwidth or residency?</b> Explore <b>Tutorial 02</b> (<a href="quantization-and-roofline-tutorial.html" style="color:var(--acc)">quantization-and-roofline-tutorial.html</a>) and <b>Tutorials 03 &amp; 04</b> (<a href="speculative-and-memory-tutorial.html" style="color:var(--acc)">speculative-and-memory-tutorial.html</a>).</li>
+      <li><b>Start with the Math &amp; Worked Examples:</b> open <b>Step 01 &mdash; Math Foundations</b> (<a href="math-foundations-tutorial.html" style="color:var(--acc)">math-foundations-tutorial.html</a>) for pure derivations, then step through <b>Slide 10</b> (2&times;2 GDN, 4-element INT8 &amp; RoPE numeric checks) and <b>Slide 11</b> (clickable Equation &harr; Metal Code synchronizer). Press <kbd>C</kbd> anytime to hide code and focus strictly on math.</li>
+      <li><b>Build Architecture &amp; Quantization Intuition:</b> scan <a href="kernel-optimizations.html#4" style="color:var(--acc)">Step 02 &mdash; Master Deck (Slides 4&ndash;12)</a> for the 5-layer stack &amp; Qwen4 layer flow, then <b>Step 03</b> (<a href="quantization-and-roofline-tutorial.html" style="color:var(--acc)">quantization-and-roofline-tutorial.html</a>) for bit-level dequantization and bandwidth bounds.</li>
+      <li><b>Map Equations to Production Kernels &amp; Systems:</b> follow <b>Step 04</b> (<a href="metal-kernel-workshop.html" style="color:var(--acc)">metal-kernel-workshop.html</a>) for ABI + Metal SIMD + C++ ops, and <b>Step 05</b> (<a href="speculative-and-memory-tutorial.html" style="color:var(--acc)">speculative-and-memory-tutorial.html</a>) for speculative tree verification and ARC memory management.</li>
     </ol>
   </section>
 </main>

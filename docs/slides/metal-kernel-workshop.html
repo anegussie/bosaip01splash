@@ -93,6 +93,18 @@
   .lab-controls label{font-size:13px;color:var(--code);display:flex;align-items:center;gap:6px}
   .lab-controls select,.lab-controls input{accent-color:var(--acc);background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:4px 8px}
   .lab-output{background:var(--bg);border:1px solid var(--line);border-left:4px solid var(--acc2);border-radius:8px;padding:10px 14px;font-size:14px}
+  .sym-map{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 10px}
+  .sym-chip{display:inline-flex;align-items:center;gap:5px;background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:3px 9px;font-size:12px;color:var(--code)}
+  .sym-chip em{font-style:normal;color:var(--pink);font-family:"SF Mono",Menlo,monospace;font-weight:600}
+  .eq-bar{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 10px}
+  .eq-btn{appearance:none;background:var(--panel);color:var(--code);border:1px solid var(--line);border-radius:8px;padding:5px 10px;font-size:12.5px;font-weight:550;cursor:pointer;display:inline-block}
+  .eq-btn:hover{border-color:var(--acc);color:var(--acc)}
+  .eq-btn.active{background:rgba(247,120,186,.16);border-color:var(--pink);color:var(--pink)}
+  .code-block-wrap{position:relative}
+  .code-line{display:block;padding:1px 8px;border-left:3px solid transparent;border-radius:3px}
+  .code-line.hl{background:rgba(247,120,186,.18);border-left-color:var(--pink);color:var(--ink);font-weight:600}
+  .code-ln{display:inline-block;width:26px;color:var(--dim);user-select:none}
+  body.math-only .pre-wrap,body.math-only .code-block-wrap{display:none}
   .metric-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0}
   .metric-box{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
   .metric-box .ml{display:block;font-size:11px;text-transform:uppercase;color:var(--dim)}
@@ -125,6 +137,7 @@
   <div class="top-actions">
     <a class="btn" href="index.html">&larr; Hub</a>
     <button type="button" class="btn" id="toc-btn">Contents <kbd>T</kbd></button>
+    <button type="button" class="btn" id="code-btn" aria-pressed="false">Hide Code <kbd>C</kbd></button>
     <button type="button" class="btn" id="mode-btn" aria-pressed="false">Reading Mode <kbd>M</kbd></button>
     <button type="button" class="btn" id="theme-btn" aria-pressed="false">Light <kbd>L</kbd></button>
   </div>
@@ -201,6 +214,7 @@ static_assert(sizeof(NgramEmbeddingParams) == 36,
   <div class="src-strip"><span class="src-lbl">Code</span><span class="src-path">runtime/metal/kernels/shared/hyper_connection.metal</span><span class="src-sym">hyper_connection_norm_loaded_2048</span></div>
   <div class="math-box"><b>Linear Algebra (Per-Stream RMSNorm):</b> for each token row <span class="eq">r &isin; [0, M)</span> and stream <span class="eq">s &isin; {0,1,2,3}</span> of hidden width <span class="eq">H = 2048</span>:<br>
   <span class="eq">&sigma;<sub>s</sub> = (&Sigma;<sub>i=0..H-1</sub> x<sub>r,s,i</sub><sup>2</sup>) / H + &epsilon;</span> &nbsp;&rarr;&nbsp; <span class="eq">y<sub>r,s,i</sub> = (x<sub>r,s,i</sub> &middot; &sigma;<sub>s</sub><sup>&minus;1/2</sup>) &middot; &gamma;<sub>s,i</sub></span> &nbsp;(accumulated in strict left-to-right pair order via <code>fp reassociate(off)</code>).</div>
+  <div class="sym-map"><span class="sym-chip"><em>x<sub>r,s,i</sub></em> &rarr; <code>xs[s][i]</code></span><span class="sym-chip"><em>&Sigma;x<sup>2</sup></em> &rarr; <code>sums[s]</code></span><span class="sym-chip"><em>&sigma;<sub>s</sub><sup>&minus;1/2</sup></em> &rarr; <code>scale[s]</code></span><span class="sym-chip"><em>&gamma;<sub>s,i</sub></em> &rarr; <code>ns[i]</code></span><span class="sym-chip"><em>y<sub>r,s,i</sub></em> &rarr; <code>out[c]</code></span></div>
   <pre><span class="d">// runtime/metal/kernels/shared/hyper_connection.metal (Pass 1 commit 3e2815cd)</span>
 #pragma clang fp reassociate(off)
 const uint hidden2 = kNormHidden / 2, width2 = kStreams * hidden2;
@@ -222,18 +236,15 @@ for (uint s = 0; s &lt; kStreams; ++s)
   <h2>Step 3: Map matrix recurrences onto SIMD shuffles</h2>
   <div class="src-strip"><span class="src-lbl">Code</span><span class="src-path">runtime/metal/kernels/prefill/gdn.metal</span><span class="src-sym">gdn_scan_prefill_phase / simd_shuffle_xor</span><span class="src-test">dev/tests/engine/gdn_metal_test.mm</span></div>
   <div class="math-box"><b>Linear Algebra (GDN Delta Rule on <span class="eq">S<sub>t</sub> &isin; &Ropf;<sup>128&times;128</sup></span>):</b> each token <span class="eq">t</span> applies decay <span class="eq">d<sub>t</sub></span>, projects memory <span class="eq">m<sub>t</sub> = S<sub>t</sub>k<sub>t</sub></span> (dot product across 128 cols = 8 lanes &times; 16 cols), updates <span class="eq">S<sub>t</sub> &larr; S<sub>t</sub> + &beta;<sub>t</sub>(v<sub>t</sub>&minus;m<sub>t</sub>)k<sub>t</sub><sup>T</sup></span>, and reads output <span class="eq">o<sub>t</sub> = S<sub>t</sub>q<sub>t</sub></span>. Holding <b>2 rows (<code>row0</code>, <code>row1</code>)</b> per lane reuses <span class="eq">k<sub>t</sub>, q<sub>t</sub></span> twice and overlaps shuffle latency!</div>
-  <pre><span class="d">// runtime/metal/kernels/prefill/gdn.metal (1 lane = 16 cols &times; 2 rows, 8 lanes/row)</span>
-for (uint c = 0; c &lt; Columns / 4; ++c) {
-  kv[c] = float4(key[c]);               <span class="d">// k_t[col..col+15] staged bf16 &rarr; fp32</span>
-  state0[c] *= d;  state1[c] *= d;      <span class="d">// S_t = d_t * S_{t-1} for row0 &amp; row1</span>
-  p0 = fma(state0[c], kv[c], p0);       <span class="d">// partial dot S[row0] &middot; k_t</span>
-  p1 = fma(state1[c], kv[c], p1);       <span class="d">// partial dot S[row1] &middot; k_t</span>
-}
-mem0 += simd_shuffle_xor(mem0, 1); mem1 += simd_shuffle_xor(mem1, 1);
-mem0 += simd_shuffle_xor(mem0, 2); mem1 += simd_shuffle_xor(mem1, 2);
-mem0 += simd_shuffle_xor(mem0, 4); mem1 += simd_shuffle_xor(mem1, 4);
-const float delta0 = (float(values[t * Rows + row0]) - mem0) * b; <span class="d">// &beta;_t(v_t - m_t)</span>
-const float delta1 = (float(values[t * Rows + row1]) - mem1) * b;</pre>
+  <div class="sym-map"><span class="sym-chip"><em>S<sub>t</sub></em> &rarr; <code>state0[c], state1[c]</code></span><span class="sym-chip"><em>d<sub>t</sub></em> &rarr; <code>d</code></span><span class="sym-chip"><em>&beta;<sub>t</sub></em> &rarr; <code>b</code></span><span class="sym-chip"><em>k<sub>t</sub></em> &rarr; <code>kv[c]</code></span><span class="sym-chip"><em>m<sub>t</sub></em> &rarr; <code>mem0, mem1</code></span><span class="sym-chip"><em>&beta;<sub>t</sub>(v<sub>t</sub>&minus;m<sub>t</sub>)</em> &rarr; <code>delta0, delta1</code></span></div>
+  <div class="eq-bar" id="ws-gdn-eqs">
+    <button type="button" class="eq-btn active" data-ws-gdn="0">[1] Decay d<sub>t</sub> &middot; S<sub>t&minus;1</sub></button>
+    <button type="button" class="eq-btn" data-ws-gdn="1">[2] Partial Dot S<sub>t</sub>&middot;k<sub>t</sub></button>
+    <button type="button" class="eq-btn" data-ws-gdn="2">[3] 8-Lane XOR Reduce &rarr; m<sub>t</sub></button>
+    <button type="button" class="eq-btn" data-ws-gdn="3">[4] Error Step &beta;<sub>t</sub>(v<sub>t</sub>&minus;m<sub>t</sub>)</button>
+  </div>
+  <div class="code-block-wrap"><pre id="ws-gdn-pre"></pre></div>
+  <div class="lab-output" id="ws-gdn-out" style="margin-top:8px"></div>
 </section>
 
 <!-- 06 STEP 4: C++ OP WRAPPER -->
@@ -381,10 +392,11 @@ template &lt;class T&gt; MetalBuffer upload(MetalBackend &amp;backend, const std
     <div class="col">
       <h3>More in this interactive tutorial series</h3>
       <ul>
+        <li><a href="math-foundations-tutorial.html" style="color:var(--acc)">Step 01: Math Behind Splash &mdash; Proofs, 2&times;2 Stepper &amp; Eq &harr; Code</a></li>
         <li><a href="index.html" style="color:var(--acc)">Splash Interactive Tutorial Hub</a></li>
-        <li><a href="kernel-optimizations.html" style="color:var(--acc)">Deck 01: 54-Slide Master Kernel &amp; Architecture Deck</a></li>
-        <li><a href="quantization-and-roofline-tutorial.html" style="color:var(--acc)">Tutorial 02: Quantization Formats &amp; Roofline</a></li>
-        <li><a href="speculative-and-memory-tutorial.html" style="color:var(--acc)">Tutorials 03 &amp; 04: DFlash2 Tree &amp; ARC Memory Governor</a></li>
+        <li><a href="kernel-optimizations.html" style="color:var(--acc)">Step 02: 54-Slide Master Kernel &amp; Architecture Deck</a></li>
+        <li><a href="quantization-and-roofline-tutorial.html" style="color:var(--acc)">Step 03: Quantization Formats &amp; Roofline</a></li>
+        <li><a href="speculative-and-memory-tutorial.html" style="color:var(--acc)">Step 05: DFlash2 Tree &amp; ARC Memory Governor</a></li>
       </ul>
     </div>
   </div>
@@ -402,7 +414,7 @@ template &lt;class T&gt; MetalBuffer upload(MetalBackend &amp;backend, const std
   const slides = [...document.querySelectorAll('.slide')];
   const tot = document.getElementById('tot'), num = document.getElementById('num'), bar = document.getElementById('bar');
   const prevBtn = document.getElementById('prev-btn'), nextBtn = document.getElementById('next-btn');
-  const tocBtn = document.getElementById('toc-btn'), modeBtn = document.getElementById('mode-btn'), themeBtn = document.getElementById('theme-btn');
+  const tocBtn = document.getElementById('toc-btn'), codeBtn = document.getElementById('code-btn'), modeBtn = document.getElementById('mode-btn'), themeBtn = document.getElementById('theme-btn');
   const tocDialog = document.getElementById('toc-dialog'), tocList = document.getElementById('toc-list'), tocFilter = document.getElementById('toc-filter');
   const pill = document.getElementById('chapter-pill'), liveStatus = document.getElementById('live-status');
   const chapters = [[0,'Math & ABI'],[3,'Metal Shaders & C++ Ops'],[6,'Selection, Oracle & Profiling'],[9,'TGM Lab & Checklist']];
@@ -449,9 +461,15 @@ template &lt;class T&gt; MetalBuffer upload(MetalBackend &amp;backend, const std
     modeBtn.innerHTML = on ? 'Slide Mode <kbd>M</kbd>' : 'Reading Mode <kbd>M</kbd>';
     if(on) slides[current].scrollIntoView({behavior:'auto',block:'start'});
   }
+  function toggleMathOnly(){
+    const on = document.body.classList.toggle('math-only');
+    codeBtn.setAttribute('aria-pressed', on?'true':'false');
+    codeBtn.innerHTML = on ? 'Show Code <kbd>C</kbd>' : 'Hide Code <kbd>C</kbd>';
+  }
 
   prevBtn.addEventListener('click', ()=>show(current-1,true));
   nextBtn.addEventListener('click', ()=>show(current+1,true));
+  codeBtn.addEventListener('click', toggleMathOnly);
   modeBtn.addEventListener('click', toggleMode);
   themeBtn.addEventListener('click', toggleTheme);
   tocBtn.addEventListener('click', ()=>{ renderToc(tocFilter.value); tocDialog.showModal(); tocFilter.focus(); });
@@ -463,11 +481,48 @@ template &lt;class T&gt; MetalBuffer upload(MetalBackend &amp;backend, const std
     if(['ArrowRight','ArrowDown','PageDown',' '].includes(e.key)){ e.preventDefault(); show(current+1,true); }
     else if(['ArrowLeft','ArrowUp','PageUp'].includes(e.key)){ e.preventDefault(); show(current-1,true); }
     else if(e.key==='t'||e.key==='T'||e.key==='/'){ e.preventDefault(); renderToc(tocFilter.value); tocDialog.showModal(); tocFilter.focus(); }
+    else if(e.key==='c'||e.key==='C'){ e.preventDefault(); toggleMathOnly(); }
     else if(e.key==='m'||e.key==='M'){ e.preventDefault(); toggleMode(); }
     else if(e.key==='l'||e.key==='L'){ e.preventDefault(); toggleTheme(); }
   });
 
+  // Slide 5 Interactive GDN Equation <-> Code Highlight
+  const wsGdnLines = [
+    '// runtime/metal/kernels/prefill/gdn.metal (1 lane = 16 cols x 2 rows, 8 lanes/row)',
+    'const float d = gates[t], b = gates[Block + t];',
+    'for (uint c = 0; c < Columns / 4; ++c) {',
+    '  kv[c] = float4(key[c]);',
+    '  state0[c] *= d;  state1[c] *= d;',
+    '  p0 = fma(state0[c], kv[c], p0);',
+    '  p1 = fma(state1[c], kv[c], p1);',
+    '}',
+    'mem0 += simd_shuffle_xor(mem0, 1); mem1 += simd_shuffle_xor(mem1, 1);',
+    'mem0 += simd_shuffle_xor(mem0, 2); mem1 += simd_shuffle_xor(mem1, 2);',
+    'mem0 += simd_shuffle_xor(mem0, 4); mem1 += simd_shuffle_xor(mem1, 4);',
+    'const float delta0 = (float(values[t * Rows + row0]) - mem0) * b;',
+    'const float delta1 = (float(values[t * Rows + row1]) - mem1) * b;'
+  ];
+  const wsGdnTerms = [
+    {hl:[1,4], text:'<strong>[1] Scalar Decay d<sub>t</sub> &middot; S<sub>t&minus;1</sub>:</strong> loads <code>d = gates[t]</code> once and multiplies all 16 register elements of both <code>state0</code> and <code>state1</code>.'},
+    {hl:[3,5,6], text:'<strong>[2] Local Dot S<sub>t</sub> &middot; k<sub>t</sub>:</strong> widens staged <code>bfloat4 key[c]</code> to fp32 <code>kv[c]</code> and accumulates partial products <code>p0, p1</code> across 4 chunks of 4 columns.'},
+    {hl:[8,9,10], text:'<strong>[3] 8-Lane XOR Reduce &rarr; m<sub>t</sub>:</strong> sums across all 8 lanes owning a row via interleaved <code>simd_shuffle_xor(1, 2, 4)</code> so lane pipeline latency overlaps.'},
+    {hl:[1,11,12], text:'<strong>[4] Scaled Error &beta;<sub>t</sub>(v<sub>t</sub> &minus; m<sub>t</sub>):</strong> computes scalar update weights <code>delta0, delta1</code> used immediately in the next <code>fma(kv[c], delta0, state0[c])</code> loop.'}
+  ];
+  const wsGdnEqs = document.getElementById('ws-gdn-eqs'), wsGdnPre = document.getElementById('ws-gdn-pre'), wsGdnOut = document.getElementById('ws-gdn-out');
+  function renderWsGdn(idx){
+    [...wsGdnEqs.querySelectorAll('.eq-btn')].forEach((b,i)=>b.classList.toggle('active', i===idx));
+    const t = wsGdnTerms[idx], hl = new Set(t.hl);
+    wsGdnPre.innerHTML = wsGdnLines.map((ln,i)=>{
+      const safe = ln.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+      return `<span class="code-line${hl.has(i)?' hl':''}"><span class="code-ln">${String(i+1).padStart(2,' ')}</span>${safe}</span>`;
+    }).join('\n');
+    wsGdnOut.innerHTML = t.text;
+  }
+  wsGdnEqs.addEventListener('click', e=>{ const b = e.target.closest('[data-ws-gdn]'); if(b) renderWsGdn(parseInt(b.dataset.wsGdn,10)); });
+  renderWsGdn(0);
+
   document.querySelectorAll('pre').forEach(pre=>{
+    if(pre.id==='ws-gdn-pre') return;
     const wrap = document.createElement('div'); wrap.className='pre-wrap'; pre.parentNode.insertBefore(wrap,pre); wrap.appendChild(pre);
     const c = document.createElement('button'); c.type='button'; c.className='copy-btn'; c.textContent='Copy';
     c.addEventListener('click', async ()=>{ try{ await navigator.clipboard.writeText(pre.innerText); }catch{} c.textContent='Copied'; setTimeout(()=>c.textContent='Copy',1200); });

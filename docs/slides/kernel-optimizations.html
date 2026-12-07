@@ -135,6 +135,12 @@
     border-left:4px solid var(--pink);border-radius:8px;
     padding:8px 16px;margin:2px 0 12px;color:var(--ink);font-size:14px}
   .math-box b{color:var(--pink);text-transform:uppercase;letter-spacing:.4px;font-size:11.5px}
+  .sym-map{display:flex;flex-wrap:wrap;gap:6px;margin:-4px 0 10px}
+  .sym-chip{display:inline-flex;align-items:center;gap:5px;background:var(--panel);border:1px solid var(--line);
+    border-radius:7px;padding:3px 9px;font-size:12px;color:var(--code)}
+  .sym-chip em{font-style:normal;color:var(--pink);font-family:"SF Mono",Menlo,monospace;font-weight:600}
+  .math-banner{max-width:960px;margin:14px auto 0;background:rgba(247,120,186,.08);border:1px solid rgba(247,120,186,.34);
+    border-radius:10px;padding:9px 14px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:13.5px}
   .eq{font-family:"SF Mono",Menlo,Consolas,monospace;color:var(--ink);font-size:13px}
   .how{background:var(--panel);border:1px solid var(--line);
     border-left:4px solid var(--acc);border-radius:8px;
@@ -315,6 +321,10 @@
     <button type="button" class="roadmap-item" data-jump="32"><span class="rm-k">Part IV &middot; Slides 33&ndash;38</span><span class="rm-t">Core Code Walkthroughs (I&ndash;VI)</span><span class="rm-s">Line-by-line before/after Metal changes</span></button>
     <button type="button" class="roadmap-item" data-jump="38"><span class="rm-k">Part V &middot; Slides 39&ndash;47</span><span class="rm-t">Qwen4 Option 27 &amp; Deep Walkthroughs</span><span class="rm-s">GDN, MoE, Q8_0, QSA/arenas, ARC, fold &amp; capture_cuts</span></button>
     <button type="button" class="roadmap-item" data-jump="47"><span class="rm-k">Part VI &middot; Slides 48&ndash;54</span><span class="rm-t">Numbers, Hardware Scaling &amp; Labs</span><span class="rm-s">Profiling tutorial, Mac upgrade guide, 4 labs &amp; file map</span></button>
+  </div>
+  <div class="math-banner">
+    <span><strong style="color:var(--pink)">Math-First Reader?</strong> Want derivations, 2&times;2 numerical steppers &amp; Equation &harr; Metal code links before reading shaders?</span>
+    <a class="btn" href="math-foundations-tutorial.html" style="border-color:rgba(247,120,186,.5);color:var(--pink)">Start with Math Foundations &rarr;</a>
   </div>
   <div class="paths" aria-label="Guided reading paths">
     <div class="path-card">
@@ -729,6 +739,7 @@
   it. Because the arithmetic runs while the load is in flight anyway, paying it
   inside the kernel is close to free; writing an fp16 copy first costs a full
   extra round trip over every byte, twice.</div>
+  <div class="math-box"><b>Mathematics of Format-Native Dequant:</b> uniform quantization noise obeys <span class="eq">MSE = &Delta;<sup>2</sup>/12 &rArr; SQNR &approx; 6.02b + 1.76 dB</span>, while in-register reconstruct <span class="eq">w = s&middot;(q &minus; z) + m</span> multiplies DRAM traffic by <span class="eq">b/16</span> (~<code>0.19&times;</code> for IQ3_XXS) with zero extra DRAM round trips.</div>
   <div class="how"><b>How the decode is fused into the multiply</b>
     <ol>
       <li>The kernel reads packed block bytes straight from the weight planes -
@@ -904,6 +915,7 @@ out  = fma(code, s, m);  <span class="d">// affine</span></pre>
   the input dimension being summed, so at one row the entire reduction belongs to a
   single lane - hence a register-only kernel. Splitting K across simdgroups is how
   enough loads get issued in parallel to saturate memory without adding traffic.</div>
+  <div class="math-box"><b>Operational Intensity Limit:</b> <span class="eq">I(1, N, K) = 2NK / (b<sub>x</sub>K + b<sub>w</sub>NK + b<sub>y</sub>N) &rarr; 2/b<sub>w</sub> &approx; 5.2 FLOPs/B</span> at IQ3_XXS (<span class="eq">M=1</span>) &mdash; 15&times; below the Apple GPU ridge point <span class="eq">I<sup>*</sup></span>, proving why column GEMV stays register/bandwidth-only!</div>
   <div class="how"><b>How a GEMV stays in registers</b>
     <ol>
       <li>Each threadgroup owns output columns; its eight simdgroups divide K,
@@ -1078,6 +1090,7 @@ out  = fma(code, s, m);  <span class="d">// affine</span></pre>
   int8 pipeline at double rate. The rounding is per row and per 64-input group, so an
   outlier channel costs only its own group - and a group containing an infinity or NaN
   gets NaN scales, so a bad lane fails alone instead of corrupting the row.</div>
+  <div class="math-box"><b>Symmetric Activation + Affine Weight Factoring:</b> <span class="eq">s<sub>x</sub> = max|x|/127</span>, <span class="eq">&langle;x, w&rangle; = &Sigma;<sub>g</sub> [ s<sub>x,g</sub>s<sub>w,g</sub>&langle;q<sub>x</sub>, q<sub>w</sub>&rangle; + s<sub>x,g</sub>z<sub>w,g</sub>(&Sigma;<sub>i&isin;g</sub> q<sub>x,i</sub>) ]</span> &mdash; int8 tensor product runs at 2&times; Apple10 MPP rate while zero-point <span class="eq">z<sub>w</sub></span> factors outside the inner loop!</div>
   <div class="how"><b>How int8 prefill doubles the rate</b>
     <ol>
       <li>A quantizer pass writes each row's 64-input groups as int8 codes with one
@@ -1502,6 +1515,7 @@ out  = fma(code, s, m);  <span class="d">// affine</span></pre>
   resident slots takes two waves, not 1.6. That is why widths are nudged to land on wave
   boundaries and why split-K exists: more threadgroups fill otherwise-empty slots, as long as
   the sum stays bit-identical.</div>
+  <div class="math-box"><b>Wave Ceiling &amp; Tail Efficiency Law:</b> <span class="eq">W = &lceil;&lceil;G / C&rceil; / R&rceil;</span>, utilization <span class="eq">&eta; = G / (W &middot; C &middot; R)</span>, where <span class="eq">G</span> = grid threadgroups, <span class="eq">C</span> = GPU cores, <span class="eq">R</span> = resident TGs/core. Crossing <span class="eq">W &rarr; W+1</span> by 1 TG pays an entire extra wave!</div>
   <div class="how"><b>How the wave law chooses a split</b>
     <ol>
       <li>Occupancy tables give each kernel's resident threadgroups per core - 10
@@ -1938,6 +1952,7 @@ out  = fma(code, s, m);  <span class="d">// affine</span></pre>
   then adds its own value - an update in place, so context lives in a fixed-size matrix
   instead of a growing cache. That moves the cost from KV traffic per token to state
   traffic per head, which is why residency and threadgroup handoffs decide the time.</div>
+  <div class="math-box"><b>Online Gradient Descent View:</b> minimizing <span class="eq">&Lopf;(S) = &frac12;&Vert;Sk<sub>t</sub> &minus; v<sub>t</sub>&Vert;<sub>2</sub><sup>2</sup></span> yields exact rank-1 contraction <span class="eq">S<sub>t</sub> = d<sub>t</sub>S<sub>t&minus;1</sub>(I &minus; &beta;<sub>t</sub>k<sub>t</sub>k<sub>t</sub><sup>T</sup>) + &beta;<sub>t</sub>v<sub>t</sub>k<sub>t</sub><sup>T</sup></span>, spectral radius <span class="eq">&rho; &le; 1</span> for <span class="eq">d<sub>t</sub>, &beta;<sub>t</sub> &isin; (0,1]</span>, and constant <span class="eq">O(d<sup>2</sup>)</span> memory vs <span class="eq">O(Ld)</span> KV.</div>
   <div class="how"><b>How the state moves through the kernel</b>
     <ol>
       <li>A threadgroup loads its slice of the recurrent state into threadgroup
@@ -2032,6 +2047,7 @@ out  = fma(code, s, m);  <span class="d">// affine</span></pre>
   a partial output, and the parts are reduced in fp32. More splits give more parallelism
   but also more reduce traffic, so the count comes from the page count that measured fastest
   - as-many-splits-as-one-tile-takes was slower for 2-4 tile sequences, hence the caps.</div>
+  <div class="math-box"><b>Split-KV Merge Identity:</b> given partial softmax triples <span class="eq">(m<sub>p</sub>, &ell;<sub>p</sub>, o<sub>p</sub>)</span> across page splits <span class="eq">p</span>, global <span class="eq">m = max<sub>p</sub> m<sub>p</sub></span> and <span class="eq">&alpha;<sub>p</sub> = e<sup>m<sub>p</sub>&minus;m</sup></span> reconstruct exact <span class="eq">O = (&Sigma;<sub>p</sub> &alpha;<sub>p</sub> o<sub>p</sub>) / (&Sigma;<sub>p</sub> &alpha;<sub>p</sub> &ell;<sub>p</sub>)</span> algebraically identically to unsplit softmax!</div>
   <div class="how"><b>How a split works</b>
     <ol>
       <li>A split owns a range of KV pages. Its threadgroups read those pages,
@@ -2278,6 +2294,7 @@ out  = fma(code, s, m);  <span class="d">// affine</span></pre>
   activates a few of them per token - the 35B-A3B uses 8 of 256. So an expert rarely sees many
   rows: the question is not how big the layer is but how many rows this expert gets, and that
   number is what picks the tile.</div>
+  <div class="math-box"><b>Coupon-Collector Occupancy Law:</b> for <span class="eq">k=8</span> active out of <span class="eq">E=256</span> experts over <span class="eq">M</span> tokens, expected unique active experts is <span class="eq">E &middot; [1 &minus; (1 &minus; k/E)<sup>M</sup>]</span> &rarr; <b>3.1%</b> at <span class="eq">M=1</span> (~32 avg rows/expert at <span class="eq">M=1024</span>), surging past <b>99%</b> by <span class="eq">M=150</span>!</div>
   <div class="how"><b>How routes are grouped and launched</b>
     <ol>
       <li>A select kernel finds each row's experts, and grouping packs the routes
@@ -2894,6 +2911,7 @@ out  = fma(code, s, m);  <span class="d">// affine</span></pre>
   <p class="sub">The same operation written the obvious way, and the way it ships.
   Each pair is followed by what each changed line buys.</p>
   <div class="math-box"><b>Linear Algebra:</b> Decode GEMV computes <span class="eq">y<sub>r,j</sub> = &Sigma;<sub>k=0..K&minus;1</sub> x<sub>r,k</sub> &middot; W<sub>j,k</sub></span> for <span class="eq">r &lt; M &le; 2</span>; INT8 affine prefill rewrites <span class="eq">&Sigma; (s<sub>a</sub>q<sub>a</sub>)(s<sub>w</sub>q<sub>w</sub> + z<sub>w</sub>) = s<sub>a</sub>s<sub>w</sub>&langle;q<sub>a</sub>, q<sub>w</sub>&rangle; + s<sub>a</sub>z<sub>w</sub>&Sigma;q<sub>a</sub></span>, lifting linear bias outside the dot loop!</div>
+  <div class="sym-map"><span class="sym-chip"><em>W</em> &rarr; <code>w0, w1, meta</code></span><span class="sym-chip"><em>s<sub>a</sub>, s<sub>a</sub>&Sigma;q<sub>a</sub></em> &rarr; <code>scales</code></span><span class="sym-chip"><em>q<sub>a</sub></em> &rarr; <code>codes</code></span><span class="sym-chip"><em>g</em> &rarr; <code>32/64-weight group</code></span></div>
 
   <div class="pair">
     <div class="col">
@@ -3280,6 +3298,7 @@ if (lane == 0) bits[w] = word;</pre>
   <p class="sub">The page loop is where a decode step spends most of its time, so the
   reductions, the rescaling and the epilogue all matter.</p>
   <div class="math-box"><b>Linear Algebra (Online Softmax Page Update):</b> Per 32-tok KV page <span class="eq">p</span>, <span class="eq">s<sub>p</sub> = q&middot;K<sub>p</sub><sup>T</sup>/&radic;d</span>, <span class="eq">m' = max(m, max(s<sub>p</sub>))</span>, <span class="eq">&alpha; = exp(m&minus;m')</span>, <span class="eq">&ell;' = &alpha;&ell; + &Sigma;exp(s<sub>p</sub>&minus;m')</span>, and <span class="eq">o' = &alpha;o + exp(s<sub>p</sub>&minus;m')V<sub>p</sub></span> (skipping rescale of <span class="eq">o</span> whenever <span class="eq">&alpha; = 1</span>!).</div>
+  <div class="sym-map"><span class="sym-chip"><em>m'</em> &rarr; <code>next_max</code></span><span class="sym-chip"><em>&alpha;</em> &rarr; <code>previous_scale</code></span><span class="sym-chip"><em>&ell;'</em> &rarr; <code>row_sum[fused_row]</code></span><span class="sym-chip"><em>P<sub>p</sub></em> &rarr; <code>probability[j]</code></span><span class="sym-chip"><em>o</em> &rarr; <code>running</code></span></div>
 
   <div class="pair">
     <div class="col">
@@ -3553,9 +3572,10 @@ constexpr uint32_t hostStepCheckLoads(std::chrono::milliseconds delay) noexcept 
 <section class="slide">
   <h2>Option 27 Pass 1 (I): Qwen4Exp vectorized Metal kernels</h2>
   <div class="src-strip"><span class="src-lbl">Commit 3e2815cd</span><span class="src-path">runtime/metal/kernels/shared/hyper_connection.metal</span><span class="src-path">runtime/ops/HyperConnection.cpp</span><span class="src-path">runtime/model/Qwen4Steps.cpp</span><span class="src-sym">hyper_connection_norm_loaded_2048</span></div>
+  <div class="math-box"><b>Linear Algebra (Per-Stream RMSNorm):</b> <span class="eq">y<sub>r,s,i</sub> = x<sub>r,s,i</sub> &middot; ((1/H)&Sigma;<sub>j=0..H&minus;1</sub> x<sub>r,s,j</sub><sup>2</sup> + &epsilon;)<sup>&minus;1/2</sup> &middot; g<sub>s</sub> &middot; &gamma;<sub>s,i</sub></span> across streams <span class="eq">s &isin; {0..3}</span> and <span class="eq">H = 2048</span>.</div>
+  <div class="sym-map"><span class="sym-chip"><em>x<sub>r,s,i</sub></em> &rarr; <code>xs[s][i]</code></span><span class="sym-chip"><em>&Sigma; x<sup>2</sup></em> &rarr; <code>sums[s]</code></span><span class="sym-chip"><em>&sigma;<sub>s</sub><sup>&minus;1/2</sup></em> &rarr; <code>scale[s]</code></span><span class="sym-chip"><em>&gamma;<sub>s,i</sub></em> &rarr; <code>ns[i]</code></span><span class="sym-chip"><em>y<sub>r,s,i</sub></em> &rarr; <code>out[c]</code></span></div>
   <div class="why"><b>Why:</b> Qwen4-35B-A3B repeats 40 layers of hyper-connection norms, gated delta net (GDN), sparse block-indexed attention (QSA), MoE routing/combine, and a streaming 10.73 GiB PLE n-gram table. On an 8-core M5 Air, uncoalesced scalar element loads and redundant barriers across those shared kernels consumed milliseconds per prefill chunk. <b>How:</b> vectorize loaded norms (<span class="mono">float2</span>/<span class="mono">bfloat2</span>), 2-row GDN scans (<span class="mono">bfloat4</span>), <span class="mono">bfloat4</span> MoE combine/mix, TG-cached expert row gathers, 16&times;64 QSA scorer tiles + block compaction, and keep <span class="mono">--activations bf16</span> rather than forcing Q8_0 int8 prefill.</div>
   <div class="plain"><b>How it fits in plain terms:</b> wider vector loads cut instruction count and keep every 32-thread simdgroup aligned on cache lines, while preserving exact floating-point reduction order via <code>#pragma clang fp reassociate(off)</code> so bit-exact router and residual outputs never drift.</div>
-  <div class="math-box"><b>Linear Algebra (Per-Stream RMSNorm):</b> <span class="eq">y<sub>r,s,i</sub> = x<sub>r,s,i</sub> &middot; ((1/H)&Sigma;<sub>j=0..H&minus;1</sub> x<sub>r,s,j</sub><sup>2</sup> + &epsilon;)<sup>&minus;1/2</sup> &middot; g<sub>s</sub> &middot; &gamma;<sub>s,i</sub></span> across streams <span class="eq">s &isin; {0..3}</span> and <span class="eq">H = 2048</span>.</div>
   <div class="how"><b>Kernels tuned in <code>qwen4-option27</code> commit <code>3e2815cd</code></b>
     <ol>
       <li><b><code>hyper_connection_norm_loaded_2048</code> / <code>mix</code> / <code>combine</code>:</b> scalar <code>float</code> loops replaced with <code>float2</code> / <code>bfloat2</code> pairs and 64-thread <code>bfloat4</code> staging (<code>72.43 &rarr; 69.65 ms</code> per 2,048 rows on Apple M5).</li>
@@ -3616,9 +3636,10 @@ out[c] = bfloat2(xs[s][i] * scale[s] * ns[i]);</pre>
 <section class="slide">
   <h2>Deep Dive (I): 2-row GDN prefill scan (<code>prefill/gdn.metal</code>)</h2>
   <div class="src-strip"><span class="src-lbl">Code</span><span class="src-path">runtime/metal/kernels/prefill/gdn.metal</span><span class="src-path">runtime/metal/kernels/common/gdn_primitives.h</span><span class="src-path">runtime/ops/GDN.cpp</span><span class="src-sym">gdn_scan_prefill_phase / prefill_gdn_scan_vh32</span><span class="src-test">dev/tests/engine/gdn_metal_test.mm</span></div>
+  <div class="math-box"><b>Linear Algebra (Rank-1 Delta Recurrence on <span class="eq">S<sub>t</sub> &isin; &Ropf;<sup>128&times;128</sup></span>):</b> <span class="eq">S<sub>t</sub> &larr; d<sub>t</sub>S<sub>t&minus;1</sub>; &nbsp;m<sub>t</sub> = S<sub>t</sub>k<sub>t</sub>; &nbsp;S<sub>t</sub> &larr; S<sub>t</sub> + &beta;<sub>t</sub>(v<sub>t</sub>&minus;m<sub>t</sub>)k<sub>t</sub><sup>T</sup>; &nbsp;o<sub>t</sub> = S<sub>t</sub>q<sub>t</sub></span>. Lanes hold two rows (<span class="eq">r<sub>0</sub>, r<sub>1</sub></span>) of 16 cols each, reducing <span class="eq">m<sub>t</sub>, o<sub>t</sub></span> via 3 interleaved shuffles.</div>
+  <div class="sym-map"><span class="sym-chip"><em>S<sub>t</sub></em> &rarr; <code>state0[c], state1[c]</code></span><span class="sym-chip"><em>d<sub>t</sub></em> &rarr; <code>d</code></span><span class="sym-chip"><em>&beta;<sub>t</sub></em> &rarr; <code>b</code></span><span class="sym-chip"><em>k<sub>t</sub></em> &rarr; <code>kv[c]</code></span><span class="sym-chip"><em>m<sub>t</sub></em> &rarr; <code>mem0, mem1</code></span><span class="sym-chip"><em>&beta;<sub>t</sub>(v<sub>t</sub>&minus;m<sub>t</sub>)</em> &rarr; <code>delta0, delta1</code></span><span class="sym-chip"><em>o<sub>t</sub></em> &rarr; <code>res0, res1</code></span></div>
   <div class="why"><b>Why it mattered:</b> Qwen4 runs Gated Delta Net (GDN) linear recurrence sequentially token-by-token inside each 128&times;128 value head. The single largest per-kernel prefill bottleneck (<code>163.28 ms</code> per 2,048 rows on 8-core M5 Air) was waiting on three serialized <code>simd_shuffle_xor(1, 2, 4)</code> reductions every token while staging full <code>float32</code> copies of <code>keys</code>, <code>queries</code>, and <code>values</code> in scarce threadgroup memory.</div>
   <div class="plain"><b>Tutorial mental model:</b> give each lane <b>two independent state rows</b> (<code>row0</code> and <code>row1 = row0 + Rows/2</code>). Because both rows multiply the exact same <code>k[t]</code> and <code>q[t]</code> vector, every DRAM load of <code>k</code>/<code>q</code> does twice the work, and interleaving <code>mem0</code> and <code>mem1</code> shuffles hides pipeline latency across the 8-lane reduction.</div>
-  <div class="math-box"><b>Linear Algebra (Rank-1 Delta Recurrence on <span class="eq">S<sub>t</sub> &isin; &Ropf;<sup>128&times;128</sup></span>):</b> <span class="eq">S<sub>t</sub> &larr; d<sub>t</sub>S<sub>t&minus;1</sub>; &nbsp;m<sub>t</sub> = S<sub>t</sub>k<sub>t</sub>; &nbsp;S<sub>t</sub> &larr; S<sub>t</sub> + &beta;<sub>t</sub>(v<sub>t</sub>&minus;m<sub>t</sub>)k<sub>t</sub><sup>T</sup>; &nbsp;o<sub>t</sub> = S<sub>t</sub>q<sub>t</sub></span>. Lanes hold two rows (<span class="eq">r<sub>0</sub>, r<sub>1</sub></span>) of 16 cols each, reducing <span class="eq">m<sub>t</sub>, o<sub>t</sub></span> via 3 interleaved shuffles.</div>
 
   <svg viewBox="0 0 880 128" width="100%" aria-label="GDN 2-row threadgroup scan pipeline diagram" style="background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px;margin-bottom:8px">
     <rect x="14" y="16" width="195" height="94" rx="8" fill="#0d1117" stroke="#58a6ff"/>
@@ -3695,9 +3716,10 @@ reinterpret_cast&lt;device bfloat4 *&gt;(output + ...)[c4] =
 <section class="slide">
   <h2>Deep Dive (II): MoE gather/combine &amp; Q8_0 DFlash2 selector</h2>
   <div class="src-strip"><span class="src-lbl">Code</span><span class="src-path">runtime/metal/kernels/shared/moe.metal</span><span class="src-path">runtime/metal/kernels/decode/sampling.metal</span><span class="src-path">runtime/ops/DraftSelector.cpp</span><span class="src-sym">moe_gather_rows / moe_combine / draft_select_edges_q80</span><span class="src-test">dev/tests/engine/draft_selector_metal_test.mm</span></div>
+  <div class="math-box"><b>Linear Algebra:</b> MoE combine evaluates <span class="eq">y<sub>r</sub> = res<sub>r</sub> + &Sigma;<sub>s=0..K-1</sub> w<sub>r,s</sub> E<sub>g(r,s)</sub>(x<sub>r</sub>)</span> in fp32 rank order; Q8_0 selector scores edge <span class="eq">(u, v)</span> as bilinear form <span class="eq">&langle;(d<sub>u</sub>q<sub>u</sub>) &odot; h<sub>t</sub>, d<sub>v</sub>q<sub>v</sub>&rangle;</span> over rank dims.</div>
+  <div class="sym-map"><span class="sym-chip"><em>g(r,s)</em> &rarr; <code>g0..g3</code></span><span class="sym-chip"><em>w<sub>r,s</sub></em> &rarr; <code>w0..w3</code></span><span class="sym-chip"><em>E<sub>g</sub>(x<sub>r</sub>)</em> &rarr; <code>v0..v3</code></span><span class="sym-chip"><em>(d<sub>u</sub>q<sub>u</sub>)&odot;h<sub>t</sub></em> &rarr; <code>context[i]</code></span><span class="sym-chip"><em>d<sub>v</sub>q<sub>v</sub></em> &rarr; <code>successor[j][i]</code></span></div>
   <div class="why"><b>Why both matter on streamed MoE:</b> (1) Qwen4 routes 8 experts + 1 shared expert across 40 layers, so <code>moe_gather_rows</code> and <code>moe_combine</code> touch hundreds of megabytes per chunk; and (2) under a 9 GiB cap, the DFlash2 draft token-edge selector codebooks sat in RAM alongside resident experts &mdash; cutting their size directly expands <code>ExpertStore</code> slots.</div>
   <div class="plain"><b>How they work together:</b> <code>moe_gather_rows</code> caches tile row indices once in threadgroup memory instead of re-dividing per 256-column strip; <code>moe_combine</code> shrinks to 64 threads using <code>bfloat4</code> 4-way unrolling; and <code>draft_select_edges_q80</code> packs 32 selector weights into 34-byte Q8_0 blocks (<code>1 half scale + 32 int8</code> vs <code>64 bytes bf16</code>).</div>
-  <div class="math-box"><b>Linear Algebra:</b> MoE combine evaluates <span class="eq">y<sub>r</sub> = res<sub>r</sub> + &Sigma;<sub>s=0..K-1</sub> w<sub>r,s</sub> E<sub>g(r,s)</sub>(x<sub>r</sub>)</span> in fp32 rank order; Q8_0 selector scores edge <span class="eq">(u, v)</span> as bilinear form <span class="eq">&langle;(d<sub>u</sub>q<sub>u</sub>) &odot; h<sub>t</sub>, d<sub>v</sub>q<sub>v</sub>&rangle;</span> over rank dims.</div>
 
   <div class="pair">
     <div class="col">
@@ -3770,8 +3792,9 @@ for (uint j = 0; j &lt; TaskCandidates; ++j) {
 <section class="slide">
   <h2>Deep Dive (III): QSA 16&times;64 score tiles, sparse attention &amp; ~469 MiB arena aliasing</h2>
   <div class="src-strip"><span class="src-lbl">Commit 3e2815cd</span><span class="src-path">runtime/metal/kernels/shared/block_indexer.metal</span><span class="src-path">runtime/metal/kernels/shared/sparse_attention.metal</span><span class="src-path">runtime/metal/kernels/common/sparse_attention_tile.h</span><span class="src-path">runtime/model/RuntimeArenas.hpp</span><span class="src-path">runtime/model/RuntimeArenas.cpp</span></div>
-  <div class="why"><b>Why these two changes pair up:</b> (1) Qwen4 sparse attention (QSA) previously staged both queries and keys in TGM per <code>block_indexer_score</code> tile and ran monolithic KV tiles; switching to a 16&times;64 key-staged tile + tile-part sparse split maximizes occupancy; and (2) aliasing mutually exclusive target &amp; draft context arenas reclaimed hundreds of MiB straight into <code>ExpertStore</code>.</div>
   <div class="math-box"><b>Linear Algebra (QSA Block Scorer):</b> for query rows <span class="eq">Q<sub>r,h</sub> &isin; &Ropf;<sup>16H&times;128</sup></span> and block keys <span class="eq">K<sub>b</sub> &isin; &Ropf;<sup>128&times;64</sup></span>, <span class="eq">Score[r, b] = (1/&radic;128) &Sigma;<sub>h=0..H&minus;1</sub> max(&langle;Q<sub>r,h</sub>, K<sub>b</sub>&rangle;, 0)</span> &rarr; selects top-<em>k</em> active KV blocks!</div>
+  <div class="sym-map"><span class="sym-chip"><em>1/&radic;128</em> &rarr; <code>kInvSqrtDimension</code></span><span class="sym-chip"><em>K<sub>b</sub></em> &rarr; <code>k[kPrefillScoreBlocks * kDimension]</code></span><span class="sym-chip"><em>&langle;Q, K<sub>b</sub>&rangle;</em> &rarr; <code>products</code></span><span class="sym-chip"><em>Parts</em> &rarr; <code>SPLASH_ATTENTION_TILE_PARTS</code></span></div>
+  <div class="why"><b>Why these two changes pair up:</b> (1) Qwen4 sparse attention (QSA) previously staged both queries and keys in TGM per <code>block_indexer_score</code> tile and ran monolithic KV tiles; switching to a 16&times;64 key-staged tile + tile-part sparse split maximizes occupancy; and (2) aliasing mutually exclusive target &amp; draft context arenas reclaimed hundreds of MiB straight into <code>ExpertStore</code>.</div>
 
   <div class="pair">
     <div class="col">

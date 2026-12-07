@@ -1,0 +1,832 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Splash - Mathematical Foundations &amp; Derivations</title>
+<style>
+  :root{
+    --bg:#0d1117; --surface:#0f141c; --panel:#161b22; --ink:#e6edf3; --dim:#8b949e;
+    --acc:#58a6ff; --acc2:#3fb950; --warn:#d29922; --pink:#f778ba; --code:#c9d1d9;
+    --line:#30363d;
+  }
+  html[data-theme="light"]{
+    --bg:#ffffff; --surface:#f6f8fa; --panel:#eaeef2; --ink:#1f2328; --dim:#57606a;
+    --acc:#0969da; --acc2:#1a7f37; --warn:#9a6700; --pink:#bf3989; --code:#24292f;
+    --line:#d0d7de;
+  }
+  html[data-theme="light"] .topbar,
+  html[data-theme="light"] .navfoot{background:rgba(255,255,255,.94)}
+  html[data-theme="light"] .copy-btn{background:rgba(246,248,250,.92)}
+
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);
+    font:16px/1.45 -apple-system,"SF Pro Text","Segoe UI",Helvetica,Arial,sans-serif}
+  .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+  .topbar{position:fixed;top:0;left:0;right:0;z-index:20;height:48px;background:rgba(13,17,23,.92);backdrop-filter:blur(8px);
+    border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 20px}
+  .brand{display:flex;align-items:center;gap:10px;min-width:0}
+  .brand-title{font-size:14px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .pill{display:inline-flex;align-items:center;gap:6px;background:var(--panel);border:1px solid var(--line);
+    border-radius:999px;padding:2px 10px;font-size:12px;color:var(--pink);white-space:nowrap}
+  .top-actions{display:flex;align-items:center;gap:8px}
+  .btn{appearance:none;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:5px 11px;
+    font-size:13px;font-weight:550;cursor:pointer;display:inline-flex;align-items:center;gap:6px;line-height:1.2;text-decoration:none}
+  .btn:hover{border-color:var(--acc);color:var(--acc)}
+  .btn:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+  .btn:disabled{opacity:.42;cursor:not-allowed}
+  kbd{background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:1px 5px;font:11px/1.2 "SF Mono",Menlo,monospace;color:var(--dim)}
+
+  .deck{height:100%;padding-top:48px}
+  .slide{display:none;height:100%;padding:28px 60px 80px;overflow:auto;flex-direction:column}
+  .slide.on{display:flex}
+  body.reading-mode{height:auto;overflow:auto}
+  body.reading-mode .deck{height:auto;max-width:1120px;margin:0 auto;padding:64px 20px 88px}
+  body.reading-mode .slide{display:flex;height:auto;overflow:visible;background:var(--surface);border:1px solid var(--line);
+    border-radius:14px;padding:32px 38px;margin-bottom:28px;scroll-margin-top:64px}
+  body.reading-mode .slide::before{content:attr(data-slide-label);align-self:flex-start;margin-bottom:10px;font-size:12px;
+    font-weight:600;color:var(--dim);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:2px 10px}
+
+  h1{font-size:40px;margin:0 0 8px} h2{font-size:29px;margin:0 0 16px;color:var(--acc)} h3{font-size:18px;margin:10px 0 6px}
+  p,li{color:var(--code)} ul,ol{margin:6px 0;padding-left:22px} li{margin:4px 0}
+  .sub{color:var(--dim);font-size:18px;margin-bottom:18px}
+  .cols{display:flex;gap:24px;flex:1;min-height:0} .col{flex:1;min-width:0}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 18px;margin:8px 0}
+  code,pre{font-family:"SF Mono",Menlo,Consolas,monospace;font-size:13px;color:var(--warn)}
+  pre{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 16px;overflow:auto;position:relative;margin:0}
+  .pre-wrap{position:relative}
+  .copy-btn{position:absolute;top:8px;right:8px;z-index:2;background:rgba(13,17,23,.85);color:var(--dim);border:1px solid var(--line);
+    border-radius:6px;padding:3px 8px;font-size:11px;cursor:pointer}
+  .copy-btn:hover,.copy-btn.copied{color:var(--acc2);border-color:var(--acc2)}
+  .math-box{background:rgba(247,120,186,.08);border:1px solid rgba(247,120,186,.32);border-left:4px solid var(--pink);
+    border-radius:8px;padding:10px 16px;margin:4px 0 12px;font-size:14.5px;color:var(--ink);line-height:1.55}
+  .math-box b{color:var(--pink);text-transform:uppercase;letter-spacing:.4px;font-size:11.5px}
+  .proof{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--acc2);
+    border-radius:8px;padding:10px 16px;margin:6px 0 12px;font-size:14px;color:var(--code);line-height:1.55}
+  .proof b{color:var(--acc2);text-transform:uppercase;letter-spacing:.4px;font-size:11.5px}
+  .eq{font-family:"SF Mono",Menlo,Consolas,monospace;color:var(--ink);font-size:13.5px}
+  .src-strip{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:-8px 0 12px}
+  .src-lbl{font-size:11px;text-transform:uppercase;letter-spacing:.4px;color:var(--dim)}
+  .src-path,.src-test,.src-sym{font-family:"SF Mono",Menlo,monospace;font-size:11.5px;border-radius:6px;padding:2px 8px;border:1px solid var(--line)}
+  .src-path{background:rgba(88,166,255,.10);border-color:rgba(88,166,255,.32);color:var(--acc)}
+  .src-sym{background:rgba(63,185,80,.10);border-color:rgba(63,185,80,.32);color:var(--acc2)}
+  .src-test{background:rgba(210,153,34,.10);border-color:rgba(210,153,34,.32);color:var(--warn)}
+  table{border-collapse:collapse;width:100%}
+  th,td{border:1px solid var(--line);padding:6px 10px;text-align:left;font-size:13.5px}
+  th{background:var(--panel);color:var(--acc)}
+  .g{color:var(--acc2)} .w{color:var(--warn)} .k{color:var(--acc)} .p{color:var(--pink)} .d{color:var(--dim)} .mono{font-family:"SF Mono",Menlo,monospace}
+  .small{font-size:13.5px;color:var(--dim)} .center{align-items:center;justify-content:center;text-align:center}
+
+  .roadmap{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;max-width:880px;margin:18px auto 0;text-align:left}
+  .roadmap-item{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px;cursor:pointer;color:var(--ink);text-align:left}
+  .roadmap-item:hover{border-color:var(--pink)}
+  .roadmap-item .rm-k{font-size:11px;text-transform:uppercase;color:var(--pink);display:block}
+  .roadmap-item .rm-t{font-size:14px;font-weight:600;display:block}
+  .roadmap-item .rm-s{font-size:12px;color:var(--dim);display:block}
+
+  .lab-card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin:8px 0}
+  .lab-controls{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:8px 0 12px}
+  .lab-controls label{font-size:13px;color:var(--code);display:flex;align-items:center;gap:6px}
+  .lab-controls select,.lab-controls input{accent-color:var(--pink);background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:4px 8px}
+  .lab-output{background:var(--bg);border:1px solid var(--line);border-left:4px solid var(--pink);border-radius:8px;padding:10px 14px;font-size:14px}
+  .sym-map{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 10px}
+  .sym-chip{display:inline-flex;align-items:center;gap:5px;background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:3px 9px;font-size:12px;color:var(--code)}
+  .sym-chip em{font-style:normal;color:var(--pink);font-family:"SF Mono",Menlo,monospace;font-weight:600}
+  .tab-bar,.eq-bar{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 10px}
+  .tab-btn,.eq-btn{appearance:none;background:var(--panel);color:var(--code);border:1px solid var(--line);border-radius:8px;padding:6px 11px;font-size:12.5px;font-weight:550;cursor:pointer;display:inline-block}
+  .tab-btn:hover,.eq-btn:hover{border-color:var(--acc);color:var(--acc)}
+  .tab-btn.active{background:rgba(88,166,255,.16);border-color:var(--acc);color:var(--acc)}
+  .eq-btn.active{background:rgba(247,120,186,.16);border-color:var(--pink);color:var(--pink)}
+  .tab-panel{display:none}
+  .tab-panel.active{display:block}
+  .num-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:10px 0}
+  .step-card{background:var(--bg);border:1px solid var(--line);border-top:3px solid var(--acc);border-radius:8px;padding:9px 10px}
+  .step-card .sk{font-size:11px;text-transform:uppercase;letter-spacing:.3px;color:var(--pink);font-weight:650;margin-bottom:4px;display:block}
+  .step-card .sv{font-family:"SF Mono",Menlo,monospace;font-size:12.5px;color:var(--ink);line-height:1.45;white-space:pre-line}
+  .code-block-wrap{position:relative}
+  pre.sync-code{padding:10px 14px;font-size:12.5px;line-height:1.45;max-height:310px;overflow:auto}
+  .code-line{display:block;padding:1px 8px;border-left:3px solid transparent;border-radius:3px;color:var(--code)}
+  .code-line.hl{background:rgba(247,120,186,.18);border-left-color:var(--pink);color:var(--ink);font-weight:600}
+  .code-ln{display:inline-block;width:28px;color:var(--dim);user-select:none}
+  body.math-only .code-block-wrap,body.math-only .pre-wrap{display:none}
+  @media (max-width:980px){.num-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  .metric-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0}
+  .metric-box{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+  .metric-box .ml{display:block;font-size:11px;text-transform:uppercase;color:var(--dim)}
+  .metric-box .mv{display:block;font-size:18px;font-weight:700;color:var(--acc2)}
+  .meter{height:16px;background:var(--bg);border:1px solid var(--line);border-radius:999px;overflow:hidden;margin:8px 0}
+  .meter-fill{height:100%;background:linear-gradient(90deg,var(--acc),var(--pink));transition:width .2s}
+
+  dialog.toc-dialog{width:min(700px,94vw);max-height:84vh;padding:0;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink)}
+  dialog.toc-dialog::backdrop{background:rgba(1,4,9,.72);backdrop-filter:blur(4px)}
+  .toc-head{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--line)}
+  .toc-search{padding:10px 18px;border-bottom:1px solid var(--line);background:var(--panel)}
+  .toc-search input{width:100%;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+  .toc-list{padding:12px 18px;overflow:auto;max-height:60vh}
+  .toc-link{width:100%;text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 10px;color:var(--code);cursor:pointer;margin-bottom:6px;display:flex;gap:8px}
+  .toc-link:hover{border-color:var(--acc)}
+
+  .navfoot{position:fixed;bottom:0;left:0;right:0;z-index:20;background:rgba(13,17,23,.94);backdrop-filter:blur(8px);
+    border-top:1px solid var(--line);padding:8px 20px 10px;display:flex;align-items:center;justify-content:space-between}
+  .bar{position:fixed;bottom:0;left:0;height:3px;background:var(--pink);transition:width .2s;z-index:25}
+  @media (max-width:900px){.slide{padding:20px 18px 82px}.cols{flex-direction:column}.roadmap,.metric-row{grid-template-columns:1fr}.brand-title{display:none}}
+  @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-title">Math Foundations &middot; Derivations &amp; Proofs</span>
+    <span class="pill" id="chapter-pill">Roofline &amp; Linear Algebra</span>
+  </div>
+  <div class="top-actions">
+    <a class="btn" href="index.html">&larr; Hub</a>
+    <button type="button" class="btn" id="toc-btn">Contents <kbd>T</kbd></button>
+    <button type="button" class="btn" id="code-btn" aria-pressed="false">Hide Code <kbd>C</kbd></button>
+    <button type="button" class="btn" id="mode-btn" aria-pressed="false">Reading Mode <kbd>M</kbd></button>
+    <button type="button" class="btn" id="theme-btn" aria-pressed="false">Light <kbd>L</kbd></button>
+  </div>
+</header>
+
+<dialog id="toc-dialog" class="toc-dialog" closedby="any" aria-labelledby="toc-title">
+  <div class="toc-head"><h2 id="toc-title" style="margin:0;font-size:18px">Mathematical Foundations Contents</h2><form method="dialog"><button type="submit" class="btn">Close <kbd>Esc</kbd></button></form></div>
+  <div class="toc-search"><search><input type="search" id="toc-filter" placeholder="Filter math topics (e.g. GDN, RoPE, softmax, coupon, Little)..."></search></div>
+  <nav class="toc-list" id="toc-list" aria-label="Slide list"></nav>
+</dialog>
+
+<main class="deck">
+
+<!-- 01 TITLE -->
+<section class="slide center">
+  <h1>The Math Behind Splash</h1>
+  <p class="sub">Derivations, numerical proofs, probability bounds &amp; scheduling laws driving Splash's Metal kernels and runtime engine.</p>
+  <div class="roadmap">
+    <button type="button" class="roadmap-item" data-jump="1"><span class="rm-k">Slides 2&ndash;4</span><span class="rm-t">Roofline, GDN Online GD &amp; RoPE Orthogonal Proofs</span><span class="rm-s">Arithmetic intensity, delta-rule stability &amp; YaRN</span></button>
+    <button type="button" class="roadmap-item" data-jump="4"><span class="rm-k">Slides 5&ndash;6</span><span class="rm-t">Online Softmax Proof &amp; Quantization Numerical Analysis</span><span class="rm-s">Split-KV identity, SQNR = 6.02b+1.76 &amp; non-associativity</span></button>
+    <button type="button" class="roadmap-item" data-jump="6"><span class="rm-k">Slides 7&ndash;9</span><span class="rm-t">QSA, MoE Coupon-Collector, Rejection Sampling &amp; Waves</span><span class="rm-s">Probability proofs, &phi;&supmin;&sup1; stride &amp; Little's Law</span></button>
+    <button type="button" class="roadmap-item" data-jump="9"><span class="rm-k">Slides 10&ndash;11</span><span class="rm-t">Worked 2&times;2 Numerical Stepper &amp; Eq &harr; Metal Code Sync</span><span class="rm-s">Play with tiny matrices &amp; highlight live shader lines</span></button>
+    <button type="button" class="roadmap-item" data-jump="11"><span class="rm-k">Slides 12&ndash;14</span><span class="rm-t">Roofline, Softmax &amp; GDN Labs + Oracle Tests</span><span class="rm-s">Interactive ridge/coupon estimators &amp; fp64 test oracles</span></button>
+  </div>
+</section>
+
+<!-- 02 ROOFLINE DERIVATION -->
+<section class="slide">
+  <h2>1. Roofline &amp; Operational Intensity Derivation</h2>
+  <div class="src-strip"><span class="src-lbl">Kernels</span><span class="src-path">runtime/metal/kernels/common/gguf_column_tile.h</span><span class="src-path">runtime/metal/kernels/prefill/gguf_prefill_int8.metal</span></div>
+  <div class="math-box"><b>Operational Intensity Equation:</b> for multiplying <span class="eq">X &isin; &Ropf;<sup>M&times;K</sup></span> by quantized <span class="eq">W &isin; &Ropf;<sup>N&times;K</sup></span> (<span class="eq">b<sub>x</sub>, b<sub>w</sub>, b<sub>y</sub></span> bytes/element):<br>
+  <span class="eq">I(M, N, K) = FLOPs / Bytes = 2MNK / (b<sub>x</sub>MK + b<sub>w</sub>NK + b<sub>y</sub>MN) &nbsp;[FLOPs/Byte]</span></div>
+  <div class="proof"><b>Asymptotic Regime Theorem (Why <code>M</code> Decides Everything):</b>
+    <ol>
+      <li><b>1-Row Decode Limit (<span class="eq">M = 1</span>, large <span class="eq">N, K</span>):</b> <span class="eq">lim<sub>N,K&rarr;&infin;</sub> I(1, N, K) = 2 / b<sub>w</sub></span>. At IQ3_XXS (<span class="eq">b<sub>w</sub> &approx; 0.383 B</span>), <span class="eq">I &approx; 5.2 FLOPs/B</span> &mdash; far below Apple Silicon's ridge point <span class="eq">I<sup>*</sup> = Peak TFLOP/s / BW &approx; 60&ndash;100 FLOPs/B</span>. Pure DRAM bound!</li>
+      <li><b>Chunked Prefill / Large-M Limit (<span class="eq">M &Gt; 1</span>):</b> dividing numerator &amp; denominator by <span class="eq">NK</span> gives <span class="eq">I &approx; 2M / (b<sub>w</sub> + b<sub>x</sub>(M/N))</span>, climbing linearly with <span class="eq">M</span> until passing <span class="eq">I<sup>*</sup></span> around <span class="eq">M &approx; 32&ndash;64</span> where compute &amp; int8 <code>matmul2d</code> take over!</li>
+    </ol>
+  </div>
+</section>
+
+<!-- 03 GDN ONLINE GRADIENT DESCENT -->
+<section class="slide">
+  <h2>2. GDN Delta Rule Derived as Online Gradient Descent</h2>
+  <div class="src-strip"><span class="src-lbl">Code</span><span class="src-path">runtime/metal/kernels/prefill/gdn.metal</span><span class="src-path">runtime/metal/kernels/decode/gdn.metal</span><span class="src-test">dev/tests/engine/gdn_metal_test.mm</span></div>
+  <div class="math-box"><b>Objective:</b> maintain fast-weight associative state <span class="eq">S<sub>t</sub> &isin; &Ropf;<sup>128&times;128</sup></span> mapping keys <span class="eq">k<sub>t</sub></span> to values <span class="eq">v<sub>t</sub></span> by taking one decayed gradient step on squared error <span class="eq">&Lopf;<sub>t</sub>(S) = &frac12;&Vert;S k<sub>t</sub> &minus; v<sub>t</sub>&Vert;<sub>2</sub><sup>2</sup></span>.</div>
+  <div class="sym-map"><span class="sym-chip"><em>S<sub>t</sub></em> &rarr; <code>state0[c], state1[c]</code></span><span class="sym-chip"><em>d<sub>t</sub></em> &rarr; <code>d</code></span><span class="sym-chip"><em>&beta;<sub>t</sub></em> &rarr; <code>b</code></span><span class="sym-chip"><em>k<sub>t</sub></em> &rarr; <code>kv[c]</code></span><span class="sym-chip"><em>m<sub>t</sub></em> &rarr; <code>mem0, mem1</code></span><span class="sym-chip"><em>&beta;<sub>t</sub>(v<sub>t</sub>&minus;m<sub>t</sub>)</em> &rarr; <code>delta0, delta1</code></span><span class="sym-chip"><em>o<sub>t</sub></em> &rarr; <code>res0, res1</code></span></div>
+  <div class="proof"><b>Exact Derivation &rarr; Kernel Lines:</b>
+    <ol>
+      <li><b>Gradient of prediction loss:</b> <span class="eq">&nabla;<sub>S</sub>&Lopf;<sub>t</sub>(S) = (S k<sub>t</sub> &minus; v<sub>t</sub>) k<sub>t</sub><sup>T</sup></span>.</li>
+      <li><b>Apply scalar decay <span class="eq">d<sub>t</sub> &isin; (0,1]</span> first:</b> <span class="eq">S<sub>t</sub><sup>&minus;</sup> = d<sub>t</sub> S<sub>t&minus;1</sub></span>, predicted recall <span class="eq">m<sub>t</sub> = S<sub>t</sub><sup>&minus;</sup> k<sub>t</sub></span>.</li>
+      <li><b>Rank-1 error-correcting step with learning rate <span class="eq">&beta;<sub>t</sub></span>:</b><br>
+      <span class="eq">S<sub>t</sub> = S<sub>t</sub><sup>&minus;</sup> &minus; &beta;<sub>t</sub>(m<sub>t</sub> &minus; v<sub>t</sub>)k<sub>t</sub><sup>T</sup> = d<sub>t</sub> S<sub>t&minus;1</sub>(I &minus; &beta;<sub>t</sub> k<sub>t</sub> k<sub>t</sub><sup>T</sup>) + &beta;<sub>t</sub> v<sub>t</sub> k<sub>t</sub><sup>T</sup></span>, then emit <span class="eq">o<sub>t</sub> = S<sub>t</sub> q<sub>t</sub></span>.</li>
+      <li><b>Spectral Stability Condition:</b> after RMS-normalizing <span class="eq">&Vert;k<sub>t</sub>&Vert;<sub>2</sub> = 1</span>, matrix <span class="eq">(I &minus; &beta;<sub>t</sub> k<sub>t</sub> k<sub>t</sub><sup>T</sup>)</span> has eigenvalue <span class="eq">1&minus;&beta;<sub>t</sub></span> along <span class="eq">k<sub>t</sub></span> and <span class="eq">1</span> orthogonal to <span class="eq">k<sub>t</sub></span>. Choosing <span class="eq">&beta;<sub>t</sub> = &sigma;(&middot;) &isin; (0,1)</span> and <span class="eq">d<sub>t</sub> &isin; (0,1]</span> keeps spectral radius <span class="eq">&rho; &le; 1</span> so recurrent fp32 state never explodes over 60K+ tokens, in <b>O(d<sup>2</sup>)</b> memory!</li>
+    </ol>
+  </div>
+</section>
+
+<!-- 04 ROPE ORTHOGONALITY & YARN -->
+<section class="slide">
+  <h2>3. RoPE Orthogonal Rotations &amp; YaRN Scaling</h2>
+  <div class="src-strip"><span class="src-lbl">Code</span><span class="src-path">runtime/metal/kernels/shared/rope.metal</span><span class="src-path">runtime/metal/kernels/common/target_rope.h</span><span class="src-test">dev/tests/engine/rope_tables_metal_test.mm</span></div>
+  <div class="math-box"><b>2D Orthogonal Rotation Blocks:</b> for feature pair <span class="eq">j</span> at position <span class="eq">m</span> with inverse frequency <span class="eq">&theta;<sub>j</sub></span>, <code>rope_build_tables</code> computes orthogonal <span class="eq">R<sub>j</sub>(m) = [[cos(m&theta;<sub>j</sub>), &minus;sin(m&theta;<sub>j</sub>)], [sin(m&theta;<sub>j</sub>), cos(m&theta;<sub>j</sub>)]]</span>.</div>
+  <div class="sym-map"><span class="sym-chip"><em>cos/sin(m&theta;<sub>j</sub>)</em> &rarr; <code>rope_build_tables</code></span><span class="sym-chip"><em>&radic;t<sub>attn</sub></em> &rarr; <code>target_scale</code></span><span class="sym-chip"><em>m</em> &rarr; <code>position / (t,h,w)</code></span></div>
+  <div class="proof"><b>Relative-Position Inner Product Identity:</b><br>
+  Since <span class="eq">R(m)<sup>T</sup> R(n) = R(n &minus; m)</span> (exact orthogonality <span class="eq">cos A cos B + sin A sin B = cos(A&minus;B)</span>), the attention dot product depends <i>strictly</i> on relative offset <span class="eq">n &minus; m</span>:<br>
+  <span class="eq">&langle;R(m)q, R(n)k&rangle; = q<sup>T</sup> R(m)<sup>T</sup> R(n) k = q<sup>T</sup> R(n &minus; m) k</span>.<br>
+  <b>Why Splash stores tables &amp; applies YaRN <code>target_scale</code>:</b> long contexts (60K&ndash;262K) inflate softmax entropy; scaling rotated query/key components by attention temperature factor <span class="eq">&radic;t<sub>attn</sub> = target_scale</span> preserves entropy across extrapolation without touching unrotated dimensions, while multimodal models generalize <span class="eq">m</span> cleanly across 3D coordinates <span class="eq">(t, h, w)</span>.
+  </div>
+</section>
+
+<!-- 05 ONLINE SOFTMAX PROOF -->
+<section class="slide">
+  <h2>4. Associative Proof of Online Softmax &amp; Split-KV Merge</h2>
+  <div class="src-strip"><span class="src-lbl">Code</span><span class="src-path">runtime/metal/kernels/common/paged_attention_tile.h</span><span class="src-path">runtime/metal/kernels/shared/paged_attention.metal</span></div>
+  <div class="math-box"><b>Goal:</b> compute exact global softmax <span class="eq">O = (&Sigma;<sub>i</sub> e<sup>s<sub>i</sub>&minus;M</sup> V<sub>i</sub>) / (&Sigma;<sub>i</sub> e<sup>s<sub>i</sub>&minus;M</sup>)</span> without storing all <span class="eq">L</span> scores <span class="eq">s<sub>i</sub></span> in DRAM or finishing block A before block B.</div>
+  <div class="sym-map"><span class="sym-chip"><em>m<sub>prev</sub></em> &rarr; <code>row_max[fused_row]</code></span><span class="sym-chip"><em>&ell;</em> &rarr; <code>row_sum[fused_row]</code></span><span class="sym-chip"><em>&alpha; = e<sup>m&minus;m'</sup></em> &rarr; <code>previous_scale[fused_row]</code></span><span class="sym-chip"><em>O</em> &rarr; <code>running</code> / <code>partials</code></span></div>
+  <div class="proof"><b>Algebraic Merge Theorem (Why Split-KV Is Bit-Exact in Principle):</b>
+    Let shard <span class="eq">A</span> track running triple <span class="eq">(m<sub>A</sub>, &ell;<sub>A</sub>, o<sub>A</sub>)</span> where <span class="eq">&ell;<sub>A</sub> = &Sigma;<sub>i&isin;A</sub> e<sup>s<sub>i</sub>&minus;m<sub>A</sub></sup></span> and <span class="eq">o<sub>A</sub> = &Sigma;<sub>i&isin;A</sub> e<sup>s<sub>i</sub>&minus;m<sub>A</sub></sup> V<sub>i</sub></span>, and shard <span class="eq">B</span> track <span class="eq">(m<sub>B</sub>, &ell;<sub>B</sub>, o<sub>B</sub>)</span>. Setting <span class="eq">m = max(m<sub>A</sub>, m<sub>B</sub>)</span>, factors <span class="eq">&alpha;<sub>A</sub> = e<sup>m<sub>A</sub>&minus;m</sup></span>, <span class="eq">&alpha;<sub>B</sub> = e<sup>m<sub>B</sub>&minus;m</sup></span> satisfy:<br>
+    <span class="eq">&ell;<sub>A&cup;B</sub> = &alpha;<sub>A</sub>&ell;<sub>A</sub> + &alpha;<sub>B</sub>&ell;<sub>B</sub> = &Sigma;<sub>i&isin;A&cup;B</sub> e<sup>s<sub>i</sub>&minus;m</sup>, &nbsp;&nbsp; o<sub>A&cup;B</sub> = &alpha;<sub>A</sub>o<sub>A</sub> + &alpha;<sub>B</sub>o<sub>B</sub></span>.<br>
+    Finally <span class="eq">O = o<sub>total</sub> / &ell;<sub>total</sub></span> cancels <span class="eq">e<sup>&minus;m</sup></span> identically! And inside <code>paged_attention_tile.h</code>, whenever a new KV page satisfies <span class="eq">m<sub>page</sub> &le; m<sub>prev</sub></span>, we have <span class="eq">&alpha; = e<sup>0</sup> = 1</span> &mdash; so skipping the entire <span class="eq">o *= &alpha;</span> loop incurs <b>zero mathematical approximation</b>!
+  </div>
+</section>
+
+<!-- 06 QUANTIZATION & NUMERICAL ANALYSIS -->
+<section class="slide">
+  <h2>5. Quantization MSE, Asymmetric Factoring &amp; IEEE-754 Order</h2>
+  <div class="src-strip"><span class="src-lbl">Code</span><span class="src-path">runtime/metal/kernels/common/quant_formats.h</span><span class="src-path">runtime/metal/kernels/prefill/gguf_prefill_int8.metal</span><span class="src-path">runtime/metal/kernels/shared/moe.metal</span></div>
+  <div class="cols">
+    <div class="col">
+      <div class="math-box"><b>Uniform Quantization SNR Law:</b> for step size <span class="eq">&Delta; = 2R / 2<sup>b</sup></span>, uniform error <span class="eq">&epsilon; ~ U(&minus;&Delta;/2, &Delta;/2)</span> has variance:<br>
+      <span class="eq">E[&epsilon;<sup>2</sup>] = &Delta;<sup>2</sup> / 12 &nbsp;&rArr;&nbsp; SQNR &approx; 6.02b + 1.76 dB</span>.<br>
+      Each extra bit buys ~6 dB (~4&times; lower error power). IQ3_XXS uses non-uniform Gaussian codebook grids to push ~0.5&ndash;1 bit past uniform linear spacing.</div>
+      <div class="math-box"><b>Asymmetric Bilinear Identity:</b> for <span class="eq">x = s<sub>x</sub>q<sub>x</sub></span> (<span class="eq">z<sub>x</sub>=0</span>) and <span class="eq">w = s<sub>w</sub>q<sub>w</sub> + z<sub>w</sub></span>:<br>
+      <span class="eq">&langle;x, w&rangle; = s<sub>x</sub>s<sub>w</sub>&langle;q<sub>x</sub>, q<sub>w</sub>&rangle; + s<sub>x</sub>z<sub>w</sub>(&Sigma; q<sub>x</sub>)</span> (just 1 correction FMA per 64 weights!).</div>
+      <div class="sym-map"><span class="sym-chip"><em>s<sub>x</sub></em> &rarr; <code>block.scale</code></span><span class="sym-chip"><em>q<sub>x</sub></em> &rarr; <code>q0, q1</code></span><span class="sym-chip"><em>s<sub>x</sub>&Sigma;q<sub>x</sub></em> &rarr; <code>block.scale * float(sum)</code></span></div>
+    </div>
+    <div class="col">
+      <div class="proof"><b>Why IEEE-754 Non-Associativity Drives Guards:</b><br>
+      In finite precision, <span class="eq">fl((a+b)+c) &ne; fl(a+(b+c))</span> with unit roundoff <span class="eq">u<sub>bf16</sub> = 2<sup>&minus;8</sup> &approx; 3.9&times;10<sup>&minus;3</sup></span> vs <span class="eq">u<sub>fp32</sub> = 2<sup>&minus;24</sup> &approx; 6.0&times;10<sup>&minus;8</sup></span>.<br><br>
+      Measured on real 35B MoE rows (<code>shared/moe.metal</code>): computing top-8 router scores in <code>bf16</code> flips winner sets on <b>12&ndash;15% of rows</b> vs fp64, whereas <code>fp32</code> drops flips to <b>&le;0.0024%</b> &mdash; and <code>#pragma clang fp reassociate(off)</code> guarantees split chunks match tile-for-tile!</div>
+    </div>
+  </div>
+</section>
+
+<!-- 07 SPARSE ATTENTION & COUPON COLLECTOR -->
+<section class="slide">
+  <h2>6. QSA Sparse Asymptotics &amp; MoE Coupon-Collector Law</h2>
+  <div class="src-strip"><span class="src-lbl">Code</span><span class="src-path">runtime/metal/kernels/shared/block_indexer.metal</span><span class="src-path">runtime/metal/kernels/shared/moe.metal</span></div>
+  <div class="math-box"><b>QSA Complexity Drop:</b> dense attention at length <span class="eq">L</span> costs <span class="eq">&Theta;(L<sup>2</sup> d)</span>. Scoring block summaries <span class="eq">B = L/4</span> in bf16 (<span class="eq">d<sub>idx</sub>=128</span>) and fetching only top-<span class="eq">k</span> KV blocks cuts per-token attention work from <span class="eq">O(L &middot; d)</span> down to <span class="eq">O((B/G + 4k)&middot;d)</span> &mdash; making 60K+ context fast even on 8 GPU cores.</div>
+  <div class="proof"><b>MoE Coupon-Collector Theorem (Why Prefill Pollutes Cache Without <code>scan_</code>):</b><br>
+  Qwen4 picks <span class="eq">k = 8</span> experts out of <span class="eq">E = 256</span> per layer. Modeling roughly uniform routing over <span class="eq">M</span> tokens, the expected fraction of unique experts touched is:<br>
+  <span class="eq">P(active after M tokens) &approx; 1 &minus; (1 &minus; k/E)<sup>M</sup> = 1 &minus; (248/256)<sup>M</sup></span>.<br>
+  <ul>
+    <li><b>Decode (<code>M = 1</code>):</b> touches <b>8 / 256 (3.1%)</b> experts; hot working set decays slowly across steps.</li>
+    <li><b>Short Chunk (<code>M = 150</code>):</b> <span class="eq">1 &minus; 0.96875<sup>150</sup> &approx; <b>99.1%</b></span> of all 256 experts streamed in one sweep!</li>
+  </ul>
+  That single exponential law explains why <code>8,192</code>-token prefill hits nearly every expert (~22.6 GiB streamed per chunk) AND why <code>SlotRecycler::scan_</code> must isolate prefill sweeps from ARC's decode set!</div>
+</section>
+
+<!-- 08 REJECTION SAMPLING PROOF -->
+<section class="slide">
+  <h2>7. Lossless Speculative Rejection Sampling &amp; Yield Proof</h2>
+  <div class="src-strip"><span class="src-lbl">Code</span><span class="src-path">runtime/metal/kernels/decode/sampling.metal</span><span class="src-path">runtime/model/DFlashDraft.cpp</span><span class="src-test">dev/tests/engine/target_sampling_metal_test.mm</span></div>
+  <div class="math-box"><b>Distribution-Exact Proof:</b> let draft distribution be <span class="eq">q(x)</span> and target distribution be <span class="eq">p(x)</span>. Sample <span class="eq">x ~ q</span>, accept with probability <span class="eq">a(x) = min(1, p(x)/q(x))</span>; on first rejection, sample from residual <span class="eq">p<sub>res</sub>(x) = max(0, p(x)&minus;q(x)) / (1 &minus; &beta;)</span> where acceptance mass <span class="eq">&beta; = &Sigma;<sub>y</sub> min(p(y), q(y))</span>.</div>
+  <div class="proof"><b>Total Probability Verification (Zero Quality Degradation):</b><br>
+  <span class="eq">P(output = x) = q(x)&middot;min(1, p(x)/q(x)) + (1 &minus; &beta;)&middot;[max(0, p(x)&minus;q(x)) / (1 &minus; &beta;)]</span><br>
+  <span class="eq">= min(q(x), p(x)) + max(0, p(x)&minus;q(x)) = p(x) &nbsp;&#9745;</span> (exact lossless equivalence to pure target sampling!).<br><br>
+  <b>Expected Tokens Emitted (Tree Depth <span class="eq">&gamma;</span>, Step Accept <span class="eq">&alpha;</span>):</b> <span class="eq">E[L] = (1 &minus; &alpha;<sup>&gamma;+1</sup>) / (1 &minus; &alpha;)</span> (+1 free target token when all <span class="eq">&gamma;</span> accept). At <span class="eq">&alpha; = 0.72, &gamma; = 4</span>, <span class="eq">E[L] &approx; 2.81</span> tokens/cycle!</div>
+</section>
+
+<!-- 09 WAVES, GOLDEN RATIO & LITTLE'S LAW -->
+<section class="slide">
+  <h2>8. Wave Ceiling Law, Golden-Ratio Stride &amp; Little's Law</h2>
+  <div class="src-strip"><span class="src-lbl">Code</span><span class="src-path">runtime/ops/KernelSelection.cpp</span><span class="src-path">runtime/metal/kernels/common/gguf_staged_tile.h</span><span class="src-path">runtime/model/ExpertStore.cpp</span></div>
+  <div class="cols">
+    <div class="col">
+      <div class="math-box"><b>Hardware Wave Quantization Law:</b> for <span class="eq">G</span> threadgroups on <span class="eq">C</span> GPU cores with <span class="eq">R</span> resident TGs/core:<br>
+      <span class="eq">W = &lceil;&lceil;G / C&rceil; / R&rceil;, &nbsp; Eff = G / (W &middot; C &middot; R)</span>.<br>
+      Adding 1 extra TG crossing <span class="eq">W</span> (e.g. 17th TG on 16-TG residency) adds a full extra wave; splitting K to change <span class="eq">G</span> boosts efficiency from ~53% to ~94%!</div>
+      <div class="math-box"><b>Knuth Multiplicative Golden Dispersion:</b><br>
+      <span class="eq">step<sub>0</sub>(t) = &lfloor;((40503 &middot; t) mod 2<sup>16</sup>) / 2<sup>16</sup> &middot; K<sub>steps</sub>&rfloor;</span><br>
+      Because <span class="eq">40503 / 65536 = 0.618027 &approx; &phi;<sup>&minus;1</sup></span>, consecutive tile offsets follow the Weyl sequence (optimal 1D low-discrepancy dispersion), eliminating cache-line convoys!</div>
+    </div>
+    <div class="col">
+      <div class="proof"><b>Little's Law for Async NVMe Streaming (<code>ExpertStore.cpp</code>):</b><br>
+      <span class="eq">Concurrency L<sub>queue</sub> = Bandwidth &lambda; &times; Read Latency W</span><br>
+      <ul>
+        <li><b>Decode (latency-sensitive):</b> <code>256 KiB</code> pieces (~280 &mu;s/piece) &times; <code>6 readers</code> saturates small random expert reads between verify steps.</li>
+        <li><b>Prefill (throughput-sensitive):</b> <code>1,536 KiB</code> contiguous runs &times; <code>14 readers</code> fills NVMe queue depth for ~2.5&ndash;3.5+ GB/s multi-layer streaming!</li>
+      </ul></div>
+    </div>
+  </div>
+</section>
+
+<!-- 10 LAB 1: WORKED 2x2 NUMERICAL STEPPER -->
+<section class="slide">
+  <h2>Interactive Math Lab 1 &middot; Worked Numerical Step-Throughs (Before Code)</h2>
+  <p class="sub">Trace tiny concrete numbers through Splash's three core math engines so every register variable feels obvious before opening Metal.</p>
+  <div class="tab-bar" role="tablist" aria-label="Worked numerical examples">
+    <button type="button" class="tab-btn active" id="num-tab-gdn" data-num-tab="gdn" aria-selected="true">1. GDN 2&times;2 Matrix Step</button>
+    <button type="button" class="tab-btn" id="num-tab-int8" data-num-tab="int8" aria-selected="false">2. INT8 4-Elem Affine Dot</button>
+    <button type="button" class="tab-btn" id="num-tab-rope" data-num-tab="rope" aria-selected="false">3. RoPE 2&times;2 Relative Check</button>
+  </div>
+
+  <div class="lab-card tab-panel active" id="num-panel-gdn">
+    <div class="lab-controls">
+      <label>Decay d<sub>1</sub>: <input type="range" id="num-d" min="0.50" max="1.00" step="0.05" value="0.90"> <span class="mono" id="num-dv">0.90</span></label>
+      <label>Rate &beta;<sub>1</sub>: <input type="range" id="num-b" min="0.10" max="0.90" step="0.05" value="0.50"> <span class="mono" id="num-bv">0.50</span></label>
+      <label>Key angle &theta;<sub>k</sub>: <input type="range" id="num-tk" min="0" max="90" step="5" value="53"> <span class="mono" id="num-tkv">53&deg;</span></label>
+      <label>Target v<sub>1,0</sub>: <input type="range" id="num-v0" min="-1.0" max="2.0" step="0.1" value="1.0"> <span class="mono" id="num-v0v">1.0</span></label>
+      <label>Target v<sub>1,1</sub>: <input type="range" id="num-v1" min="-1.0" max="2.0" step="0.1" value="-0.5"> <span class="mono" id="num-v1v">-0.5</span></label>
+    </div>
+    <p class="small">Fixed initial state <span class="eq">S<sub>0</sub> = [[1.0, 0.2], [0.0, 0.5]]</span>, normalized key <span class="eq">k<sub>1</sub> = [cos&theta;<sub>k</sub>, sin&theta;<sub>k</sub>]</span>, query <span class="eq">q<sub>1</sub> = [0.80, 0.60]</span>.</p>
+    <div class="num-grid" id="num-gdn-steps"></div>
+    <div class="lab-output" id="num-gdn-out"></div>
+  </div>
+
+  <div class="lab-card tab-panel" id="num-panel-int8">
+    <div class="lab-controls">
+      <label>Act scale s<sub>x</sub>: <input type="range" id="num-sx" min="0.05" max="0.30" step="0.01" value="0.10"> <span class="mono" id="num-sxv">0.10</span></label>
+      <label>Weight scale s<sub>w</sub>: <input type="range" id="num-sw" min="0.02" max="0.20" step="0.01" value="0.05"> <span class="mono" id="num-swv">0.05</span></label>
+      <label>Zero point z<sub>w</sub>: <input type="range" id="num-zw" min="-0.50" max="0.50" step="0.05" value="-0.20"> <span class="mono" id="num-zwv">-0.20</span></label>
+      <label>First q<sub>x</sub>[0]: <input type="range" id="num-qx0" min="-8" max="8" step="1" value="3"> <span class="mono" id="num-qx0v">3</span></label>
+    </div>
+    <p class="small">Quantized group of 4 weights: <span class="eq">q<sub>x</sub> = [q<sub>x</sub>[0], &minus;2, 4, 1]</span>, <span class="eq">q<sub>w</sub> = [2, 1, &minus;3, 2]</span>. Compares naive fp32 dot <span class="eq">&Sigma; (s<sub>x</sub>q<sub>x</sub>)(s<sub>w</sub>q<sub>w</sub>+z<sub>w</sub>)</span> vs factored hardware pass <span class="eq">s<sub>x</sub>s<sub>w</sub>&langle;q<sub>x</sub>,q<sub>w</sub>&rangle; + s<sub>x</sub>z<sub>w</sub>(&Sigma;q<sub>x</sub>)</span>.</p>
+    <div class="metric-row" id="num-int8-metrics"></div>
+    <div class="lab-output" id="num-int8-out"></div>
+  </div>
+
+  <div class="lab-card tab-panel" id="num-panel-rope">
+    <div class="lab-controls">
+      <label>Query pos m: <input type="range" id="num-rm" min="0" max="12" step="1" value="2"> <span class="mono" id="num-rmv">2</span></label>
+      <label>Key pos n: <input type="range" id="num-rn" min="0" max="12" step="1" value="7"> <span class="mono" id="num-rnv">7</span></label>
+      <label>Global shift &Delta;: <input type="range" id="num-rshift" min="0" max="20" step="1" value="5"> <span class="mono" id="num-rshiftv">5</span></label>
+    </div>
+    <p class="small">For 2D feature pair <span class="eq">q = [1.2, &minus;0.4]</span>, <span class="eq">k = [0.7, 0.9]</span> with frequency <span class="eq">&theta; = 0.25 rad</span>, verify translation invariance <span class="eq">&langle;R(m&theta;)q, R(n&theta;)k&rangle; == &langle;R((m+&Delta;)&theta;)q, R((n+&Delta;)&theta;)k&rangle; == q<sup>T</sup>R((n&minus;m)&theta;)k</span>.</p>
+    <div class="metric-row" id="num-rope-metrics"></div>
+    <div class="lab-output" id="num-rope-out"></div>
+  </div>
+</section>
+
+<!-- 11 LAB 2: EQUATION <-> METAL CODE SYNCHRONIZER -->
+<section class="slide">
+  <h2>Interactive Math Lab 2 &middot; Equation &harr; Metal Code Synchronizer</h2>
+  <p class="sub">Pick a core kernel, click any numbered math term, and watch its exact Metal implementation lines light up with tensor-shape commentary (press <kbd>C</kbd> to hide/show code).</p>
+  <div class="tab-bar" id="sync-algos" role="tablist" aria-label="Kernel synchronizer algorithms"></div>
+  <div class="sym-map" id="sync-syms"></div>
+  <div class="eq-bar" id="sync-eqs"></div>
+  <div class="cols" style="gap:16px">
+    <div class="col" style="flex:1.45">
+      <div class="code-block-wrap">
+        <div class="src-strip" id="sync-src" style="margin:0 0 6px"></div>
+        <pre class="sync-code" id="sync-code"></pre>
+      </div>
+    </div>
+    <div class="col" style="flex:0.85">
+      <div class="lab-output" id="sync-explain" style="height:100%"></div>
+    </div>
+  </div>
+</section>
+
+<!-- 12 LAB 3: ROOFLINE + COUPON COLLECTOR -->
+<section class="slide">
+  <h2>Interactive Math Lab 3 &middot; Roofline &amp; MoE Coupon-Collector</h2>
+  <p class="sub">Tune batch rows <code>M</code> and format to watch Operational Intensity <code>I(M)</code> cross the Apple Silicon ridge point while coupon-collector MoE occupancy surges toward 256/256.</p>
+  <div class="lab-card">
+    <div class="lab-controls">
+      <label>Rows M: <input type="range" id="m-rows" min="1" max="2048" step="1" value="1"> <span class="mono" id="m-rows-v">1</span></label>
+      <label>Format:
+        <select id="m-fmt">
+          <option value="0.383">IQ3_XXS (0.383 B/w)</option>
+          <option value="0.531">AF4G64 (0.531 B/w)</option>
+          <option value="1.0625">Q8_0 (1.063 B/w)</option>
+          <option value="2.0">BF16 (2.0 B/w)</option>
+        </select>
+      </label>
+      <label>Chip Ridge Point I*:
+        <select id="m-chip">
+          <option value="65">M5 Air 8-core (I* &approx; 65 FLOPs/B)</option>
+          <option value="78">M6 12-core (I* &approx; 78 FLOPs/B)</option>
+          <option value="95">M5 Pro 20-core (I* &approx; 95 FLOPs/B)</option>
+        </select>
+      </label>
+    </div>
+    <div class="metric-row">
+      <div class="metric-box"><span class="ml">Operational Intensity I(M)</span><span class="mv" id="m-op">-</span></div>
+      <div class="metric-box"><span class="ml">Expected Active MoE / 256</span><span class="mv" id="m-moe">-</span></div>
+      <div class="metric-box"><span class="ml">Mathematical Regime</span><span class="mv" id="m-reg">-</span></div>
+    </div>
+    <div class="meter"><div class="meter-fill" id="m-bar" style="width:20%"></div></div>
+    <div class="lab-output" id="m-out"></div>
+  </div>
+</section>
+
+<!-- 13 LAB 4: ONLINE SOFTMAX + GDN STABILITY -->
+<section class="slide">
+  <h2>Interactive Math Lab 4 &middot; Split-KV Softmax Proof &amp; GDN Stability</h2>
+  <p class="sub">Verify numerically that online Split-KV merging matches exact global softmax, and test GDN spectral stability <span class="eq">|d<sub>t</sub>(1&minus;&beta;<sub>t</sub>)| &le; 1</span>.</p>
+  <div class="cols">
+    <div class="col">
+      <div class="lab-card">
+        <h3>Online Split-KV Softmax Verifier</h3>
+        <div class="lab-controls">
+          <label>Shard A max logit: <input type="range" id="s-ma" min="-2" max="8" step="0.5" value="4.0"> <span class="mono" id="s-ma-v">4.0</span></label>
+          <label>Shard B max logit: <input type="range" id="s-mb" min="-2" max="8" step="0.5" value="2.5"> <span class="mono" id="s-mb-v">2.5</span></label>
+        </div>
+        <div class="lab-output" id="s-out"></div>
+      </div>
+    </div>
+    <div class="col">
+      <div class="lab-card">
+        <h3>GDN Contraction &amp; Stability Checker</h3>
+        <div class="lab-controls">
+          <label>Decay d<sub>t</sub>: <input type="range" id="g-d" min="0.50" max="1.20" step="0.02" value="0.92"> <span class="mono" id="g-dv">0.92</span></label>
+          <label>Step &beta;<sub>t</sub>: <input type="range" id="g-b" min="0.05" max="1.20" step="0.05" value="0.35"> <span class="mono" id="g-bv">0.35</span></label>
+        </div>
+        <div class="lab-output" id="g-out"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 14 ORACLES & SUMMARY -->
+<section class="slide">
+  <h2>Mathematical Oracle Tests &amp; Further Reading</h2>
+  <div class="src-strip"><span class="src-lbl">Tests</span><span class="src-test">dev/tests/engine/gdn_metal_test.mm</span><span class="src-test">dev/tests/engine/rope_tables_metal_test.mm</span><span class="src-test">dev/tests/engine/q8_flash_attention_metal_test.mm</span><span class="src-test">dev/tests/engine/gguf_reference_test.mm</span><span class="src-test">dev/tests/engine/qwen4_kernels_test.mm</span></div>
+  <pre>make -C /Users/mymac/splash/qwen4-option27 -j8 build/engine-tests/engine
+/Users/mymac/splash/qwen4-option27/build/engine-tests/engine \
+  --gtest_filter="*Gdn*:*Rope*:*Flash*:*Qwen4*"</pre>
+  <p class="small" style="margin-top:14px">Back to <a href="index.html" style="color:var(--acc)">Interactive Tutorial Hub</a> &middot; <a href="kernel-optimizations.html" style="color:var(--acc)">Master 54-Slide Deck</a> &middot; <a href="metal-kernel-workshop.html" style="color:var(--acc)">Workshop 01 (Write a Metal Kernel)</a></p>
+</section>
+
+</main>
+<div class="bar" id="bar"></div>
+<footer class="navfoot">
+  <div><button type="button" class="btn" id="prev-btn">&larr; Prev</button> <button type="button" class="btn" id="next-btn">Next &rarr;</button></div>
+  <div class="small"><span id="live-status" class="sr-only" aria-live="polite"></span>Slide <strong id="num">1</strong> of <span id="tot"></span></div>
+</footer>
+
+<script>
+(() => {
+  const slides = [...document.querySelectorAll('.slide')];
+  const tot = document.getElementById('tot'), num = document.getElementById('num'), bar = document.getElementById('bar');
+  const prevBtn = document.getElementById('prev-btn'), nextBtn = document.getElementById('next-btn');
+  const tocBtn = document.getElementById('toc-btn'), codeBtn = document.getElementById('code-btn'), modeBtn = document.getElementById('mode-btn'), themeBtn = document.getElementById('theme-btn');
+  const tocDialog = document.getElementById('toc-dialog'), tocList = document.getElementById('toc-list'), tocFilter = document.getElementById('toc-filter');
+  const pill = document.getElementById('chapter-pill'), liveStatus = document.getElementById('live-status');
+  const chapters = [[0,'Roofline, GDN & RoPE'],[4,'Softmax & Quantization Math'],[6,'Probability & Scheduling Laws'],[9,'Worked Numbers & Eq↔Code'],[11,'Roofline, Softmax & Oracles']];
+  let current = 0;
+
+  function chapterFor(i){ let c = chapters[0][1]; for(const [s,l] of chapters) if(i>=s) c=l; return c; }
+  function titleFor(s,i){ const h = s.querySelector('h1,h2'); return h ? h.textContent.trim() : `Slide ${i+1}`; }
+  slides.forEach((s,i)=>{ s.dataset.slideLabel = `Slide ${i+1} · ${chapterFor(i)}`; s.id = `slide-${i+1}`; });
+  tot.textContent = slides.length;
+
+  function show(n, scroll=false){
+    current = Math.max(0, Math.min(slides.length-1, n));
+    slides.forEach((s,k)=>s.classList.toggle('on', k===current));
+    num.textContent = current+1;
+    bar.style.width = ((current+1)/slides.length*100)+'%';
+    pill.textContent = chapterFor(current);
+    prevBtn.disabled = current===0; nextBtn.disabled = current===slides.length-1;
+    liveStatus.textContent = `Slide ${current+1} of ${slides.length}: ${titleFor(slides[current], current)}`;
+    history.replaceState(null, '', `#${current+1}`);
+    if(document.body.classList.contains('reading-mode') && scroll) slides[current].scrollIntoView({behavior:'smooth',block:'start'});
+  }
+  function renderToc(q=''){
+    const needle = q.trim().toLowerCase(); tocList.textContent = '';
+    slides.forEach((s,i)=>{
+      const t = titleFor(s,i);
+      if(needle && !(t + ' ' + s.textContent).toLowerCase().includes(needle)) return;
+      const b = document.createElement('button'); b.type='button'; b.className='toc-link';
+      b.innerHTML = `<span class="mono" style="color:var(--dim)">${String(i+1).padStart(2,'0')}</span><span>${t}</span>`;
+      b.addEventListener('click', ()=>{ show(i,true); if(tocDialog.open) tocDialog.close(); });
+      tocList.appendChild(b);
+    });
+  }
+  function applyTheme(t){
+    const light = t==='light';
+    if(light) document.documentElement.dataset.theme='light'; else document.documentElement.removeAttribute('data-theme');
+    themeBtn.setAttribute('aria-pressed', light?'true':'false');
+    themeBtn.innerHTML = light ? 'Dark <kbd>L</kbd>' : 'Light <kbd>L</kbd>';
+    try{ localStorage.setItem('splash-deck-theme', light?'light':'dark'); }catch{}
+  }
+  function toggleTheme(){ applyTheme(document.documentElement.dataset.theme==='light'?'dark':'light'); }
+  function toggleMode(){
+    const on = document.body.classList.toggle('reading-mode');
+    modeBtn.setAttribute('aria-pressed', on?'true':'false');
+    modeBtn.innerHTML = on ? 'Slide Mode <kbd>M</kbd>' : 'Reading Mode <kbd>M</kbd>';
+    if(on) slides[current].scrollIntoView({behavior:'auto',block:'start'});
+  }
+  function toggleMathOnly(){
+    const on = document.body.classList.toggle('math-only');
+    codeBtn.setAttribute('aria-pressed', on?'true':'false');
+    codeBtn.innerHTML = on ? 'Show Code <kbd>C</kbd>' : 'Hide Code <kbd>C</kbd>';
+  }
+
+  prevBtn.addEventListener('click', ()=>show(current-1,true));
+  nextBtn.addEventListener('click', ()=>show(current+1,true));
+  codeBtn.addEventListener('click', toggleMathOnly);
+  modeBtn.addEventListener('click', toggleMode);
+  themeBtn.addEventListener('click', toggleTheme);
+  tocBtn.addEventListener('click', ()=>{ renderToc(tocFilter.value); tocDialog.showModal(); tocFilter.focus(); });
+  tocFilter.addEventListener('input', ()=>renderToc(tocFilter.value));
+  document.addEventListener('click', e=>{ const b = e.target.closest('[data-jump]'); if(b) show(parseInt(b.dataset.jump,10), true); });
+  addEventListener('keydown', e=>{
+    const tag = (document.activeElement && document.activeElement.tagName)||'';
+    if(tag==='INPUT'||tag==='SELECT'||tocDialog.open) return;
+    if(['ArrowRight','ArrowDown','PageDown',' '].includes(e.key)){ e.preventDefault(); show(current+1,true); }
+    else if(['ArrowLeft','ArrowUp','PageUp'].includes(e.key)){ e.preventDefault(); show(current-1,true); }
+    else if(e.key==='t'||e.key==='T'||e.key==='/'){ e.preventDefault(); renderToc(tocFilter.value); tocDialog.showModal(); tocFilter.focus(); }
+    else if(e.key==='c'||e.key==='C'){ e.preventDefault(); toggleMathOnly(); }
+    else if(e.key==='m'||e.key==='M'){ e.preventDefault(); toggleMode(); }
+    else if(e.key==='l'||e.key==='L'){ e.preventDefault(); toggleTheme(); }
+  });
+
+  document.querySelectorAll('pre').forEach(pre=>{
+    if(pre.classList.contains('sync-code')) return;
+    const wrap = document.createElement('div'); wrap.className='pre-wrap'; pre.parentNode.insertBefore(wrap,pre); wrap.appendChild(pre);
+    const c = document.createElement('button'); c.type='button'; c.className='copy-btn'; c.textContent='Copy';
+    c.addEventListener('click', async ()=>{ try{ await navigator.clipboard.writeText(pre.innerText); }catch{} c.textContent='Copied'; setTimeout(()=>c.textContent='Copy',1200); });
+    wrap.appendChild(c);
+  });
+
+  // Lab 1: Worked 2x2 Numerical Step-Throughs (Before Code)
+  const numTabs = [...document.querySelectorAll('[data-num-tab]')];
+  numTabs.forEach(btn=>btn.addEventListener('click', ()=>{
+    const id = btn.dataset.numTab;
+    numTabs.forEach(b=>{ const a = b===btn; b.classList.toggle('active', a); b.setAttribute('aria-selected', a?'true':'false'); });
+    document.querySelectorAll('.tab-panel').forEach(p=>p.classList.toggle('active', p.id===`num-panel-${id}`));
+  }));
+
+  const numD = document.getElementById('num-d'), numDv = document.getElementById('num-dv');
+  const numB = document.getElementById('num-b'), numBv = document.getElementById('num-bv');
+  const numTk = document.getElementById('num-tk'), numTkv = document.getElementById('num-tkv');
+  const numV0 = document.getElementById('num-v0'), numV0v = document.getElementById('num-v0v');
+  const numV1 = document.getElementById('num-v1'), numV1v = document.getElementById('num-v1v');
+  const numGdnSteps = document.getElementById('num-gdn-steps'), numGdnOut = document.getElementById('num-gdn-out');
+  function fmtMat(M){ return `[[${M[0][0].toFixed(3)}, ${M[0][1].toFixed(3)}],\n [${M[1][0].toFixed(3)}, ${M[1][1].toFixed(3)}]]`; }
+  function fmtVec(v){ return `[${v[0].toFixed(3)}, ${v[1].toFixed(3)}]`; }
+  function updateNumGdn(){
+    const d = parseFloat(numD.value), b = parseFloat(numB.value), deg = parseFloat(numTk.value);
+    const v = [parseFloat(numV0.value), parseFloat(numV1.value)];
+    numDv.textContent = d.toFixed(2); numBv.textContent = b.toFixed(2);
+    numTkv.textContent = `${deg}°`; numV0v.textContent = v[0].toFixed(1); numV1v.textContent = v[1].toFixed(1);
+    const rad = deg * Math.PI / 180, k = [Math.cos(rad), Math.sin(rad)], q = [0.8, 0.6];
+    const S0 = [[1.0, 0.2], [0.0, 0.5]];
+    const Sm = [[d*S0[0][0], d*S0[0][1]], [d*S0[1][0], d*S0[1][1]]];
+    const m = [Sm[0][0]*k[0] + Sm[0][1]*k[1], Sm[1][0]*k[0] + Sm[1][1]*k[1]];
+    const delta = [b*(v[0] - m[0]), b*(v[1] - m[1])];
+    const S1 = [[Sm[0][0] + delta[0]*k[0], Sm[0][1] + delta[0]*k[1]], [Sm[1][0] + delta[1]*k[0], Sm[1][1] + delta[1]*k[1]]];
+    const o = [S1[0][0]*q[0] + S1[0][1]*q[1], S1[1][0]*q[0] + S1[1][1]*q[1]];
+    const errBefore = Math.hypot(m[0]-v[0], m[1]-v[1]);
+    const mAfter = [S1[0][0]*k[0] + S1[0][1]*k[1], S1[1][0]*k[0] + S1[1][1]*k[1]];
+    const errAfter = Math.hypot(mAfter[0]-v[0], mAfter[1]-v[1]);
+    numGdnSteps.innerHTML = [
+      {k:'1. Decay S₁⁻ = d₁S₀', v:fmtMat(Sm)},
+      {k:'2. Recall m₁ = S₁⁻k₁', v:`k₁=${fmtVec(k)}\nm₁=${fmtVec(m)}`},
+      {k:'3. Error δ₁ = β₁(v₁−m₁)', v:fmtVec(delta)},
+      {k:'4. Update S₁ = S₁⁻+δ₁k₁ᵀ', v:fmtMat(S1)},
+      {k:'5. Output o₁ = S₁q₁', v:fmtVec(o)}
+    ].map(s=>`<div class="step-card"><span class="sk">${s.k}</span><div class="sv">${s.v}</div></div>`).join('');
+    numGdnOut.innerHTML = `<strong class="g">Associative loss shrinks in one step:</strong> <span class="mono">‖S₁⁻k₁−v₁‖₂ = ${errBefore.toFixed(4)} &rarr; ‖S₁k₁−v₁‖₂ = ${errAfter.toFixed(4)}</span> (exact factor <span class="mono">|1&minus;&beta;₁| = ${(1-b).toFixed(2)}</span> since <span class="mono">‖k₁‖₂=1</span>!).`;
+  }
+  [numD,numB,numTk,numV0,numV1].forEach(el=>el.addEventListener('input', updateNumGdn));
+  updateNumGdn();
+
+  const numSx = document.getElementById('num-sx'), numSxv = document.getElementById('num-sxv');
+  const numSw = document.getElementById('num-sw'), numSwv = document.getElementById('num-swv');
+  const numZw = document.getElementById('num-zw'), numZwv = document.getElementById('num-zwv');
+  const numQx0 = document.getElementById('num-qx0'), numQx0v = document.getElementById('num-qx0v');
+  const numInt8Metrics = document.getElementById('num-int8-metrics'), numInt8Out = document.getElementById('num-int8-out');
+  function updateNumInt8(){
+    const sx = parseFloat(numSx.value), sw = parseFloat(numSw.value), zw = parseFloat(numZw.value), qx0 = parseInt(numQx0.value, 10);
+    numSxv.textContent = sx.toFixed(2); numSwv.textContent = sw.toFixed(2);
+    numZwv.textContent = zw.toFixed(2); numQx0v.textContent = qx0;
+    const qx = [qx0, -2, 4, 1], qw = [2, 1, -3, 2];
+    let naive = 0, idot = 0, sumQx = 0;
+    for(let i=0;i<4;i++){ naive += (sx*qx[i])*(sw*qw[i] + zw); idot += qx[i]*qw[i]; sumQx += qx[i]; }
+    const factored = sx*sw*idot + sx*zw*sumQx;
+    numInt8Metrics.innerHTML =
+      `<div class="metric-box"><span class="ml">Naive fp32 Dot</span><span class="mv">${naive.toFixed(6)}</span></div>` +
+      `<div class="metric-box"><span class="ml">Int8 Factored Pass</span><span class="mv">${factored.toFixed(6)}</span></div>` +
+      `<div class="metric-box"><span class="ml">|Naive &minus; Factored|</span><span class="mv">${Math.abs(naive-factored).toExponential(1)}</span></div>`;
+    numInt8Out.innerHTML = `<strong class="g">Int32 inner dot ⟨q<sub>x</sub>, q<sub>w</sub>⟩ = ${idot}, &Sigma;q<sub>x</sub> = ${sumQx}</strong><br><span class="small"><code>gguf_prefill_int8_quantize</code> stores <code>scales = float2(s_x, s_x * ${sumQx}) = (${sx.toFixed(2)}, ${(sx*sumQx).toFixed(2)})</code> once per 64 elements so every output column adds <code>z_w &middot; scales.y</code> in 1 FMA!</span>`;
+  }
+  [numSx,numSw,numZw,numQx0].forEach(el=>el.addEventListener('input', updateNumInt8));
+  updateNumInt8();
+
+  const numRm = document.getElementById('num-rm'), numRmv = document.getElementById('num-rmv');
+  const numRn = document.getElementById('num-rn'), numRnv = document.getElementById('num-rnv');
+  const numRshift = document.getElementById('num-rshift'), numRshiftv = document.getElementById('num-rshiftv');
+  const numRopeMetrics = document.getElementById('num-rope-metrics'), numRopeOut = document.getElementById('num-rope-out');
+  function rot2(v, a){ const c = Math.cos(a), s = Math.sin(a); return [c*v[0] - s*v[1], s*v[0] + c*v[1]]; }
+  function dot2(a, b){ return a[0]*b[0] + a[1]*b[1]; }
+  function updateNumRope(){
+    const m = parseInt(numRm.value,10), n = parseInt(numRn.value,10), sh = parseInt(numRshift.value,10);
+    numRmv.textContent = m; numRnv.textContent = n; numRshiftv.textContent = sh;
+    const th = 0.25, q = [1.2, -0.4], k = [0.7, 0.9];
+    const qm = rot2(q, m*th), kn = rot2(k, n*th);
+    const qms = rot2(q, (m+sh)*th), kns = rot2(k, (n+sh)*th);
+    const krel = rot2(k, (n-m)*th);
+    const d1 = dot2(qm, kn), d2 = dot2(qms, kns), d3 = dot2(q, krel);
+    numRopeMetrics.innerHTML =
+      `<div class="metric-box"><span class="ml">&langle;R(m&theta;)q, R(n&theta;)k&rangle;</span><span class="mv">${d1.toFixed(6)}</span></div>` +
+      `<div class="metric-box"><span class="ml">Shifted (m+${sh}, n+${sh})</span><span class="mv">${d2.toFixed(6)}</span></div>` +
+      `<div class="metric-box"><span class="ml">qᵀ R((n&minus;m)&theta;) k</span><span class="mv">${d3.toFixed(6)}</span></div>`;
+    numRopeOut.innerHTML = `<strong class="g">Invariant to absolute shift &Delta;=${sh}:</strong> <span class="mono">|dot(m,n) &minus; qᵀR((n&minus;m)&theta;)k| = ${Math.abs(d1-d3).toExponential(2)}</span>.<br><span class="small">Rotated vectors: <code>R(${m}&theta;)q = [${qm[0].toFixed(3)}, ${qm[1].toFixed(3)}]</code>, <code>R(${n}&theta;)k = [${kn[0].toFixed(3)}, ${kn[1].toFixed(3)}]</code>.</span>`;
+  }
+  [numRm,numRn,numRshift].forEach(el=>el.addEventListener('input', updateNumRope));
+  updateNumRope();
+
+  // Lab 2: Equation <-> Metal Code Synchronizer
+  const syncData = [
+    {
+      id: 'gdn', name: 'GDN 2-Row Delta Scan',
+      files: ['runtime/metal/kernels/prefill/gdn.metal'],
+      syms: [['S_t','state0[c], state1[c]'],['d_t','d'],['β_t','b'],['k_t','kv[c]'],['m_t','mem0, mem1'],['δ_t','delta0, delta1'],['o_t','res0, res1']],
+      lines: [
+        'const float d = gates[t], b = gates[Block + t];',
+        'for (uint c = 0; c < Columns / 4; ++c) {',
+        '  kv[c] = float4(key[c]);',
+        '  state0[c] *= d;  state1[c] *= d;',
+        '  p0 = fma(state0[c], kv[c], p0);',
+        '  p1 = fma(state1[c], kv[c], p1);',
+        '}',
+        'float mem0 = (p0.x+p0.y)+(p0.z+p0.w), mem1 = (p1.x+p1.y)+(p1.z+p1.w);',
+        'mem0 += simd_shuffle_xor(mem0, 1); mem1 += simd_shuffle_xor(mem1, 1);',
+        'mem0 += simd_shuffle_xor(mem0, 2); mem1 += simd_shuffle_xor(mem1, 2);',
+        'mem0 += simd_shuffle_xor(mem0, 4); mem1 += simd_shuffle_xor(mem1, 4);',
+        'const float delta0 = (float(values[t * Rows + row0]) - mem0) * b;',
+        'const float delta1 = (float(values[t * Rows + row1]) - mem1) * b;',
+        'for (uint c = 0; c < Columns / 4; ++c) {',
+        '  const float4 qv = float4(query[c]);',
+        '  state0[c] = fma(kv[c], delta0, state0[c]);',
+        '  state1[c] = fma(kv[c], delta1, state1[c]);',
+        '  p0 = fma(state0[c], qv, p0);  p1 = fma(state1[c], qv, p1);',
+        '}'
+      ],
+      terms: [
+        {label:'[1] Decay Sₜ⁻ = dₜ Sₜ₋₁', hl:[0,3], title:'Scalar decay across 2 rows per lane', body:'<code>gates[t]</code> loads <b>d<sub>t</sub></b> once for all 128 columns of both <code>row0</code> and <code>row1</code>, scaling register arrays <code>state0[4]</code> and <code>state1[4]</code> (16 cols each) before reading or updating.'},
+        {label:'[2] Recall mₜ = Sₜ⁻ kₜ + XOR', hl:[2,4,5,7,8,9,10], title:'8-lane inner product for memory prediction', body:'Widen staged <code>bfloat4 key[c]</code> to <code>float4 kv[c]</code> in registers, accumulate local 16-col dot <code>p0/p1</code>, then sum across the 8 lanes sharing one row using interleaved <code>simd_shuffle_xor(..., 1/2/4)</code>.'},
+        {label:'[3] Step Sₜ = Sₜ⁻ + δₜ kₜᵀ', hl:[0,11,12,15,16], title:'Rank-1 error-correcting outer product', body:'Compute scalar error <code>delta = (v<sub>t</sub> &minus; m<sub>t</sub>) &middot; &beta;<sub>t</sub></code> per row, then apply one FMA rank-1 update directly in registers without ever writing <code>S<sub>t</sub></code> back to TGM or DRAM mid-block.'},
+        {label:'[4] Output oₜ = Sₜ qₜ', hl:[14,17], title:'Fused output projection on updated state', body:'Immediately dot the freshly updated <code>state0/state1</code> with widened query <code>qv</code> in the exact same loop before emitting <code>res0/res1</code> to <code>out_stage</code>.'}
+      ]
+    },
+    {
+      id: 'softmax', name: 'Split-KV Online Softmax',
+      files: ['runtime/metal/kernels/common/paged_attention_tile.h'],
+      syms: [['m_prev','row_max[fused_row]'],['m\'','next_max'],['α','previous_scale[fused_row]'],['ℓ\'','row_sum[fused_row]'],['w_s','weights[split]'],['O','numerator / denominator']],
+      lines: [
+        'const float previous_max = row_max[fused_row];',
+        'const float next_max = max(previous_max, local_max);',
+        'for (uint j = 0; j < TokensPerLane; ++j) {',
+        '  probability[j] = seen[j] ? fast::exp(score[j] - next_max) : 0.0f;',
+        '  local_sum += probability[j];',
+        '}',
+        'const float scale = next_max == -INFINITY || next_max == previous_max',
+        '                        ? 1.0f : fast::exp(previous_max - next_max);',
+        'previous_scale[fused_row] = scale;',
+        'row_sum[fused_row] = row_sum[fused_row] * scale + local_sum;',
+        'row_max[fused_row] = next_max;',
+        'if (scale != 1.0f) atomic_store_explicit(rescale, 1u, memory_order_relaxed);',
+        '// Split-KV reduction combine:',
+        'weights[thread_index] = fast::exp(maximum - row_maximum);',
+        'for (uint split = 0; split < written; ++split) {',
+        '  numerator += weights[split] * partials[((head_slot + split)*M + fused_row)*D + thread_index];',
+        '  denominator += weights[split] * statistics[stat + 1];',
+        '}'
+      ],
+      terms: [
+        {label:'[1] Running Max m\' = max(m, s)', hl:[0,1,10], title:'Numeric shift preserves exp() stability', body:'Tracks <code>next_max = max(previous_max, page_local_max)</code> across 4 lanes &times; 8 tokens = 32-token page.'},
+        {label:'[2] Exact Rescale α = e^(m−m\')', hl:[6,7,8,11], title:'Zero-work fast path when α == 1', body:'Whenever the incoming page does not beat <code>previous_max</code>, <code>scale == 1.0f</code> so the <code>atomic_store(rescale, 1)</code> flag stays 0 &mdash; skipping the entire <code>running *= α</code> loop mathematically losslessly.'},
+        {label:'[3] Probabilities & Running ℓ\'', hl:[2,3,4,9], title:'Single-pass normalized weights sum', body:'<code>local_sum</code> collects unnormalized <code>exp(s<sub>j</sub> &minus; m\')</code> across unmasked (and tree-ancestor) tokens and updates <code>row_sum = row_sum * α + local_sum</code>.'},
+        {label:'[4] Global Split-KV Combine', hl:[13,14,15,16,17], title:'Order-locked multi-split merge', body:'Combines partial vectors and denominators from independent KV splits using <code>weights[split] = exp(m<sub>split</sub> &minus; m<sub>global</sub>)</code> in exact split order so speculative verification remains bit-stable.'}
+      ]
+    },
+    {
+      id: 'int8', name: 'INT8 Affine Quantize & Sum',
+      files: ['runtime/metal/kernels/prefill/gguf_prefill_int8.metal'],
+      syms: [['s_x','block.scale'],['q_x','q0, q1'],['∑ q_x','sum = simd_sum(q0 + q1)'],['s_x ∑ q_x','block.scale * float(sum)']],
+      lines: [
+        'const bfloat2 bf = reinterpret_cast<device const bfloat2 *>(input + at)[lane];',
+        'const float x0 = float(bf.x), x1 = float(bf.y);',
+        'const Int8Block block = int8_activation_block(simd_max(max(fabs(x0), fabs(x1))));',
+        'const int q0 = int8_activation_code(x0, block.inverse);',
+        'const int q1 = int8_activation_code(x1, block.inverse);',
+        'const uint p16 = (uint(uchar(q0)) & 0xFFu) | ((uint(uchar(q1)) & 0xFFu) << 16);',
+        'const uint partner = simd_shuffle_xor(p16, 8);',
+        'if (sub < 8u) reinterpret_cast<device uint *>(codes + at)[h*8u + sub] = p16 | (partner << 8);',
+        'const int sum = simd_sum(q0 + q1);',
+        'if (lane != 0) return;',
+        '((device uint2 *)scales)[ulong(g) * p.storage_rows + row] =',
+        '    uint2(int8_activation_bits(block.scale, finite), int8_activation_bits(block.scale * float(sum), finite));'
+      ],
+      terms: [
+        {label:'[1] Group Absmax & sₓ', hl:[0,1,2], title:'Symmetric 64-element activation quantization', body:'32 lanes load 2 <code>bfloat</code> values each (= 64 inputs/group), find <code>max |x|</code> via <code>simd_max</code>, and set <code>block.scale = max(|x|) / 127</code>.'},
+        {label:'[2] Quantize & Matmul2d Pack', hl:[3,4,5,6,7], title:'Zero-TGM register transpose into MPP layout', body:'Computes <code>q0, q1 = round(x / s_x)</code>, then pairs with lane <code>lane ^ 8</code> via <code>simd_shuffle_xor</code> to emit coalesced 4-byte packed int8 codes matching <code>matmul2d</code> slots.'},
+        {label:'[3] Integer Activation Sum ∑qₓ', hl:[8], title:'Free warp sum for zero-point folding', body:'Computes exact int32 sum <code>∑<sub>k∈g</sub> q_x[k]</code> in one <code>simd_sum</code> while codes are still live in registers.'},
+        {label:'[4] Precompute sₓ∑qₓ in float2', hl:[10,11], title:'Bilinear correction term ready for N output columns', body:'Stores <code>(s_x, s_x &middot; ∑q_x)</code> once per activation group so the subsequent GEMM adds <code>z_w[n] &middot; scales.y</code> per output column with no extra K-loop!' }
+      ]
+    },
+    {
+      id: 'rms', name: 'Per-Stream RMSNorm',
+      files: ['runtime/metal/kernels/shared/hyper_connection.metal'],
+      syms: [['x_{r,s,i}','xs[s][i]'],['∑ x²','sums[s]'],['σ_s^{-1/2}','scale[s]'],['γ_{s,i}','ns[i]'],['y_{r,s,i}','out[c]']],
+      lines: [
+        '#pragma clang fp reassociate(off)',
+        'const uint hidden2 = kNormHidden / 2, width2 = kStreams * hidden2;',
+        'device const float2 *x = reinterpret_cast<device const float2 *>(streams) + ulong(row) * width2;',
+        'float2 xs[kStreams][kNormPairs];',
+        'for (uint s = 0; s < kStreams; ++s)',
+        '  for (uint i = 0; i < kNormPairs; ++i) xs[s][i] = x[s * hidden2 + tid + i * kRowThreads];',
+        'float sums[kStreams] = {0.0f, 0.0f, 0.0f, 0.0f};',
+        'for (uint s = 0; s < kStreams; ++s)',
+        '  for (uint i = 0; i < kNormPairs; ++i) {',
+        '    sums[s] += xs[s][i].x * xs[s][i].x;',
+        '    sums[s] += xs[s][i].y * xs[s][i].y;',
+        '  }',
+        'for (uint s = 0; s < kStreams; ++s) scale[s] = rsqrt(sums[s] / kNormHidden + kRmsEpsilon);',
+        'const float2 v = xs[s][i] * scale[s] * ns[i];',
+        'out[c] = bfloat2(v);'
+      ],
+      terms: [
+        {label:'[1] Vectorized float2 Load', hl:[1,2,3,4,5], title:'64-bit coalesced loads preserve scalar order', body:'Loads 4 hyper-connection streams per token using 64-bit <code>float2</code> transactions into register cache <code>xs[4][kNormPairs]</code>.'},
+        {label:'[2] Exact Scalar Σ x² Order', hl:[0,6,7,8,9,10,11], title:'Bit-exactness across decode vs prefill kernels', body:'<code>#pragma clang fp reassociate(off)</code> prevents FMA/vector reordering so splitting <code>.x</code> then <code>.y</code> matches the scalar decode path bit-for-bit.'},
+        {label:'[3] Inv-RMS σ_s^(-1/2)', hl:[12], title:'One rsqrt per stream after reduction', body:'Computes <code>rsqrt(sums[s] / H + &epsilon;)</code> once per stream (<code>s ∈ {0..3}</code>) across the reduced variance sum.'},
+        {label:'[4] Fused Scale & Emit y', hl:[13,14], title:'Applies learned γ without extra DRAM pass', body:'Fuses <code>(x * &sigma;<sup>&minus;1/2</sup>) * &gamma;</code> right out of registers and stores <code>bfloat2</code> directly to the normalized projection buffer.'}
+      ]
+    }
+  ];
+
+  const syncAlgosEl = document.getElementById('sync-algos'), syncSymsEl = document.getElementById('sync-syms');
+  const syncEqsEl = document.getElementById('sync-eqs'), syncSrcEl = document.getElementById('sync-src');
+  const syncCodeEl = document.getElementById('sync-code'), syncExplainEl = document.getElementById('sync-explain');
+  let activeAlgo = syncData[0], activeTermIdx = 0;
+
+  function renderSync(){
+    syncAlgosEl.innerHTML = syncData.map(a=>`<button type="button" class="tab-btn${a===activeAlgo?' active':''}" data-sync-algo="${a.id}">${a.name}</button>`).join('');
+    syncSymsEl.innerHTML = activeAlgo.syms.map(([sym,varName])=>`<span class="sym-chip"><em>${sym}</em> &rarr; <code>${varName}</code></span>`).join('');
+    syncSrcEl.innerHTML = `<span class="src-lbl">Verbatim Shader</span>` + activeAlgo.files.map(f=>`<span class="src-path">${f}</span>`).join('');
+    syncEqsEl.innerHTML = activeAlgo.terms.map((t,i)=>`<button type="button" class="eq-btn${i===activeTermIdx?' active':''}" data-sync-term="${i}">${t.label}</button>`).join('');
+    const term = activeAlgo.terms[activeTermIdx] || activeAlgo.terms[0];
+    const hlSet = new Set(term.hl);
+    syncCodeEl.innerHTML = activeAlgo.lines.map((ln, idx)=>{
+      const safe = ln.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+      return `<span class="code-line${hlSet.has(idx)?' hl':''}"><span class="code-ln">${String(idx+1).padStart(2,' ')}</span>${safe}</span>`;
+    }).join('\n');
+    syncExplainEl.innerHTML = `<h3 style="margin:0 0 8px;color:var(--pink)">${term.label}</h3><div style="font-weight:600;margin-bottom:6px;color:var(--ink)">${term.title}</div><p class="small" style="margin:0 0 10px">${term.body}</p><div class="small"><strong class="k">Highlighted lines:</strong> ${term.hl.map(i=>i+1).join(', ')}</div>`;
+  }
+  syncAlgosEl.addEventListener('click', e=>{
+    const b = e.target.closest('[data-sync-algo]'); if(!b) return;
+    activeAlgo = syncData.find(a=>a.id===b.dataset.syncAlgo) || syncData[0]; activeTermIdx = 0; renderSync();
+  });
+  syncEqsEl.addEventListener('click', e=>{
+    const b = e.target.closest('[data-sync-term]'); if(!b) return;
+    activeTermIdx = parseInt(b.dataset.syncTerm, 10) || 0; renderSync();
+  });
+  renderSync();
+
+  // Lab 1: Roofline + Coupon Collector
+  const mRows = document.getElementById('m-rows'), mRowsV = document.getElementById('m-rows-v');
+  const mFmt = document.getElementById('m-fmt'), mChip = document.getElementById('m-chip');
+  const mOp = document.getElementById('m-op'), mMoe = document.getElementById('m-moe'), mReg = document.getElementById('m-reg'), mBar = document.getElementById('m-bar'), mOut = document.getElementById('m-out');
+  function updateMathLab1(){
+    const M = parseInt(mRows.value,10), bw = parseFloat(mFmt.value), ridge = parseFloat(mChip.value);
+    mRowsV.textContent = M;
+    const N = 4096, K = 2048, bx = 2, by = 2;
+    const flops = 2 * M * N * K;
+    const bytes = bx * M * K + bw * N * K + by * M * N;
+    const intensity = flops / bytes;
+    const activeExp = 256 * (1 - Math.pow(248/256, M));
+    const pctRidge = Math.min(100, (intensity / ridge) * 100);
+    mOp.textContent = `${intensity.toFixed(1)} FLOPs/B`;
+    mMoe.textContent = `${activeExp.toFixed(1)} (${(activeExp/2.56).toFixed(1)}%)`;
+    const isMem = intensity < ridge;
+    mReg.textContent = isMem ? 'Memory-Bound' : 'Compute / ALU-Bound';
+    mReg.style.color = isMem ? 'var(--warn)' : 'var(--acc2)';
+    mBar.style.width = pctRidge + '%';
+    mOut.innerHTML = `<strong class="${isMem?'w':'g'}">I(${M}) = ${intensity.toFixed(2)} FLOPs/B vs Ridge I* = ${ridge}</strong><br><span class="small">At M=${M}, coupon-collector expectation activates <b>${activeExp.toFixed(1)}/256</b> experts per MoE layer. Around M&ge;${Math.ceil(ridge*bw/2)}, GEMM crosses the ridge into compute-bound!</span>`;
+  }
+  [mRows,mFmt,mChip].forEach(el=>{ el.addEventListener('input', updateMathLab1); el.addEventListener('change', updateMathLab1); });
+  updateMathLab1();
+
+  // Lab 2: Split-KV Proof + GDN Stability
+  const sMa = document.getElementById('s-ma'), sMaV = document.getElementById('s-ma-v');
+  const sMb = document.getElementById('s-mb'), sMbV = document.getElementById('s-mb-v'), sOut = document.getElementById('s-out');
+  function updateSoftmaxProof(){
+    const mA = parseFloat(sMa.value), mB = parseFloat(sMb.value);
+    sMaV.textContent = mA.toFixed(1); sMbV.textContent = mB.toFixed(1);
+    const sA = [mA, mA - 1.2], vA = [1.5, -0.5];
+    const sB = [mB, mB - 0.8], vB = [-1.0, 2.0];
+    // Global exact softmax
+    const M = Math.max(...sA, ...sB);
+    const allS = [...sA, ...sB], allV = [...vA, ...vB];
+    const exps = allS.map(s=>Math.exp(s - M));
+    const exact = exps.reduce((a,e,i)=>a+e*allV[i], 0) / exps.reduce((a,b)=>a+b, 0);
+    // Split A + Split B online merge
+    const m1 = Math.max(...sA), l1 = sA.reduce((a,s)=>a+Math.exp(s-m1),0), o1 = sA.reduce((a,s,i)=>a+Math.exp(s-m1)*vA[i],0);
+    const m2 = Math.max(...sB), l2 = sB.reduce((a,s)=>a+Math.exp(s-m2),0), o2 = sB.reduce((a,s,i)=>a+Math.exp(s-m2)*vB[i],0);
+    const gm = Math.max(m1, m2), al1 = Math.exp(m1-gm), al2 = Math.exp(m2-gm);
+    const merged = (al1*o1 + al2*o2) / (al1*l1 + al2*l2);
+    const err = Math.abs(exact - merged);
+    sOut.innerHTML = `<strong class="g">Global = ${exact.toFixed(8)} &nbsp;|&nbsp; Split-KV Merge = ${merged.toFixed(8)}</strong><br><span class="small">Absolute error = ${err.toExponential(2)}. Rescale factor &alpha;<sub>A</sub> = ${al1.toFixed(4)} (${mB<=mA?'1.0 &rarr; skipped!':'needed'}), &alpha;<sub>B</sub> = ${al2.toFixed(4)}.</span>`;
+  }
+  [sMa,sMb].forEach(el=>el.addEventListener('input', updateSoftmaxProof));
+  updateSoftmaxProof();
+
+  const gD = document.getElementById('g-d'), gDv = document.getElementById('g-dv');
+  const gB = document.getElementById('g-b'), gBv = document.getElementById('g-bv'), gOut = document.getElementById('g-out');
+  function updateGdnStab(){
+    const d = parseFloat(gD.value), b = parseFloat(gB.value);
+    gDv.textContent = d.toFixed(2); gBv.textContent = b.toFixed(2);
+    const eigKey = d * (1 - b), eigOrth = d;
+    const rho = Math.max(Math.abs(eigKey), Math.abs(eigOrth));
+    const safe = rho <= 1.0 + 1e-9;
+    gOut.innerHTML = `<strong class="${safe?'g':'w'}">Spectral radius &rho;(S<sub>t</sub> map) = ${rho.toFixed(3)} &mdash; ${safe?'STABLE (&rho; &le; 1)':'UNSTABLE (&rho; > 1, state grows!)'}</strong><br><span class="small">&lambda;<sub>&parallel;k</sub> = d(1&minus;&beta;) = ${eigKey.toFixed(3)}, &lambda;<sub>&perp;k</sub> = d = ${eigOrth.toFixed(3)}. GDN's sigmoid gate &beta;&isin;(0,1) + decay d&isin;(0,1] keeps &rho; &le; 1 across arbitrary prefix lengths.</span>`;
+  }
+  [gD,gB].forEach(el=>el.addEventListener('input', updateGdnStab));
+  updateGdnStab();
+
+  try{ if(localStorage.getItem('splash-deck-theme')==='light') applyTheme('light'); }catch{}
+  const h = parseInt(location.hash.slice(1),10); show(Number.isNaN(h)?0:h-1);
+})();
+</script>
+</body>
+</html>

@@ -20,20 +20,26 @@ These documents run from using Splash to working on it:
   estimates with prefill and generation TPS, and how they were derived.
 - [Qwen4 launcher option 27](qwen4-option27.md): setup on a 16 GiB Mac, the
   expert and KV memory split, Pi and OpenCode defaults, and performance logs.
-- [Interactive Tutorials Hub](slides/index.html): self-contained browser decks
-  with live simulators:
-  - [Metal Kernel Optimizations & Architecture Tutorial](slides/kernel-optimizations.html):
-    54-slide deck & searchable 31-file codebase directory covering Splash's
+- [Interactive Tutorials Hub](slides/index.html): math-first self-contained
+  browser decks with live simulators:
+  - [Math Behind Splash: Proofs, Worked Numbers &amp; Eq &harr; Code](slides/math-foundations-tutorial.html):
+    14-slide math-first starting point deriving Roofline intensity, GDN online GD,
+    RoPE orthogonality, Split-KV online softmax, MoE coupon-collector bounds,
+    speculative rejection sampling, and wave/Little's Law scheduling + 4 labs
+    (including 2&times;2 numerical stepper and live Equation &harr; Metal Code synchronizer).
+  - [Metal Kernel Optimizations &amp; Architecture Tutorial](slides/kernel-optimizations.html):
+    54-slide deck &amp; searchable 31-file codebase directory covering Splash's
     5-layer stack, Metal register/INT8/MoE/GDN/QSA kernels, Option 27 Passes 1–3,
-    linear algebra callouts, and Mac hardware scaling.
+    math-first symbol maps, and Mac hardware scaling.
+  - [Quantization Formats &amp; In-Register Decode Tutorial](slides/quantization-and-roofline-tutorial.html):
+    10-slide bit-level walkthrough of `quant_formats.h` + interactive Bit Block
+    Inspector &amp; Apple Silicon Bandwidth Roofline Calculator.
   - [Write Your First Metal Kernel Workshop](slides/metal-kernel-workshop.html):
     12-slide practitioner walkthrough with Linear Algebra paired alongside ABI
-    structs, Metal SIMD kernels, C++ `CommandGraph` ops, and TGM Occupancy Lab.
-  - [Quantization Formats & In-Register Decode Tutorial](slides/quantization-and-roofline-tutorial.html):
-    10-slide bit-level walkthrough of `quant_formats.h` + interactive Bit Block
-    Inspector & Apple Silicon Bandwidth Roofline Calculator.
-  - [DFlash2 Speculative Tree & ARC Memory Governor Tutorial](slides/speculative-and-memory-tutorial.html):
-    14-slide walkthrough + interactive Tree Verify TPS Simulator & Live ARC
+    structs, interactive GDN Equation &harr; Code highlighting, C++ `CommandGraph` ops,
+    and TGM Occupancy Lab.
+  - [DFlash2 Speculative Tree &amp; ARC Memory Governor Tutorial](slides/speculative-and-memory-tutorial.html):
+    14-slide walkthrough + interactive Tree Verify TPS Simulator &amp; Live ARC
     `scan_` Cache Simulator.
 
 Building from source needs Apple Silicon with macOS 26.4+, Xcode 26 or newer,
