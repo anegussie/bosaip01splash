@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Splash - Interactive Kernel &amp; Architecture Tutorials</title>
+<style>
+  :root{
+    --bg:#0d1117; --surface:#0f141c; --panel:#161b22; --ink:#e6edf3; --dim:#8b949e;
+    --acc:#58a6ff; --acc2:#3fb950; --warn:#d29922; --pink:#f778ba; --code:#c9d1d9;
+    --line:#30363d;
+  }
+  html[data-theme="light"]{
+    --bg:#ffffff; --surface:#f6f8fa; --panel:#eaeef2; --ink:#1f2328; --dim:#57606a;
+    --acc:#0969da; --acc2:#1a7f37; --warn:#9a6700; --pink:#bf3989; --code:#24292f;
+    --line:#d0d7de;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;min-height:100%;background:var(--bg);color:var(--ink);
+    font:16px/1.5 -apple-system,"SF Pro Text","Segoe UI",Helvetica,Arial,sans-serif}
+  .topbar{
+    position:sticky;top:0;z-index:20;height:52px;background:rgba(13,17,23,.92);backdrop-filter:blur(8px);
+    border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 24px;
+  }
+  html[data-theme="light"] .topbar{background:rgba(255,255,255,.94)}
+  .brand{display:flex;align-items:center;gap:10px}
+  .brand-title{font-size:15px;font-weight:650}
+  .pill{display:inline-flex;align-items:center;background:var(--panel);border:1px solid var(--line);
+    border-radius:999px;padding:2px 10px;font-size:12px;color:var(--acc)}
+  .btn{appearance:none;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;
+    padding:6px 12px;font-size:13px;font-weight:550;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+  .btn:hover{border-color:var(--acc);color:var(--acc)}
+  .btn:focus-visible,a:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+  kbd{background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:1px 5px;font:11px/1.2 "SF Mono",Menlo,monospace;color:var(--dim)}
+  main{max-width:1120px;margin:0 auto;padding:36px 24px 64px}
+  h1{font-size:38px;margin:0 0 8px}
+  .sub{color:var(--dim);font-size:18px;margin:0 0 28px}
+  .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin:18px 0 32px}
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:20px;display:flex;flex-direction:column;justify-content:space-between;gap:14px}
+  .card:hover{border-color:var(--acc)}
+  .card-k{font-size:12px;text-transform:uppercase;letter-spacing:.5px;color:var(--acc);font-weight:650}
+  .card h2{font-size:21px;margin:4px 0 8px;color:var(--ink)}
+  .card p{margin:0;color:var(--code);font-size:14.5px}
+  .badges{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+  .badge{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:2px 9px;font-size:11.5px;color:var(--dim)}
+  .badge.lab{color:var(--acc2);border-color:rgba(63,185,80,.35)}
+  .order-box{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:18px 22px}
+  .order-box h2{margin:0 0 10px;font-size:19px;color:var(--acc)}
+  .order-box ol{margin:0;padding-left:20px;color:var(--code);font-size:14.5px;line-height:1.55}
+  .mono{font-family:"SF Mono",Menlo,monospace;font-size:13px;color:var(--warn)}
+  footer{border-top:1px solid var(--line);padding:18px 24px;text-align:center;color:var(--dim);font-size:13px}
+  @media (max-width:920px){.grid{grid-template-columns:1fr}}
+  @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-title">Splash Engineering Tutorials</span>
+    <span class="pill">Apple Silicon &middot; Metal &amp; Engine Internals</span>
+  </div>
+  <div>
+    <button type="button" class="btn" id="theme-btn" aria-pressed="false">Light <kbd>L</kbd></button>
+  </div>
+</header>
+
+<main>
+  <h1>Splash Interactive Tutorial Hub</h1>
+  <p class="sub">Self-contained slide decks &amp; browser simulators covering Splash's 5-layer engine architecture, Metal quantization kernels, DFlash2 speculative tree verification, ARC expert caching, and Qwen4 Option 27 telemetry.</p>
+
+  <section class="grid" aria-label="Tutorial decks">
+    <article class="card">
+      <div>
+        <div class="card-k">Deck 01 &middot; 54 Slides &middot; Master Reference</div>
+        <h2>Metal Kernel Optimizations &amp; Architecture</h2>
+        <p>Start here for Splash's 5-layer stack, Qwen4 hybrid layer dataflow, tile ladder, GDN 2-row scan, MoE combine, <code>ExpertStore</code> staging, decode state folding, <code>capture_cuts</code>, and Mac hardware scaling.</p>
+        <div class="badges">
+          <span class="badge lab">Lab: Tile Ladder</span>
+          <span class="badge lab">Lab: 16-Down Walk</span>
+          <span class="badge lab">Lab: 16-48 GB Sim</span>
+          <span class="badge lab">Lab: Live-Log Quiz</span>
+          <span class="badge">31-File Directory</span>
+        </div>
+      </div>
+      <div>
+        <a class="btn" href="kernel-optimizations.html">Open Master Deck &rarr;</a>
+      </div>
+    </article>
+
+    <article class="card">
+      <div>
+        <div class="card-k">Tutorial 02 &middot; 10 Slides &middot; Bit-Level + Roofline</div>
+        <h2>Quantization Formats &amp; In-Register Decode</h2>
+        <p>Inspect bit layouts inside <span class="mono">quant_formats.h</span>: <span class="mono">FmtIQ3XXS</span> parity signs, <span class="mono">FmtAF4G64</span> affine scales, <span class="mono">FmtQ4K</span> shift decoding, <span class="mono">FmtQ80</span> 34-byte blocks, and E4M3 FP8 bit-twiddling.</p>
+        <div class="badges">
+          <span class="badge lab">Lab: Bit Block Inspector</span>
+          <span class="badge lab">Lab: Bandwidth Roofline</span>
+          <span class="badge">6 QuantKind Families</span>
+        </div>
+      </div>
+      <div>
+        <a class="btn" href="quantization-and-roofline-tutorial.html">Open Quantization Tutorial &rarr;</a>
+      </div>
+    </article>
+
+    <article class="card">
+      <div>
+        <div class="card-k">Tutorials 03 &amp; 04 &middot; 14 Slides &middot; Decode &amp; Systems</div>
+        <h2>DFlash2 Speculative Tree &amp; ARC Memory Governor</h2>
+        <p>Trace speculative candidate trees from Q8_0 edge scoring to <code>addStateFold()</code>, then explore how <code>MemoryGovernor</code>, <code>SlotRecycler</code> ARC <code>scan_</code> protection, and the 8 GiB SSD tier work on 16 GB Macs.</p>
+        <div class="badges">
+          <span class="badge lab">Lab: Tree Verify Sim</span>
+          <span class="badge lab">Lab: ARC scan_ Cache Sim</span>
+          <span class="badge">InService vs Optional</span>
+        </div>
+      </div>
+      <div>
+        <a class="btn" href="speculative-and-memory-tutorial.html">Open Speculative &amp; Memory Tutorial &rarr;</a>
+      </div>
+    </article>
+  </section>
+
+  <section class="order-box">
+    <h2>Recommended Reading Order (100% Offline / <code>file://</code> Safe)</h2>
+    <ol>
+      <li><b>New to Splash?</b> Open <a href="kernel-optimizations.html#4" style="color:var(--acc)">Deck 01 (Slides 4&ndash;7)</a> or pick a Guided Path on Slide 1, then run the live simulators on Slides 51&ndash;52.</li>
+      <li><b>Studying GPU kernels &amp; memory bandwidth?</b> Work through <b>Tutorial 02</b> (<a href="quantization-and-roofline-tutorial.html" style="color:var(--acc)">quantization-and-roofline-tutorial.html</a>) to see how zero-materialization dequant works at the bit level.</li>
+      <li><b>Working on speculative decode or 16 GB residency/caching?</b> Complete <b>Tutorials 03 &amp; 04</b> (<a href="speculative-and-memory-tutorial.html" style="color:var(--acc)">speculative-and-memory-tutorial.html</a>) and toggle <code>scan_</code> protection in the ARC Cache Simulator.</li>
+    </ol>
+  </section>
+</main>
+
+<footer>
+  Splash Docs &middot; Zero external dependencies &middot; Works directly from <span class="mono">file://</span> &middot; Press <kbd>T</kbd> for Contents, <kbd>M</kbd> for Reading Mode, <kbd>L</kbd> for Light/Dark inside any deck.
+</footer>
+
+<script>
+(() => {
+  const themeBtn = document.getElementById('theme-btn');
+  function applyTheme(t) {
+    const light = t === 'light';
+    if (light) document.documentElement.dataset.theme = 'light';
+    else document.documentElement.removeAttribute('data-theme');
+    themeBtn.setAttribute('aria-pressed', light ? 'true' : 'false');
+    themeBtn.innerHTML = light ? 'Dark <kbd>L</kbd>' : 'Light <kbd>L</kbd>';
+    try { localStorage.setItem('splash-deck-theme', light ? 'light' : 'dark'); } catch {}
+  }
+  function toggleTheme() {
+    applyTheme(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light');
+  }
+  themeBtn.addEventListener('click', toggleTheme);
+  addEventListener('keydown', e => {
+    if (e.key === 'l' || e.key === 'L') { e.preventDefault(); toggleTheme(); }
+  });
+  try {
+    if (localStorage.getItem('splash-deck-theme') === 'light') applyTheme('light');
+  } catch {}
+})();
+</script>
+</body>
+</html>

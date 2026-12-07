@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Splash - Quantization Formats &amp; In-Register Decode Tutorial</title>
+<style>
+  :root{
+    --bg:#0d1117; --surface:#0f141c; --panel:#161b22; --ink:#e6edf3; --dim:#8b949e;
+    --acc:#58a6ff; --acc2:#3fb950; --warn:#d29922; --pink:#f778ba; --code:#c9d1d9;
+    --line:#30363d;
+  }
+  html[data-theme="light"]{
+    --bg:#ffffff; --surface:#f6f8fa; --panel:#eaeef2; --ink:#1f2328; --dim:#57606a;
+    --acc:#0969da; --acc2:#1a7f37; --warn:#9a6700; --pink:#bf3989; --code:#24292f;
+    --line:#d0d7de;
+  }
+  html[data-theme="light"] .topbar,
+  html[data-theme="light"] .navfoot{background:rgba(255,255,255,.94)}
+  html[data-theme="light"] .copy-btn{background:rgba(246,248,250,.92)}
+  html[data-theme="light"] svg rect[fill="#0d1117"]{fill:#ffffff}
+  html[data-theme="light"] svg text[fill="#e6edf3"]{fill:#1f2328}
+  html[data-theme="light"] svg text[fill="#c9d1d9"]{fill:#24292f}
+  html[data-theme="light"] svg text[fill="#8b949e"]{fill:#57606a}
+  html[data-theme="light"] svg text[fill="#58a6ff"]{fill:#0969da}
+  html[data-theme="light"] svg text[fill="#3fb950"]{fill:#1a7f37}
+  html[data-theme="light"] svg text[fill="#d29922"]{fill:#9a6700}
+
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);
+    font:16px/1.45 -apple-system,"SF Pro Text","Segoe UI",Helvetica,Arial,sans-serif}
+  .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+  .topbar{position:fixed;top:0;left:0;right:0;z-index:20;height:48px;background:rgba(13,17,23,.92);backdrop-filter:blur(8px);
+    border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 20px}
+  .brand{display:flex;align-items:center;gap:10px;min-width:0}
+  .brand-title{font-size:14px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .pill{display:inline-flex;align-items:center;gap:6px;background:var(--panel);border:1px solid var(--line);
+    border-radius:999px;padding:2px 10px;font-size:12px;color:var(--acc);white-space:nowrap}
+  .top-actions{display:flex;align-items:center;gap:8px}
+  .btn{appearance:none;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:5px 11px;
+    font-size:13px;font-weight:550;cursor:pointer;display:inline-flex;align-items:center;gap:6px;line-height:1.2;text-decoration:none}
+  .btn:hover{border-color:var(--acc);color:var(--acc)}
+  .btn:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+  .btn:disabled{opacity:.42;cursor:not-allowed}
+  kbd{background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:1px 5px;font:11px/1.2 "SF Mono",Menlo,monospace;color:var(--dim)}
+
+  .deck{height:100%;padding-top:48px}
+  .slide{display:none;height:100%;padding:28px 60px 80px;overflow:auto;flex-direction:column}
+  .slide.on{display:flex}
+  body.reading-mode{height:auto;overflow:auto}
+  body.reading-mode .deck{height:auto;max-width:1120px;margin:0 auto;padding:64px 20px 88px}
+  body.reading-mode .slide{display:flex;height:auto;overflow:visible;background:var(--surface);border:1px solid var(--line);
+    border-radius:14px;padding:32px 38px;margin-bottom:28px;scroll-margin-top:64px}
+  body.reading-mode .slide::before{content:attr(data-slide-label);align-self:flex-start;margin-bottom:10px;font-size:12px;
+    font-weight:600;color:var(--dim);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:2px 10px}
+
+  h1{font-size:40px;margin:0 0 8px} h2{font-size:30px;margin:0 0 16px;color:var(--acc)} h3{font-size:19px;margin:12px 0 6px}
+  p,li{color:var(--code)} ul{margin:6px 0;padding-left:22px} li{margin:4px 0}
+  .sub{color:var(--dim);font-size:18px;margin-bottom:20px}
+  .cols{display:flex;gap:26px;flex:1;min-height:0} .col{flex:1;min-width:0}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 18px;margin:10px 0}
+  code,pre{font-family:"SF Mono",Menlo,Consolas,monospace;font-size:13.5px;color:var(--warn)}
+  pre{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 16px;overflow:auto;position:relative;margin:0}
+  .pre-wrap{position:relative}
+  .copy-btn{position:absolute;top:8px;right:8px;z-index:2;background:rgba(13,17,23,.85);color:var(--dim);border:1px solid var(--line);
+    border-radius:6px;padding:3px 8px;font-size:11px;cursor:pointer}
+  .copy-btn:hover,.copy-btn.copied{color:var(--acc2);border-color:var(--acc2)}
+  .why{background:rgba(88,166,255,.10);border:1px solid rgba(88,166,255,.35);border-left:4px solid var(--acc);
+    border-radius:8px;padding:10px 16px;margin:2px 0 12px;font-size:15px}
+  .why b{color:var(--acc);text-transform:uppercase;letter-spacing:.4px;font-size:12px}
+  .plain{background:rgba(63,185,80,.08);border:1px solid rgba(63,185,80,.30);border-left:4px solid var(--acc2);
+    border-radius:8px;padding:8px 16px;margin:2px 0 12px;font-size:14px}
+  .plain b{color:var(--acc2);text-transform:uppercase;letter-spacing:.4px;font-size:12px}
+  .src-strip{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:-8px 0 12px}
+  .src-lbl{font-size:11px;text-transform:uppercase;letter-spacing:.4px;color:var(--dim)}
+  .src-path,.src-sym,.src-test{font-family:"SF Mono",Menlo,monospace;font-size:11.5px;border-radius:6px;padding:2px 8px;border:1px solid var(--line)}
+  .src-path{background:rgba(88,166,255,.10);border-color:rgba(88,166,255,.32);color:var(--acc)}
+  .src-sym{background:rgba(63,185,80,.10);border-color:rgba(63,185,80,.32);color:var(--acc2)}
+  .src-test{background:rgba(210,153,34,.10);border-color:rgba(210,153,34,.32);color:var(--warn)}
+  .pair{display:flex;gap:18px;margin:10px 0} .pair .col{min-width:0}
+  .lab{font-size:12px;text-transform:uppercase;letter-spacing:.4px;margin:0 0 6px}
+  .lab.after{color:var(--acc2)} .lab.before{color:var(--warn)}
+  table{border-collapse:collapse;width:100%}
+  th,td{border:1px solid var(--line);padding:6px 10px;text-align:left;font-size:14px}
+  th{background:var(--panel);color:var(--acc)}
+  .g{color:var(--acc2)} .w{color:var(--warn)} .k{color:var(--acc)} .d{color:var(--dim)} .mono{font-family:"SF Mono",Menlo,monospace}
+  .small{font-size:13.5px;color:var(--dim)} .center{align-items:center;justify-content:center;text-align:center}
+
+  .roadmap{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;max-width:860px;margin:18px auto 0;text-align:left}
+  .roadmap-item{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px;cursor:pointer;color:var(--ink);text-align:left}
+  .roadmap-item:hover{border-color:var(--acc)}
+  .roadmap-item .rm-k{font-size:11px;text-transform:uppercase;color:var(--acc);display:block}
+  .roadmap-item .rm-t{font-size:14px;font-weight:600;display:block}
+  .roadmap-item .rm-s{font-size:12px;color:var(--dim);display:block}
+
+  .lab-card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin:8px 0}
+  .lab-controls{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:8px 0 12px}
+  .lab-controls label{font-size:13px;color:var(--code);display:flex;align-items:center;gap:6px}
+  .lab-controls select,.lab-controls input{accent-color:var(--acc);background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:4px 8px}
+  .lab-output{background:var(--bg);border:1px solid var(--line);border-left:4px solid var(--acc2);border-radius:8px;padding:10px 14px;font-size:14px}
+  .metric-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0}
+  .metric-box{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+  .metric-box .ml{display:block;font-size:11px;text-transform:uppercase;color:var(--dim)}
+  .metric-box .mv{display:block;font-size:18px;font-weight:700;color:var(--acc2)}
+  .bitbar{display:flex;gap:4px;margin:8px 0;height:36px}
+  .bitseg{border-radius:6px;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font:12px "SF Mono",Menlo,monospace;padding:0 6px}
+  .meter{height:18px;background:var(--bg);border:1px solid var(--line);border-radius:999px;overflow:hidden;margin:8px 0}
+  .meter-fill{height:100%;background:linear-gradient(90deg,var(--acc),var(--acc2));transition:width .2s}
+
+  details.tut{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 16px;margin:10px 0}
+  details.tut summary{cursor:pointer;font-weight:600;color:var(--acc);font-size:14px}
+  dialog.toc-dialog{width:min(700px,94vw);max-height:84vh;padding:0;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink)}
+  dialog.toc-dialog::backdrop{background:rgba(1,4,9,.72);backdrop-filter:blur(4px)}
+  .toc-head{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--line)}
+  .toc-search{padding:10px 18px;border-bottom:1px solid var(--line);background:var(--panel)}
+  .toc-search input{width:100%;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+  .toc-list{padding:12px 18px;overflow:auto;max-height:60vh}
+  .toc-link{width:100%;text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 10px;color:var(--code);cursor:pointer;margin-bottom:6px;display:flex;gap:8px}
+  .toc-link:hover{border-color:var(--acc)}
+
+  .navfoot{position:fixed;bottom:0;left:0;right:0;z-index:20;background:rgba(13,17,23,.94);backdrop-filter:blur(8px);
+    border-top:1px solid var(--line);padding:8px 20px 10px;display:flex;align-items:center;justify-content:space-between}
+  .bar{position:fixed;bottom:0;left:0;height:3px;background:var(--acc);transition:width .2s;z-index:25}
+  @media (max-width:900px){.slide{padding:20px 18px 82px}.cols,.pair{flex-direction:column}.roadmap,.metric-row{grid-template-columns:1fr}.brand-title{display:none}}
+  @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-title">Tutorial 02 &middot; Quantization &amp; Roofline</span>
+    <span class="pill" id="chapter-pill">Bit-Level Decode</span>
+  </div>
+  <div class="top-actions">
+    <a class="btn" href="index.html">&larr; Hub</a>
+    <button type="button" class="btn" id="toc-btn">Contents <kbd>T</kbd></button>
+    <button type="button" class="btn" id="mode-btn" aria-pressed="false">Reading Mode <kbd>M</kbd></button>
+    <button type="button" class="btn" id="theme-btn" aria-pressed="false">Light <kbd>L</kbd></button>
+  </div>
+</header>
+
+<dialog id="toc-dialog" class="toc-dialog" closedby="any" aria-labelledby="toc-title">
+  <div class="toc-head"><h2 id="toc-title" style="margin:0;font-size:18px">Tutorial Contents</h2><form method="dialog"><button type="submit" class="btn">Close <kbd>Esc</kbd></button></form></div>
+  <div class="toc-search"><search><input type="search" id="toc-filter" placeholder="Filter slides (e.g. IQ3_XXS, AF4G64, Q8_0, roofline)..."></search></div>
+  <nav class="toc-list" id="toc-list" aria-label="Slide list"></nav>
+</dialog>
+
+<main class="deck">
+
+<!-- 01 TITLE -->
+<section class="slide center">
+  <h1>Quantization Formats &amp; In-Register Decode</h1>
+  <p class="sub">How Splash decodes <code>IQ3_XXS</code>, <code>AF4G64</code>, <code>Q4_K</code>, <code>Q8_0</code> &amp; <code>MXFP8</code> straight inside Metal registers &mdash; zero fp16 materialization in DRAM.</p>
+  <div class="roadmap">
+    <button type="button" class="roadmap-item" data-jump="1"><span class="rm-k">Slides 2&ndash;3</span><span class="rm-t">Bandwidth Roofline &amp; 6 QuantKind Families</span><span class="rm-s">Why every byte decides tok/s + MDGG0001 layout</span></button>
+    <button type="button" class="roadmap-item" data-jump="3"><span class="rm-k">Slides 4&ndash;7</span><span class="rm-t">Format Internals (IQ3_XXS, AF4G64, Q8_0, E4M3)</span><span class="rm-s">Verbatim Metal structs &amp; tile fusion</span></button>
+    <button type="button" class="roadmap-item" data-jump="7"><span class="rm-k">Slide 8</span><span class="rm-t">Interactive Lab 1: Bit-Level Block Inspector</span><span class="rm-s">Decode any quant block byte-by-byte</span></button>
+    <button type="button" class="roadmap-item" data-jump="8"><span class="rm-k">Slides 9&ndash;10</span><span class="rm-t">Interactive Lab 2: Apple Silicon Roofline + Tests</span><span class="rm-s">153 vs 307 vs 546 GB/s ceiling calculator</span></button>
+  </div>
+</section>
+
+<!-- 02 BANDWIDTH ROOFLINE -->
+<section class="slide">
+  <h2>Why DRAM bandwidth IS the decode ceiling</h2>
+  <div class="src-strip"><span class="src-lbl">Docs</span><span class="src-path">docs/performance.md</span><span class="src-path">docs/internals.md</span><span class="src-path">dev/benchmarks/qwen4-option27-mac-comparison-20261205.md</span></div>
+  <div class="why"><b>The decode arithmetic trap:</b> multiplying a 1-row activation vector by a weight matrix does ~2 FLOPs per weight element. On Apple M5/M6 GPUs with TFLOPs of compute vs only <b>153&ndash;546 GB/s</b> of unified memory bandwidth, decode spends nearly 100% of its time waiting on DRAM bytes &mdash; so bits-per-weight directly sets max tok/s.</div>
+  <table>
+    <tr><th>Format</th><th>Bits / Weight (with metadata)</th><th>27B Dense Active Bytes / Step</th><th>Qwen4-35B-A3B (~3.1B Active)</th><th>Roofline @ 153 GB/s (1-tok)</th></tr>
+    <tr><td><b>BF16 / FP16</b></td><td>16.0 bpw (256-group scale optional)</td><td>~54.0 GB</td><td>~6.2 GB</td><td>~2.8 tok/s (27B) / ~24.7 tok/s (MoE)</td></tr>
+    <tr><td><b>Q8_0</b></td><td>8.5 bpw (34 B / 32 weights)</td><td>~28.7 GB</td><td>~3.3 GB</td><td>~5.3 tok/s / ~46.3 tok/s</td></tr>
+    <tr><td><b>Q4_K / AF4G64</b></td><td>4.5 / 4.5 bpw</td><td>~15.2 GB</td><td>~1.74 GB</td><td>~10.0 tok/s / ~87.9 tok/s</td></tr>
+    <tr><td><b>IQ3_XXS</b></td><td><b>~3.06 bpw</b></td><td class="g"><b>~10.3 GB</b></td><td class="g"><b>~1.19 GB</b></td><td class="g">~14.8 tok/s / <b>~128 tok/s</b> (&times;2.8 DFlash2)</td></tr>
+  </table>
+  <div class="plain"><b>Why Splash repacks on load (<code>MDGG0001</code>):</b> native GGUF interleaves small scale headers inside every 32-weight block, forcing uncoalesced byte reads. Splash separates <code>plane0</code>, <code>plane1</code>, and <code>meta</code> arrays once so GPU simdgroups load contiguous 128-bit <code>uint4</code> vectors!</div>
+</section>
+
+<!-- 03 6 QUANTKIND FAMILIES -->
+<section class="slide">
+  <h2>The 6 <code>QuantKind</code> families in <code>quant_formats.h</code></h2>
+  <div class="src-strip"><span class="src-lbl">Code</span><span class="src-path">runtime/metal/kernels/common/quant_formats.h</span><span class="src-path">runtime/metal/abi/QuantFormat.h</span><span class="src-path">runtime/metal/abi/QuantTables.h</span></div>
+  <div class="why"><b>Uniform abstraction, zero overhead:</b> instead of writing 30 separate GEMV/GEMM shaders, every tile template calls <code>F::load()</code>, <code>F::chunk()</code>, <code>F::coef()</code>, and one of six compile-time <code>QuantKind</code> accessors. C++20/Metal <code>if constexpr</code> compiles away every unused branch.</div>
+  <div class="cols">
+    <div class="col">
+      <table>
+        <tr><th><code>QuantKind</code></th><th>Formula per element</th><th>Formats</th></tr>
+        <tr><td><code>QuantLinear</code></td><td><code>s * (code - Zero) + m</code></td><td>Q4_K, Q5_K, Q2_K, MLX AF2..8</td></tr>
+        <tr><td><code>QuantGrid</code></td><td><code>s * signed(grid[idx])</code></td><td>IQ3_XXS, IQ3_S, IQ2_XXS/S, IQ1</td></tr>
+        <tr><td><code>QuantCodebook</code></td><td><code>s * pair_table[byte]</code></td><td>IQ4_NL, IQ4_XS, MXFP4</td></tr>
+        <tr><td><code>QuantInt8</code></td><td><code>s * int8(q)</code></td><td>Q8_0, Q8 selector codebooks</td></tr>
+        <tr><td><code>QuantFloat8</code></td><td><code>s * quant_e4m3(byte)</code></td><td>FP8, MXFP8</td></tr>
+        <tr><td><code>QuantFloat16</code></td><td><code>s * fp16/bf16(q)</code></td><td>BF16, F16, BF1664</td></tr>
+      </table>
+    </div>
+    <div class="col">
+      <div class="panel">
+        <h3>Inside every 32-element group (Chunks <code>c = 0..3</code>)</h3>
+        <pre><span class="d">// runtime/metal/kernels/common/quant_formats.h</span>
+<span class="d">// Chunk c holds pairs p = 0..3:
+//   p = 0,1 -> elements 4c..4c+3 (first 16-group)
+//   p = 2,3 -> elements 16+4c..16+4c+3 (second)</span>
+enum QuantKind : ushort {
+  QuantLinear, QuantCodebook, QuantInt8,
+  QuantGrid, QuantFloat8, QuantFloat16
+};</pre>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 04 FMTIQ3XXS -->
+<section class="slide">
+  <h2>Bit Anatomy (I): <code>FmtIQ3XXS</code> (~3.06 bits/weight)</h2>
+  <div class="src-strip"><span class="src-lbl">Code</span><span class="src-path">runtime/metal/kernels/common/quant_formats.h</span><span class="src-sym">FmtIQ3XXS / quant_signs7 / quant_chunk_signs7</span></div>
+  <div class="why"><b>Why <code>IQ3_XXS</code> punches above 3 bits:</b> each 4-weight quad shares an 8-bit grid index (2 bits/weight effective index into a pre-trained Gaussian codebook <code>kIQ3XXSGrid</code>), while 8 signs pack into just <b>7 bits</b> because the 8th sign bit is recovered from even popcount parity!</div>
+  <svg viewBox="0 0 880 86" width="100%" aria-label="IQ3_XXS plane layout" style="background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px;margin-bottom:10px">
+    <rect x="16" y="16" width="320" height="52" rx="6" fill="#0d1117" stroke="#58a6ff"/>
+    <text x="176" y="38" fill="#58a6ff" font-size="12" font-weight="700" text-anchor="middle">plane0: uint2 (8 bytes = 8 grid bytes)</text>
+    <text x="176" y="56" fill="#c9d1d9" font-size="11" text-anchor="middle">Byte t &rarr; 4 magnitudes via kIQ3XXSGrid[byte]</text>
+
+    <rect x="352" y="16" width="320" height="52" rx="6" fill="#0d1117" stroke="#3fb950"/>
+    <text x="512" y="38" fill="#3fb950" font-size="12" font-weight="700" text-anchor="middle">plane1: uint (28b signs + 4b scale)</text>
+    <text x="512" y="56" fill="#c9d1d9" font-size="11" text-anchor="middle">4 &times; 7b sign indices + popcount parity &rarr; 32 signs</text>
+
+    <rect x="688" y="16" width="176" height="52" rx="6" fill="#0d1117" stroke="#d29922"/>
+    <text x="776" y="38" fill="#d29922" font-size="12" font-weight="700" text-anchor="middle">meta: half d (2 B)</text>
+    <text x="776" y="56" fill="#c9d1d9" font-size="11" text-anchor="middle">d * (1 + 2*sc) * 0.25f</text>
+  </svg>
+  <pre><span class="d">// runtime/metal/kernels/common/quant_formats.h (verbatim)</span>
+inline uint quant_signs7(uint index) { return index | (popcount(index) &amp; 1) &lt;&lt; 7; }
+struct FmtIQ3XXS {
+  QUANT_FORMAT(GGUF_FMT_IQ3XXS, QuantGrid, 0, 32, true);
+  struct Payload { uint2 a; uint b; }; typedef uint Chunk; typedef ushort Meta;
+  static uint2 grid(Chunk q) { return uint2(kIQ3XXSGrid[q &amp; 0xFF], kIQ3XXSGrid[(q &gt;&gt; 8) &amp; 0xFF]); }
+  static uint signs(Chunk q) { return (q &gt;&gt; 16) &amp; 0xFF; }
+  static QuantCoef coef(Meta mt, Chunk q) {
+    return {float2(float(as_type&lt;half&gt;(mt)) * float(1 + 2 * ((q &gt;&gt; 26) &amp; 0xF)) * 0.25f)};
+  }
+};</pre>
+</section>
+
+<!-- 05 AF4G64 & Q4K -->
+<section class="slide">
+  <h2>Bit Anatomy (II): MLX <code>FmtAF4G64</code> &amp; <code>quant_k4_coef</code></h2>
+  <div class="src-strip"><span class="src-lbl">Code</span><span class="src-path">runtime/metal/kernels/common/quant_formats.h</span><span class="src-sym">FmtAffine / quant_k4_coef</span></div>
+  <div class="why"><b>Real Metal compiler insight in <code>quant_k4_coef</code>:</b> when decoding Q4_K / Q5_K headers, subgroup index <code>j</code> is runtime-varying across chunks. Indexing a local byte array by <code>j</code> caused register spills that cost <b>~8%</b> on Apple10 — pure bit-shifts eliminated it completely.</div>
+  <div class="pair">
+    <div class="col">
+      <p class="lab after"><code>FmtAffine&lt;Bits, Groups&gt;</code> (AF4G64 = 4b, 64 el/group)</p>
+      <pre><span class="d">// Reuses Q4_K plane layout with unsigned 4-bit nibbles,
+// and stores (bf16 scale s, bf16 bias z) per 64 elements:</span>
+template &lt;uint Bits, uint Groups&gt; struct FmtAffine {
+  typedef typename AffinePlanes&lt;Bits&gt;::F Planes;
+  static uint4 codes(Chunk q) {
+    return Planes::codes(q);
+  }
+  static QuantCoef coef(Meta mt, ushort) {
+    return {
+      float2(float(as_type&lt;bfloat&gt;(ushort(mt &amp; 0xFFFF)))),
+      float2(float(as_type&lt;bfloat&gt;(ushort(mt &gt;&gt; 16))))
+    };
+  }
+};</pre>
+    </div>
+    <div class="col">
+      <p class="lab after"><code>quant_k4_coef</code> &mdash; branchless shift vs byte indexing</p>
+      <pre><span class="d">// Value = s * code + m where s = d*sc, m = -dmin*mn</span>
+inline QuantCoef quant_k4_coef(uint4 hdr, ushort j) {
+  uint sc, m;
+  if (j &lt; 4) {
+    const uint sh = 8u * j;
+    sc = (hdr.y &gt;&gt; sh) &amp; 63u;
+    m  = (hdr.z &gt;&gt; sh) &amp; 63u;
+  } else {
+    const uint sh = 8u * (j - 4), w = hdr.w &gt;&gt; sh;
+    sc = (w &amp; 0xFu) | (((hdr.y &gt;&gt; sh) &gt;&gt; 6) &amp; 3u) &lt;&lt; 4;
+    m  = ((w &gt;&gt; 4) &amp; 0xFu) | (((hdr.z &gt;&gt; sh) &gt;&gt; 6) &amp; 3u) &lt;&lt; 4;
+  }
+  ...
+}</pre>
+    </div>
+  </div>
+</section>
+
+<!-- 06 Q8_0 & E4M3 -->
+<section class="slide">
+  <h2>Bit Anatomy (III): <code>FmtQ80</code> &amp; <code>quant_e4m3_pair</code> bit-twiddling</h2>
+  <div class="src-strip"><span class="src-lbl">Code</span><span class="src-path">runtime/metal/kernels/common/quant_formats.h</span><span class="src-path">runtime/metal/kernels/decode/sampling.metal</span><span class="src-sym">FmtQ80 / quant_e4m3_pair</span></div>
+  <div class="why"><b>Two clever tricks for 8-bit formats:</b> (1) Q8_0 (32 int8 codes + 2B half scale = 34 B) shrinks DFlash2 selector codebooks ~1.88&times; with near-zero accuracy loss; and (2) FP8 E4M3 weights convert two bytes at once into IEEE <code>half2</code> with just two bitwise shifts and zero lookup tables!</div>
+  <div class="pair">
+    <div class="col">
+      <p class="lab after"><code>FmtQ80</code> (34 B per 32 weights)</p>
+      <pre>struct FmtQ80 {
+  QUANT_FORMAT(GGUF_FMT_Q80, QuantInt8, 0, 32, false);
+  struct Payload { uint4 a; uint4 b; };
+  typedef uint2 Chunk; typedef ushort Meta;
+  static Chunk loadChunk(device uchar *p0, device uchar *, ushort c) {
+    return *((device uint2 *)(p0 + 8 * c));
+  }
+  static QuantCoef coef(Meta mt, ushort) {
+    return {float2(float(as_type&lt;half&gt;(mt)))};
+  }
+};</pre>
+    </div>
+    <div class="col">
+      <p class="lab after"><code>quant_e4m3_pair</code> &mdash; exact 2&supmin;&sup8; scaled <code>half2</code></p>
+      <pre><span class="d">// E4M3 bits: [s:1][exp(bias 7):4][man:3]
+// Placing mag bits &lt;&lt; 7 and sign &lt;&lt; 8 maps E4M3 directly
+// into half's [s:1][exp(bias 15):5][man:10] * 2^-8!</span>
+inline half2 quant_e4m3_pair(uint pair) {
+  return as_type&lt;half2&gt;(
+      ((pair &amp; 0x007F007Fu) &lt;&lt; 7)
+    | ((pair &amp; 0x00800080u) &lt;&lt; 8));
+}
+<span class="d">// Zero LUTs, zero branches, 2 weights decoded per cycle.</span></pre>
+    </div>
+  </div>
+</section>
+
+<!-- 07 TILE FUSION -->
+<section class="slide">
+  <h2>Zero-materialization rule: how decode fuses into tiles</h2>
+  <div class="src-strip"><span class="src-lbl">Code</span><span class="src-path">runtime/metal/kernels/common/gguf_column_tile.h</span><span class="src-path">runtime/metal/kernels/common/gguf_staged_tile.h</span><span class="src-path">runtime/metal/kernels/decode/linear_gguf_matrix.metal</span></div>
+  <div class="why"><b>Never write dequantized weights back to DRAM:</b> once fetched as compressed uint vectors, decoded weights either flow straight into thread registers (Column/Matrix tiles for 1&ndash;32 rows) or land briefly in on-chip <b>threadgroup memory</b> (Staged/Prefill tiles for 32&ndash;2048 rows) to feed Apple10 <code>matmul2d</code>.</div>
+  <table>
+    <tr><th>Row Regime</th><th>Where Dequant Lives</th><th>Why This Wins</th><th>Kernel Path</th></tr>
+    <tr><td><b>M = 1&ndash;2 (Decode GEMV)</b></td><td>ALU registers only</td><td>Zero cross-row reuse; avoids TGM barrier &amp; padding</td><td><code>common/gguf_column_tile.h</code></td></tr>
+    <tr><td><b>M = 3&ndash;32 (Tree Verify)</b></td><td>Registers &rarr; <code>matmul2d</code></td><td>128 threads/col beats 64-thread staged wave</td><td><code>decode/linear_gguf_matrix.metal</code></td></tr>
+    <tr><td><b>M = 33&ndash;128 (Large Verify / Chunk)</b></td><td>TGM <code>half</code> buffer &rarr; <code>matmul2d</code></td><td>Each dequantized block reused across 64&ndash;128 rows</td><td><code>common/gguf_staged.h</code></td></tr>
+    <tr><td><b>M &gt; 64 Prefill (AF4/Q8)</b></td><td>TGM stage + int8 activations</td><td>2&times; neural accelerator rate on Apple10/11</td><td><code>prefill/gguf_prefill_int8.metal</code></td></tr>
+  </table>
+</section>
+
+<!-- 08 LAB 1: BIT INSPECTOR -->
+<section class="slide">
+  <h2>Lab 1 &middot; Interactive Bit-Level Weight Block Inspector</h2>
+  <p class="sub">Pick a Splash quantization format and inspect how raw bytes unpack inside <code>quant_formats.h</code>.</p>
+  <div class="lab-card">
+    <div class="lab-controls">
+      <label>Format:
+        <select id="b-fmt">
+          <option value="iq3xxs">IQ3_XXS (~3.06 bpw, QuantGrid)</option>
+          <option value="af4g64">AF4G64 (4.25 bpw, QuantLinear / MLX)</option>
+          <option value="q4k">Q4_K (4.5 bpw, QuantLinear / Superblock)</option>
+          <option value="q80">Q8_0 (8.5 bpw, QuantInt8 / Selector)</option>
+          <option value="mxfp8">MXFP8 (8.25 bpw, QuantFloat8 / E4M3)</option>
+          <option value="bf16">BF16 (16.0 bpw, QuantFloat16)</option>
+        </select>
+      </label>
+      <label>Scale d: <input type="range" id="b-scale" min="0.01" max="0.50" step="0.01" value="0.12"> <span class="mono" id="b-scale-v">0.12</span></label>
+      <label>Sample Code / Index: <input type="range" id="b-code" min="0" max="15" step="1" value="5"> <span class="mono" id="b-code-v">5</span></label>
+      <label><input type="checkbox" id="b-sign"> Sign / Bit 7 Flip</label>
+    </div>
+    <div class="bitbar" id="b-bar"></div>
+    <div class="metric-row">
+      <div class="metric-box"><span class="ml">Block Footprint</span><span class="mv" id="b-bpw">-</span></div>
+      <div class="metric-box"><span class="ml">Decoded Value</span><span class="mv" id="b-val">-</span></div>
+      <div class="metric-box"><span class="ml">35B-A3B Active / Total</span><span class="mv" id="b-foot">-</span></div>
+    </div>
+    <div class="lab-output" id="b-out"></div>
+  </div>
+</section>
+
+<!-- 09 LAB 2: BANDWIDTH ROOFLINE -->
+<section class="slide">
+  <h2>Lab 2 &middot; Apple Silicon Bandwidth Roofline Calculator</h2>
+  <p class="sub">See how weight compression and speculative DFlash2 multiply effective decode tok/s against raw DRAM bandwidth.</p>
+  <div class="lab-card">
+    <div class="lab-controls">
+      <label>Apple Silicon:
+        <select id="r-chip">
+          <option value="153">M5 MacBook Air (153 GB/s)</option>
+          <option value="180">M6 MacBook (est. 180 GB/s)</option>
+          <option value="307">M5 Pro MacBook Pro (307 GB/s)</option>
+          <option value="546">M5 Max Studio (546 GB/s)</option>
+        </select>
+      </label>
+      <label>Model Architecture:
+        <select id="r-model">
+          <option value="moe35">Qwen4-35B-A3B MoE (~3.1B active / step)</option>
+          <option value="d27">Qwen3.8-27B Dense (27B active / step)</option>
+          <option value="d70">Dense 70B (70B active / step)</option>
+        </select>
+      </label>
+      <label>Weight Quant:
+        <select id="r-fmt">
+          <option value="3.06">IQ3_XXS (~3.06 bpw)</option>
+          <option value="4.25">AF4G64 (~4.25 bpw)</option>
+          <option value="4.50">Q4_K (~4.50 bpw)</option>
+          <option value="8.50">Q8_0 (~8.50 bpw)</option>
+          <option value="16.0">BF16 (16.0 bpw)</option>
+        </select>
+      </label>
+      <label>DFlash2 Accept (tok/step): <input type="range" id="r-acc" min="1.0" max="3.2" step="0.1" value="2.6"> <span class="mono" id="r-acc-v">2.6</span></label>
+    </div>
+    <div class="metric-row">
+      <div class="metric-box"><span class="ml">Active Bytes Read / Step</span><span class="mv" id="r-bytes">-</span></div>
+      <div class="metric-box"><span class="ml">Raw 1-Tok DRAM Ceiling</span><span class="mv" id="r-raw">-</span></div>
+      <div class="metric-box"><span class="ml">Effective Speculative Ceiling</span><span class="mv" id="r-eff">-</span></div>
+    </div>
+    <div class="meter"><div class="meter-fill" id="r-meter" style="width:40%"></div></div>
+    <div class="lab-output" id="r-out"></div>
+  </div>
+</section>
+
+<!-- 10 TESTS & SUMMARY -->
+<section class="slide">
+  <h2>Oracle tests &amp; key takeaways</h2>
+  <div class="src-strip"><span class="src-lbl">Tests</span><span class="src-test">dev/tests/engine/gguf_dequant_test.mm</span><span class="src-test">dev/tests/engine/gguf_reference_test.mm</span><span class="src-test">dev/tests/engine/gguf_projection_test.mm</span></div>
+  <div class="cols">
+    <div class="col">
+      <div class="panel">
+        <h3>Three rules every quant kernel obeys</h3>
+        <ul>
+          <li><b>Repack once at load:</b> <code>MDGG0001</code> splits codes and scales into <code>plane0/1/meta</code> for coalesced GPU loads.</li>
+          <li><b>Decode in-register / TGM only:</b> DRAM never sees widened weights.</li>
+          <li><b>Exact oracle parity:</b> <code>gguf_dequant_test.mm</code> checks every format's GPU decode against reference math down to subnormals &amp; parity signs.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="col">
+      <h3>Verify locally from repo root</h3>
+      <pre>make -C /Users/mymac/splash/qwen4-option27 -j8 \
+  build/engine-tests/engine
+/Users/mymac/splash/qwen4-option27/build/engine-tests/engine \
+  --gtest_filter="*Gguf*:*Dequant*"</pre>
+      <p class="small" style="margin-top:12px">Next: open <a href="speculative-and-memory-tutorial.html" style="color:var(--acc)">Tutorial 03 &amp; 04 (DFlash2 Tree &amp; ARC Memory) &rarr;</a> or return to <a href="index.html" style="color:var(--acc)">Tutorial Hub</a>.</p>
+    </div>
+  </div>
+</section>
+
+</main>
+<div class="bar" id="bar"></div>
+<footer class="navfoot">
+  <div><button type="button" class="btn" id="prev-btn">&larr; Prev</button> <button type="button" class="btn" id="next-btn">Next &rarr;</button></div>
+  <div class="small"><span id="live-status" class="sr-only" aria-live="polite"></span>Slide <strong id="num">1</strong> of <span id="tot"></span></div>
+</footer>
+
+<script>
+(() => {
+  const slides = [...document.querySelectorAll('.slide')];
+  const tot = document.getElementById('tot'), num = document.getElementById('num'), bar = document.getElementById('bar');
+  const prevBtn = document.getElementById('prev-btn'), nextBtn = document.getElementById('next-btn');
+  const tocBtn = document.getElementById('toc-btn'), modeBtn = document.getElementById('mode-btn'), themeBtn = document.getElementById('theme-btn');
+  const tocDialog = document.getElementById('toc-dialog'), tocList = document.getElementById('toc-list'), tocFilter = document.getElementById('toc-filter');
+  const pill = document.getElementById('chapter-pill'), liveStatus = document.getElementById('live-status');
+  const chapters = [[0,'Overview & Roofline'],[3,'Bit Anatomy & Tile Fusion'],[7,'Labs & Oracle Tests']];
+  let current = 0;
+
+  function chapterFor(i){ let c = chapters[0][1]; for(const [s,l] of chapters) if(i>=s) c=l; return c; }
+  function titleFor(s,i){ const h = s.querySelector('h1,h2'); return h ? h.textContent.trim() : `Slide ${i+1}`; }
+  slides.forEach((s,i)=>{ s.dataset.slideLabel = `Slide ${i+1} · ${chapterFor(i)}`; s.id = `slide-${i+1}`; });
+  tot.textContent = slides.length;
+
+  function show(n, scroll=false){
+    current = Math.max(0, Math.min(slides.length-1, n));
+    slides.forEach((s,k)=>s.classList.toggle('on', k===current));
+    num.textContent = current+1;
+    bar.style.width = ((current+1)/slides.length*100)+'%';
+    pill.textContent = chapterFor(current);
+    prevBtn.disabled = current===0; nextBtn.disabled = current===slides.length-1;
+    liveStatus.textContent = `Slide ${current+1} of ${slides.length}: ${titleFor(slides[current], current)}`;
+    history.replaceState(null, '', `#${current+1}`);
+    if(document.body.classList.contains('reading-mode') && scroll) slides[current].scrollIntoView({behavior:'smooth',block:'start'});
+  }
+  function renderToc(q=''){
+    const needle = q.trim().toLowerCase(); tocList.textContent = '';
+    slides.forEach((s,i)=>{
+      const t = titleFor(s,i);
+      if(needle && !(t + ' ' + s.textContent).toLowerCase().includes(needle)) return;
+      const b = document.createElement('button'); b.type='button'; b.className='toc-link';
+      b.innerHTML = `<span class="mono" style="color:var(--dim)">${String(i+1).padStart(2,'0')}</span><span>${t}</span>`;
+      b.addEventListener('click', ()=>{ show(i,true); if(tocDialog.open) tocDialog.close(); });
+      tocList.appendChild(b);
+    });
+  }
+  function applyTheme(t){
+    const light = t==='light';
+    if(light) document.documentElement.dataset.theme='light'; else document.documentElement.removeAttribute('data-theme');
+    themeBtn.setAttribute('aria-pressed', light?'true':'false');
+    themeBtn.innerHTML = light ? 'Dark <kbd>L</kbd>' : 'Light <kbd>L</kbd>';
+    try{ localStorage.setItem('splash-deck-theme', light?'light':'dark'); }catch{}
+  }
+  function toggleTheme(){ applyTheme(document.documentElement.dataset.theme==='light'?'dark':'light'); }
+  function toggleMode(){
+    const on = document.body.classList.toggle('reading-mode');
+    modeBtn.setAttribute('aria-pressed', on?'true':'false');
+    modeBtn.innerHTML = on ? 'Slide Mode <kbd>M</kbd>' : 'Reading Mode <kbd>M</kbd>';
+    if(on) slides[current].scrollIntoView({behavior:'auto',block:'start'});
+  }
+
+  prevBtn.addEventListener('click', ()=>show(current-1,true));
+  nextBtn.addEventListener('click', ()=>show(current+1,true));
+  modeBtn.addEventListener('click', toggleMode);
+  themeBtn.addEventListener('click', toggleTheme);
+  tocBtn.addEventListener('click', ()=>{ renderToc(tocFilter.value); tocDialog.showModal(); tocFilter.focus(); });
+  tocFilter.addEventListener('input', ()=>renderToc(tocFilter.value));
+  document.addEventListener('click', e=>{ const b = e.target.closest('[data-jump]'); if(b) show(parseInt(b.dataset.jump,10), true); });
+  addEventListener('keydown', e=>{
+    const tag = (document.activeElement && document.activeElement.tagName)||'';
+    if(tag==='INPUT'||tag==='SELECT'||tocDialog.open) return;
+    if(['ArrowRight','ArrowDown','PageDown',' '].includes(e.key)){ e.preventDefault(); show(current+1,true); }
+    else if(['ArrowLeft','ArrowUp','PageUp'].includes(e.key)){ e.preventDefault(); show(current-1,true); }
+    else if(e.key==='t'||e.key==='T'||e.key==='/'){ e.preventDefault(); renderToc(tocFilter.value); tocDialog.showModal(); tocFilter.focus(); }
+    else if(e.key==='m'||e.key==='M'){ e.preventDefault(); toggleMode(); }
+    else if(e.key==='l'||e.key==='L'){ e.preventDefault(); toggleTheme(); }
+  });
+
+  document.querySelectorAll('pre').forEach(pre=>{
+    const wrap = document.createElement('div'); wrap.className='pre-wrap'; pre.parentNode.insertBefore(wrap,pre); wrap.appendChild(pre);
+    const c = document.createElement('button'); c.type='button'; c.className='copy-btn'; c.textContent='Copy';
+    c.addEventListener('click', async ()=>{ try{ await navigator.clipboard.writeText(pre.innerText); }catch{} c.textContent='Copied'; setTimeout(()=>c.textContent='Copy',1200); });
+    wrap.appendChild(c);
+  });
+
+  // Lab 1: Bit-level Weight Block Inspector
+  const bFmt = document.getElementById('b-fmt'), bScale = document.getElementById('b-scale'), bScaleV = document.getElementById('b-scale-v');
+  const bCode = document.getElementById('b-code'), bCodeV = document.getElementById('b-code-v'), bSign = document.getElementById('b-sign');
+  const bBar = document.getElementById('b-bar'), bBpw = document.getElementById('b-bpw'), bVal = document.getElementById('b-val'), bFoot = document.getElementById('b-foot'), bOut = document.getElementById('b-out');
+  const iq3Sample = [1,2,3,5,7,9,11,13,15,17,19,23,27,31,37,43];
+  function updateBitLab(){
+    const f = bFmt.value, d = parseFloat(bScale.value), idx = parseInt(bCode.value,10), neg = bSign.checked;
+    bScaleV.textContent = d.toFixed(2); bCodeV.textContent = idx;
+    let bpw, decoded, segs, expr;
+    if(f==='iq3xxs'){
+      bpw = '3.06 bpw (14 B / 32)';
+      const gridMag = iq3Sample[idx], subSc = 3;
+      const mult = d * (1 + 2 * subSc) * 0.25;
+      decoded = (neg ? -1 : 1) * gridMag * mult;
+      expr = `FmtIQ3XXS: coef = ${d.toFixed(2)} * (1 + 2*${subSc}) * 0.25 = ${mult.toFixed(4)}; val = ${neg?'-':'+'}${gridMag} * ${mult.toFixed(4)} = ${decoded.toFixed(4)}`;
+      segs = [['plane0 grid (8B)', 57, 'rgba(88,166,255,.22)'], ['plane1 signs+sc (4B)', 29, 'rgba(63,185,80,.22)'], ['meta half d (2B)', 14, 'rgba(210,153,34,.22)']];
+    } else if(f==='af4g64'){
+      bpw = '4.25 bpw (34 B / 64)';
+      const bias = neg ? -1.5 : -0.5;
+      decoded = d * idx + bias;
+      expr = `FmtAF4G64 (QuantLinear): s * code + z = ${d.toFixed(2)} * ${idx} + (${bias.toFixed(2)}) = ${decoded.toFixed(4)}`;
+      segs = [['4-bit codes (32 B / 64)', 88, 'rgba(88,166,255,.22)'], ['bf16 s,z (4B)', 12, 'rgba(210,153,34,.22)']];
+    } else if(f==='q4k'){
+      bpw = '4.50 bpw (144 B / 256)';
+      const sc = neg ? 12 : 8, mn = 4, dmin = d * 0.4;
+      decoded = (d * sc) * idx - (dmin * mn);
+      expr = `quant_k4_coef: s=${(d*sc).toFixed(3)}, m=${(-dmin*mn).toFixed(3)} -> s*${idx} + m = ${decoded.toFixed(4)}`;
+      segs = [['4b qs (128B)', 80, 'rgba(88,166,255,.22)'], ['scales/min (12B)', 13, 'rgba(63,185,80,.22)'], ['d,dmin (4B)', 7, 'rgba(210,153,34,.22)']];
+    } else if(f==='q80'){
+      bpw = '8.50 bpw (34 B / 32)';
+      const q = neg ? -(idx*8 + 1) : (idx*8 + 1);
+      decoded = d * q;
+      expr = `FmtQ80 (QuantInt8): d * int8(${q}) = ${d.toFixed(2)} * ${q} = ${decoded.toFixed(4)}`;
+      segs = [['32 int8 codes (32B)', 88, 'rgba(88,166,255,.22)'], ['meta half d (2B)', 12, 'rgba(210,153,34,.22)']];
+    } else if(f==='mxfp8'){
+      bpw = '8.25 bpw (33 B / 32)';
+      const e4m3 = (idx + 1) * 0.125 * (neg ? -1 : 1);
+      decoded = d * 8.0 * e4m3;
+      expr = `quant_e4m3_pair: s*(d*2^8) * quant_e4m3(byte) = ${decoded.toFixed(4)} (via 2 bit shifts, 0 LUTs)`;
+      segs = [['32 E4M3 bytes (32B)', 90, 'rgba(88,166,255,.22)'], ['E8M0 exp (1B)', 10, 'rgba(210,153,34,.22)']];
+    } else {
+      bpw = '16.0 bpw (64 B / 32)';
+      decoded = (idx - 7) * 0.25 * (neg ? -1 : 1);
+      expr = `FmtBF16 (QuantFloat16): raw bfloat16 widened in-register -> ${decoded.toFixed(4)}`;
+      segs = [['32 bfloat16 weights (64B / 32)', 100, 'rgba(247,120,186,.22)']];
+    }
+    bBar.textContent = '';
+    segs.forEach(([lbl,pct,bg])=>{
+      const div = document.createElement('div'); div.className='bitseg'; div.style.width=pct+'%'; div.style.background=bg; div.textContent=lbl; bBar.appendChild(div);
+    });
+    const bpwNum = parseFloat(bpw);
+    const activeGb = (3.1 * bpwNum / 8).toFixed(2), totalGb = (35.0 * bpwNum / 8).toFixed(1);
+    bBpw.textContent = bpw; bVal.textContent = decoded.toFixed(4); bFoot.textContent = `${activeGb} / ${totalGb} GB`;
+    bOut.innerHTML = `<strong class="g">${expr}</strong><br><span class="small">At ~3.1B active params (Qwen4-35B-A3B), each decode step reads only <b>${activeGb} GB</b> from DRAM/resident slots at this format.</span>`;
+  }
+  [bFmt,bScale,bCode,bSign].forEach(el=>{ el.addEventListener('input', updateBitLab); el.addEventListener('change', updateBitLab); });
+  updateBitLab();
+
+  // Lab 2: Roofline Calculator
+  const rChip = document.getElementById('r-chip'), rModel = document.getElementById('r-model'), rFmt = document.getElementById('r-fmt');
+  const rAcc = document.getElementById('r-acc'), rAccV = document.getElementById('r-acc-v');
+  const rBytes = document.getElementById('r-bytes'), rRaw = document.getElementById('r-raw'), rEff = document.getElementById('r-eff'), rMeter = document.getElementById('r-meter'), rOut = document.getElementById('r-out');
+  function updateRoof(){
+    const bw = parseFloat(rChip.value), activeB = rModel.value==='moe35' ? 3.1 : rModel.value==='d27' ? 27.0 : 70.0;
+    const bpw = parseFloat(rFmt.value), acc = parseFloat(rAcc.value);
+    rAccV.textContent = acc.toFixed(1);
+    const gbStep = activeB * (bpw / 8) + 0.15; // +~0.15 GB KV/state overhead per step
+    const util = 0.72; // realistic ~72% sustained Apple Silicon DRAM utilization after verify/dispatch overhead
+    const rawTps = (bw / gbStep) * util;
+    const specTps = rawTps * (acc / (1 + 0.22 * (acc - 1)));
+    rBytes.textContent = `${gbStep.toFixed(2)} GB`;
+    rRaw.textContent = `${rawTps.toFixed(1)} tok/s`;
+    rEff.textContent = `${specTps.toFixed(1)} tok/s`;
+    rMeter.style.width = Math.min(100, (specTps / 180) * 100) + '%';
+    rOut.innerHTML = `<strong class="k">Theoretical @72% DRAM utilization: ${specTps.toFixed(1)} tok/s</strong><br><span class="small">Why it differs on 16 GB: if experts spill to SSD (~21.1% resident on Qwen4), NVMe latency caps actual decode at ~30 tok/s; at 32 GB+ (100% resident), this DRAM roofline governs real speed (65&ndash;85 M5 Air, 120&ndash;160 M5 Pro).</span>`;
+  }
+  [rChip,rModel,rFmt,rAcc].forEach(el=>{ el.addEventListener('input', updateRoof); el.addEventListener('change', updateRoof); });
+  updateRoof();
+
+  try{ if(localStorage.getItem('splash-deck-theme')==='light') applyTheme('light'); }catch{}
+  const h = parseInt(location.hash.slice(1),10); show(Number.isNaN(h)?0:h-1);
+})();
+</script>
+</body>
+</html>

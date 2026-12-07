@@ -55,7 +55,7 @@
   .btn{
     appearance:none;background:var(--panel);color:var(--ink);border:1px solid var(--line);
     border-radius:8px;padding:5px 11px;font-size:13px;font-weight:550;cursor:pointer;
-    display:inline-flex;align-items:center;gap:6px;line-height:1.2;
+    display:inline-flex;align-items:center;gap:6px;line-height:1.2;text-decoration:none;
   }
   .btn:hover{border-color:var(--acc);color:var(--acc)}
   .btn:focus-visible,.slide a:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visible{
@@ -257,6 +257,7 @@
     <span class="pill" id="chapter-pill">I. Foundations</span>
   </div>
   <div class="top-actions">
+    <a class="btn" href="index.html">&larr; Hub</a>
     <button type="button" class="btn" id="toc-btn">Contents <kbd>T</kbd></button>
     <button type="button" class="btn" id="mode-btn" aria-pressed="false">Reading Mode <kbd>M</kbd></button>
     <button type="button" class="btn" id="theme-btn" aria-pressed="false">Light <kbd>L</kbd></button>

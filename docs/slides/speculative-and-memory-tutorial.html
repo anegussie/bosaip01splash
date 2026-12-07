@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Splash - DFlash2 Speculative Tree &amp; ARC Memory Governor Tutorial</title>
+<style>
+  :root{
+    --bg:#0d1117; --surface:#0f141c; --panel:#161b22; --ink:#e6edf3; --dim:#8b949e;
+    --acc:#58a6ff; --acc2:#3fb950; --warn:#d29922; --pink:#f778ba; --code:#c9d1d9;
+    --line:#30363d;
+  }
+  html[data-theme="light"]{
+    --bg:#ffffff; --surface:#f6f8fa; --panel:#eaeef2; --ink:#1f2328; --dim:#57606a;
+    --acc:#0969da; --acc2:#1a7f37; --warn:#9a6700; --pink:#bf3989; --code:#24292f;
+    --line:#d0d7de;
+  }
+  html[data-theme="light"] .topbar,
+  html[data-theme="light"] .navfoot{background:rgba(255,255,255,.94)}
+  html[data-theme="light"] .copy-btn{background:rgba(246,248,250,.92)}
+  html[data-theme="light"] svg rect[fill="#0d1117"]{fill:#ffffff}
+  html[data-theme="light"] svg text[fill="#e6edf3"]{fill:#1f2328}
+  html[data-theme="light"] svg text[fill="#c9d1d9"]{fill:#24292f}
+  html[data-theme="light"] svg text[fill="#8b949e"]{fill:#57606a}
+  html[data-theme="light"] svg text[fill="#58a6ff"]{fill:#0969da}
+  html[data-theme="light"] svg text[fill="#3fb950"]{fill:#1a7f37}
+  html[data-theme="light"] svg text[fill="#d29922"]{fill:#9a6700}
+
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);
+    font:16px/1.45 -apple-system,"SF Pro Text","Segoe UI",Helvetica,Arial,sans-serif}
+  .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+  .topbar{position:fixed;top:0;left:0;right:0;z-index:20;height:48px;background:rgba(13,17,23,.92);backdrop-filter:blur(8px);
+    border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 20px}
+  .brand{display:flex;align-items:center;gap:10px;min-width:0}
+  .brand-title{font-size:14px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .pill{display:inline-flex;align-items:center;gap:6px;background:var(--panel);border:1px solid var(--line);
+    border-radius:999px;padding:2px 10px;font-size:12px;color:var(--acc);white-space:nowrap}
+  .top-actions{display:flex;align-items:center;gap:8px}
+  .btn{appearance:none;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:5px 11px;
+    font-size:13px;font-weight:550;cursor:pointer;display:inline-flex;align-items:center;gap:6px;line-height:1.2;text-decoration:none}
+  .btn:hover{border-color:var(--acc);color:var(--acc)}
+  .btn:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+  .btn[aria-pressed="true"]{background:rgba(88,166,255,.16);border-color:var(--acc);color:var(--acc)}
+  .btn:disabled{opacity:.42;cursor:not-allowed}
+  kbd{background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:1px 5px;font:11px/1.2 "SF Mono",Menlo,monospace;color:var(--dim)}
+
+  .deck{height:100%;padding-top:48px}
+  .slide{display:none;height:100%;padding:28px 60px 80px;overflow:auto;flex-direction:column}
+  .slide.on{display:flex}
+  body.reading-mode{height:auto;overflow:auto}
+  body.reading-mode .deck{height:auto;max-width:1120px;margin:0 auto;padding:64px 20px 88px}
+  body.reading-mode .slide{display:flex;height:auto;overflow:visible;background:var(--surface);border:1px solid var(--line);
+    border-radius:14px;padding:32px 38px;margin-bottom:28px;scroll-margin-top:64px}
+  body.reading-mode .slide::before{content:attr(data-slide-label);align-self:flex-start;margin-bottom:10px;font-size:12px;
+    font-weight:600;color:var(--dim);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:2px 10px}
+
+  h1{font-size:38px;margin:0 0 8px} h2{font-size:29px;margin:0 0 16px;color:var(--acc)} h3{font-size:19px;margin:12px 0 6px}
+  p,li{color:var(--code)} ul,ol{margin:6px 0;padding-left:22px} li{margin:4px 0}
+  .sub{color:var(--dim);font-size:18px;margin-bottom:18px}
+  .cols{display:flex;gap:26px;flex:1;min-height:0} .col{flex:1;min-width:0}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 18px;margin:10px 0}
+  code,pre{font-family:"SF Mono",Menlo,Consolas,monospace;font-size:13.5px;color:var(--warn)}
+  pre{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 16px;overflow:auto;position:relative;margin:0}
+  .pre-wrap{position:relative}
+  .copy-btn{position:absolute;top:8px;right:8px;z-index:2;background:rgba(13,17,23,.85);color:var(--dim);border:1px solid var(--line);
+    border-radius:6px;padding:3px 8px;font-size:11px;cursor:pointer}
+  .copy-btn:hover,.copy-btn.copied{color:var(--acc2);border-color:var(--acc2)}
+  .why{background:rgba(88,166,255,.10);border:1px solid rgba(88,166,255,.35);border-left:4px solid var(--acc);
+    border-radius:8px;padding:10px 16px;margin:2px 0 12px;font-size:15px}
+  .why b{color:var(--acc);text-transform:uppercase;letter-spacing:.4px;font-size:12px}
+  .plain{background:rgba(63,185,80,.08);border:1px solid rgba(63,185,80,.30);border-left:4px solid var(--acc2);
+    border-radius:8px;padding:8px 16px;margin:2px 0 12px;font-size:14px}
+  .plain b{color:var(--acc2);text-transform:uppercase;letter-spacing:.4px;font-size:12px}
+  .src-strip{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:-8px 0 12px}
+  .src-lbl{font-size:11px;text-transform:uppercase;letter-spacing:.4px;color:var(--dim)}
+  .src-path,.src-test,.src-sym{font-family:"SF Mono",Menlo,monospace;font-size:11.5px;border-radius:6px;padding:2px 8px;border:1px solid var(--line)}
+  .src-path{background:rgba(88,166,255,.10);border-color:rgba(88,166,255,.32);color:var(--acc)}
+  .src-sym{background:rgba(63,185,80,.10);border-color:rgba(63,185,80,.32);color:var(--acc2)}
+  .src-test{background:rgba(210,153,34,.10);border-color:rgba(210,153,34,.32);color:var(--warn)}
+  .pair{display:flex;gap:18px;margin:10px 0} .pair .col{min-width:0}
+  .lab{font-size:12px;text-transform:uppercase;letter-spacing:.4px;margin:0 0 6px}
+  .lab.after{color:var(--acc2)} .lab.before{color:var(--warn)}
+  table{border-collapse:collapse;width:100%}
+  th,td{border:1px solid var(--line);padding:6px 10px;text-align:left;font-size:14px}
+  th{background:var(--panel);color:var(--acc)}
+  .g{color:var(--acc2)} .w{color:var(--warn)} .k{color:var(--acc)} .d{color:var(--dim)} .mono{font-family:"SF Mono",Menlo,monospace}
+  .small{font-size:13.5px;color:var(--dim)} .center{align-items:center;justify-content:center;text-align:center}
+
+  .roadmap{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;max-width:860px;margin:18px auto 0;text-align:left}
+  .roadmap-item{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px;cursor:pointer;color:var(--ink);text-align:left}
+  .roadmap-item:hover{border-color:var(--acc)}
+  .roadmap-item .rm-k{font-size:11px;text-transform:uppercase;color:var(--acc);display:block}
+  .roadmap-item .rm-t{font-size:14px;font-weight:600;display:block}
+  .roadmap-item .rm-s{font-size:12px;color:var(--dim);display:block}
+
+  .lab-card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin:8px 0}
+  .lab-controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:8px 0 12px}
+  .lab-controls label{font-size:13px;color:var(--code);display:flex;align-items:center;gap:6px}
+  .lab-controls select,.lab-controls input{accent-color:var(--acc);background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:4px 8px}
+  .lab-output{background:var(--bg);border:1px solid var(--line);border-left:4px solid var(--acc2);border-radius:8px;padding:10px 14px;font-size:14px}
+  .metric-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0}
+  .metric-box{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+  .metric-box .ml{display:block;font-size:11px;text-transform:uppercase;color:var(--dim)}
+  .metric-box .mv{display:block;font-size:18px;font-weight:700;color:var(--acc2)}
+
+  .arc-lanes{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:8px 0}
+  .arc-lane{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px}
+  .arc-lane h4{margin:0 0 8px;font-size:12px;text-transform:uppercase;color:var(--dim)}
+  .slots{display:flex;flex-wrap:wrap;gap:6px}
+  .slot-chip{padding:4px 8px;border-radius:6px;border:1px solid var(--line);font:12px "SF Mono",Menlo,monospace}
+  .slot-hot{background:rgba(63,185,80,.20);border-color:var(--acc2);color:var(--ink)}
+  .slot-scan{background:rgba(210,153,34,.20);border-color:var(--warn);color:var(--ink)}
+
+  dialog.toc-dialog{width:min(700px,94vw);max-height:84vh;padding:0;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink)}
+  dialog.toc-dialog::backdrop{background:rgba(1,4,9,.72);backdrop-filter:blur(4px)}
+  .toc-head{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--line)}
+  .toc-search{padding:10px 18px;border-bottom:1px solid var(--line);background:var(--panel)}
+  .toc-search input{width:100%;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+  .toc-list{padding:12px 18px;overflow:auto;max-height:60vh}
+  .toc-link{width:100%;text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 10px;color:var(--code);cursor:pointer;margin-bottom:6px;display:flex;gap:8px}
+  .toc-link:hover{border-color:var(--acc)}
+
+  .navfoot{position:fixed;bottom:0;left:0;right:0;z-index:20;background:rgba(13,17,23,.94);backdrop-filter:blur(8px);
+    border-top:1px solid var(--line);padding:8px 20px 10px;display:flex;align-items:center;justify-content:space-between}
+  .bar{position:fixed;bottom:0;left:0;height:3px;background:var(--acc);transition:width .2s;z-index:25}
+  @media (max-width:900px){.slide{padding:20px 18px 82px}.cols,.pair,.arc-lanes{flex-direction:column;grid-template-columns:1fr}.roadmap,.metric-row{grid-template-columns:1fr}.brand-title{display:none}}
+  @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-title">Tutorials 03 &amp; 04 &middot; DFlash2 &amp; ARC Memory</span>
+    <span class="pill" id="chapter-pill">Part A &middot; DFlash2</span>
+  </div>
+  <div class="top-actions">
+    <a class="btn" href="index.html">&larr; Hub</a>
+    <button type="button" class="btn" id="toc-btn">Contents <kbd>T</kbd></button>
+    <button type="button" class="btn" id="mode-btn" aria-pressed="false">Reading Mode <kbd>M</kbd></button>
+    <button type="button" class="btn" id="theme-btn" aria-pressed="false">Light <kbd>L</kbd></button>
+  </div>
+</header>
+
+<dialog id="toc-dialog" class="toc-dialog" closedby="any" aria-labelledby="toc-title">
+  <div class="toc-head"><h2 id="toc-title" style="margin:0;font-size:18px">Tutorial Contents</h2><form method="dialog"><button type="submit" class="btn">Close <kbd>Esc</kbd></button></form></div>
+  <div class="toc-search"><search><input type="search" id="toc-filter" placeholder="Filter slides (e.g. DFlash2, tree, fold, ARC, scan, Governor)..."></search></div>
+  <nav class="toc-list" id="toc-list" aria-label="Slide list"></nav>
+</dialog>
+
+<main class="deck">
+
+<!-- 01 TITLE -->
+<section class="slide center">
+  <h1>DFlash2 Tree Verify &amp; ARC Memory Governor</h1>
+  <p class="sub">Tutorials 03 &amp; 04: how Splash multiplies decode speed with speculative trees, protects hot decode experts via ARC <code>scan_</code> isolation, and hits 0 <code>kv_without_state</code> + 311K context on 16 GB Macs.</p>
+  <div class="roadmap">
+    <button type="button" class="roadmap-item" data-jump="1"><span class="rm-k">Part A &middot; Slides 2&ndash;5</span><span class="rm-t">DFlash2 Pipeline &amp; State Folding</span><span class="rm-s">Q8_0 edge scorer, best-first tree, verify mask &amp; fold</span></button>
+    <button type="button" class="roadmap-item" data-jump="5"><span class="rm-k">Slides 6&ndash;7</span><span class="rm-t">Interactive Lab 1: Tree Verify Simulator + Pitfalls</span><span class="rm-s">Accept rate &rarr; speedup math + real test suites</span></button>
+    <button type="button" class="roadmap-item" data-jump="7"><span class="rm-k">Part B &middot; Slides 8&ndash;12</span><span class="rm-t">MemoryGovernor, Checkpoints &amp; ARC</span><span class="rm-s">Host pressure rules, capture_cuts &amp; SlotRecycler scan_</span></button>
+    <button type="button" class="roadmap-item" data-jump="12"><span class="rm-k">Slides 13&ndash;14</span><span class="rm-t">Interactive Lab 2: Live ARC scan_ Simulator + CLI</span><span class="rm-s">Watch T2 decode experts survive prefill bursts</span></button>
+  </div>
+</section>
+
+<!-- 02 WHY SPECULATIVE -->
+<section class="slide">
+  <h2>Part A (I): Why speculative trees beat 1-token decode</h2>
+  <div class="src-strip"><span class="src-lbl">Code</span><span class="src-path">runtime/model/DFlashDraft.cpp</span><span class="src-path">runtime/metal/kernels/decode/draft.metal</span><span class="src-path">runtime/metal/kernels/decode/sampling.metal</span></div>
+  <div class="why"><b>Turning GEMV into small-M GEMM:</b> verifying a single candidate token reads ~1.2&ndash;3+ GB of active weights. Verifying an entire <b>tree of 8&ndash;16 candidate tokens in one forward pass</b> reads those same weights <b>once</b>, turning register GEMVs into register/staged matrix ops and yielding <b>2.6&ndash;3.0 accepted tokens per cycle</b>.</div>
+  <table>
+    <tr><th>Pipeline Step</th><th>Hardware / Kernel</th><th>Output Produced</th></tr>
+    <tr><td><b>1. Draft proposal &amp; edge score</b></td><td><code>draft_select_edges_q80</code> (Q8_0 codebooks)</td><td>Top candidates + pairwise successor affinity table</td></tr>
+    <tr><td><b>2. Best-first tree selection</b></td><td><code>draft_select_tree</code> (<code>sampling.metal</code>)</td><td>Candidate tree + ancestor bitmasks (<code>SplashTreeRow</code>)</td></tr>
+    <tr><td><b>3. Target verify forward pass</b></td><td>Batched GDN / QSA / MoE across candidate rows</td><td>Exact target logits for all tree nodes in parallel</td></tr>
+    <tr><td><b>4. Rejection sampling &amp; fold</b></td><td><code>decode_sample_*</code> + <code>Qwen4ExpTarget::addStateFold</code></td><td>Longest accepted chain + folded KV/GDN/PLE state</td></tr>
+  </table>
+</section>
+
+<!-- 03 EDGE SCORING -->
+<section class="slide">
+  <h2>DFlash2 Stage 1: Q8_0 edge scoring (<code>draft_select_edges_q80</code>)</h2>
+  <div class="src-strip"><span class="src-lbl">Code</span><span class="src-path">runtime/metal/kernels/decode/sampling.metal</span><span class="src-path">runtime/ops/DraftSelector.cpp</span><span class="src-sym">draft_select_edges_q80</span></div>
+  <div class="why"><b>Memory + compute win together:</b> standard bf16 selector codebooks consume ~2&times; RAM inside the 9 GiB cap. Quantizing both predecessor and successor codebooks to Q8_0 (34 B per 32 dims) frees hundreds of MiB for permanent MoE experts while simdgroups decode inline before calling <code>simd_sum</code>.</div>
+  <pre><span class="d">// runtime/metal/kernels/decode/sampling.metal (Pass 1 commit 3e2815cd)</span>
+constexpr uint Q8BlockBytes = 34u; <span class="d">// 2B half scale d + 32 int8 codes</span>
+constexpr uint Q8RowBytes = (Rank / 32) * Q8BlockBytes;
+for (uint i = 0; i &lt; Dims; ++i) {
+  device const uchar *blk = pred_row + i * Q8BlockBytes;
+  float d = float(*reinterpret_cast&lt;device const half *&gt;(blk));
+  float q = float(as_type&lt;char&gt;(blk[2u + lane]));
+  context[i] = (d * q) * float(row_hidden[lane + i * 32]);
+}
+for (uint j = 0; j &lt; TaskCandidates; ++j) {
+  float score = 0.0f;
+  for (uint i = 0; i &lt; Dims; ++i) score += context[i] * successor[j][i];
+  score = simd_sum(score);
+  if (lane == 0) table[predecessor_index * Candidates + first_candidate + j] = score;
+}</pre>
+</section>
+
+<!-- 04 TREE CONSTRUCTION -->
+<section class="slide">
+  <h2>DFlash2 Stage 2: Best-first candidate tree (<code>draft_select_tree</code>)</h2>
+  <div class="src-strip"><span class="src-lbl">Code</span><span class="src-path">runtime/metal/kernels/decode/sampling.metal</span><span class="src-path">runtime/metal/abi/VerifyTree.h</span><span class="src-sym">draft_select_tree / SplashTreeRow</span></div>
+  <div class="why"><b>Why trees beat linear draft chains:</b> when draft entropy rises on code tokens (e.g., <code>if</code> vs <code>for</code> vs <code>return</code>), branching the top children at uncertain positions keeps acceptance high without running extra target passes.</div>
+  <pre><span class="d">// runtime/metal/kernels/decode/sampling.metal (lines 1749-1765)</span>
+const float softcap = params.softcap;
+float score[Candidates];
+for (uint i = 0; i &lt; Candidates; ++i) {
+  const float sum = unary[origin + position * Candidates + i] + edges[i];
+  score[i] = softcap &gt; 0.0f &amp;&amp; sum &gt; -INFINITY
+               ? softcap * precise::tanh(sum / softcap) : sum;
+}
+float best = score[0];
+for (uint i = 1; i &lt; Candidates; ++i) best = max(best, score[i]);
+float weight[Candidates], mass = 0.0f;
+for (uint i = 0; i &lt; Candidates; ++i) {
+  weight[i] = exp(score[i] - best); mass += weight[i];
+}
+for (uint i = 0; i &lt; Candidates; ++i)
+  lattice.probability[position][predecessor][i] = weight[i] / mass;</pre>
+</section>
+
+<!-- 05 VERIFY & FOLD -->
+<section class="slide">
+  <h2>DFlash2 Stage 3: Tree masking &amp; state folding</h2>
+  <div class="src-strip"><span class="src-lbl">Code</span><span class="src-path">runtime/metal/kernels/common/verify_tree.h</span><span class="src-path">runtime/model/Qwen4ExpTarget.cpp</span><span class="src-path">runtime/ops/NgramEmbedding.cpp</span><span class="src-path">runtime/ops/BlockIndexer.cpp</span></div>
+  <div class="why"><b>Clean commit on acceptance:</b> every verified row carries its ancestor bitmask (<code>ancestors</code>). When <em>k</em> tokens are accepted along one path, attention, GDN, PLE 1D conv, and QSA pending keys must fold onto the next 32-token page boundary so follow-up prompts hit 0 <code>kv_without_state</code>.</div>
+  <div class="pair">
+    <div class="col">
+      <p class="lab after"><code>verify_tree.h</code> &mdash; bitmask path traversal</p>
+      <pre><span class="d">// runtime/metal/kernels/common/verify_tree.h</span>
+inline uint splash_path_row(uint path, uint depth) {
+  for (uint i = 0; i &lt; depth; ++i)
+    path &amp;= path - 1;
+  return ctz(path);
+}</pre>
+    </div>
+    <div class="col">
+      <p class="lab after"><code>Qwen4ExpTarget.cpp</code> &mdash; state fold on page end</p>
+      <pre>void Qwen4ExpTarget::addStateFold(metal::CommandGraph &amp;graph,
+    QwenTargetFoldBuffers buffers, uint32_t rows,
+    const ops::StepRows &amp;step) const {
+  QwenTarget::addStateFold(graph, buffers, rows, step);
+  ops::NgramEmbedding::addFold(graph, ..., step.rows, rows);
+  if (geometry_.indexerPendingBytes())
+    ops::BlockIndexer::addClearPending(graph, ..., layers);
+}</pre>
+    </div>
+  </div>
+</section>
+
+<!-- 06 LAB 1: TREE VERIFY SIMULATOR -->
+<section class="slide">
+  <h2>Lab 1 &middot; Speculative Tree Verification TPS Simulator</h2>
+  <p class="sub">Tune target step latency, draft cost, candidate width, and token acceptance probability &alpha; to see effective decode speedups.</p>
+  <div class="lab-card">
+    <div class="lab-controls">
+      <label>Base 1-tok Target Step (ms): <input type="range" id="t-base" min="15" max="150" step="1" value="88"> <span class="mono" id="t-base-v">88 ms</span></label>
+      <label>Draft Overhead (ms): <input type="range" id="t-draft" min="1" max="15" step="1" value="4"> <span class="mono" id="t-draft-v">4 ms</span></label>
+      <label>Verify Batch Cost (+%): <input type="range" id="t-over" min="0" max="60" step="5" value="15"> <span class="mono" id="t-over-v">15%</span></label>
+      <label>Tree Depth: <input type="range" id="t-depth" min="2" max="6" step="1" value="4"> <span class="mono" id="t-depth-v">4</span></label>
+      <label>Accept &alpha;: <input type="range" id="t-alpha" min="0.30" max="0.90" step="0.05" value="0.65"> <span class="mono" id="t-alpha-v">0.65</span></label>
+    </div>
+    <div class="metric-row">
+      <div class="metric-box"><span class="ml">Expected Accepted / Cycle</span><span class="mv" id="t-acc">-</span></div>
+      <div class="metric-box"><span class="ml">Baseline vs Speculative TPS</span><span class="mv" id="t-tps">-</span></div>
+      <div class="metric-box"><span class="ml">Net Speedup</span><span class="mv" id="t-spd">-</span></div>
+    </div>
+    <div class="lab-output" id="t-out"></div>
+  </div>
+</section>
+
+<!-- 07 PITFALLS & VERIFY -->
+<section class="slide">
+  <h2>Speculative lessons learned &amp; test suites</h2>
+  <div class="src-strip"><span class="src-lbl">Tests</span><span class="src-test">dev/tests/engine/dflash_batch_control_metal_test.mm</span><span class="src-test">dev/tests/engine/draft_selector_metal_test.mm</span><span class="src-test">dev/tests/engine/qwen4_kernels_test.mm</span></div>
+  <div class="why"><b>Why isolated micro-tests can mislead on trees:</b> in Pass 2 we tried capping <code>ExpertStore</code> decode read-ahead to the top-12 experts. Microbenchmarks dropped <code>83 &rarr; 66.7 ms</code>, yet real 4-turn coding slowed from <code>29.74 &rarr; 28.51 tok/s</code> because alternative branches in the speculative tree needed experts outside the top 12!</div>
+  <pre>make -C /Users/mymac/splash/qwen4-option27 -j8 \
+  build/engine-tests/qwen4-kernels build/engine-tests/engine
+/Users/mymac/splash/qwen4-option27/build/engine-tests/qwen4-kernels</pre>
+</section>
+
+<!-- 08 PART B: MEMORY & STORAGE ARCHITECTURE -->
+<section class="slide">
+  <h2>Part B (I): Running 35B + 311K context on 16 GB unified RAM</h2>
+  <div class="src-strip"><span class="src-lbl">Code</span><span class="src-path">runtime/engine/MemoryGovernor.cpp</span><span class="src-path">runtime/engine/EngineMemory.cpp</span><span class="src-path">runtime/model/ExpertStore.cpp</span><span class="src-path">runtime/engine/WriteBehind.cpp</span></div>
+  <div class="why"><b>Three cooperating subsystems keep Splash fast and crash-free under <code>9 GiB</code> Metal cap:</b> (1) <code>MemoryGovernor</code> reads live XNU VM stats &amp; pressure levels, (2) <code>SlotRecycler</code> uses ARC with <code>scan_</code> isolation so prefill sweeps never evict hot decode experts, and (3) <code>Cache</code> + <code>WriteBehind</code> spill cold KV + states to an 8 GiB SSD tier.</div>
+  <svg viewBox="0 0 880 120" width="100%" aria-label="MemoryGovernor, SlotRecycler ARC, and SSD WriteBehind coordination" style="background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px">
+    <rect x="16" y="16" width="266" height="86" rx="8" fill="#0d1117" stroke="#58a6ff"/>
+    <text x="149" y="38" fill="#58a6ff" font-size="12" font-weight="700" text-anchor="middle">1. MemoryGovernor (Host)</text>
+    <text x="149" y="58" fill="#c9d1d9" font-size="10.5" text-anchor="middle">Reads kern.memorystatus_vm_pressure</text>
+    <text x="149" y="76" fill="#3fb950" font-size="10.5" text-anchor="middle">InService vs Optional admission</text>
+
+    <rect x="306" y="16" width="268" height="86" rx="8" fill="#0d1117" stroke="#3fb950"/>
+    <text x="440" y="38" fill="#3fb950" font-size="12" font-weight="700" text-anchor="middle">2. SlotRecycler (ARC Cache)</text>
+    <text x="440" y="58" fill="#c9d1d9" font-size="10.5" text-anchor="middle">T1 Recent (scan_) | T2 Frequent decode</text>
+    <text x="440" y="76" fill="#d29922" font-size="10.5" text-anchor="middle">B1/B2 ghosts tune target_ dynamically</text>
+
+    <rect x="598" y="16" width="266" height="86" rx="8" fill="#0d1117" stroke="#d29922"/>
+    <text x="731" y="38" fill="#d29922" font-size="12" font-weight="700" text-anchor="middle">3. Prefix Cache + 8G SSD</text>
+    <text x="731" y="58" fill="#c9d1d9" font-size="10.5" text-anchor="middle">32-tok KvPool pages + StateCache</text>
+    <text x="731" y="76" fill="#3fb950" font-size="10.5" text-anchor="middle">WriteBehind pauses during prefill IO</text>
+  </svg>
+</section>
+
+<!-- 09 MEMORY GOVERNOR -->
+<section class="slide">
+  <h2><code>MemoryGovernor</code>: reading macOS pressure without guesswork</h2>
+  <div class="src-strip"><span class="src-lbl">Code</span><span class="src-path">runtime/engine/MemoryGovernor.cpp</span><span class="src-test">dev/tests/engine/memory_governor_test.cpp</span></div>
+  <div class="why"><b>Why XNU free pages lie:</b> macOS counts speculative pages inside <code>free_count</code> and holds reclaimable pages in external file cache &amp; compressed memory. <code>estimateHostMemory</code> computes true spare headroom and pairs it with <code>kern.memorystatus_vm_pressure_level</code>.</div>
+  <pre><span class="d">// runtime/engine/MemoryGovernor.cpp (verbatim)</span>
+HostMemory estimateHostMemory(const HostMemoryPages &amp;statistics, uint64_t pageSize,
+                              bool compression) noexcept {
+  if (!pageSize || statistics.speculative &gt; statistics.free) return {};
+  uint64_t pages = statistics.free - statistics.speculative;
+  for (uint64_t reclaimable : {statistics.fileBacked, statistics.purgeable})
+    if (!checkedAdd(pages, reclaimable, pages)) return {};
+  const uint64_t credit = compression ? compressionSavings(statistics) : 0;
+  ...
+}
+ClaimClass hostClass(const ClaimSpec &amp;spec) noexcept {
+  return spec.laneNeeds ? ClaimClass::InService : spec.cls;
+}</pre>
+</section>
+
+<!-- 10 ENGINE MEMORY & CAPTURE CUTS -->
+<section class="slide">
+  <h2><code>EngineMemory</code>: why <code>InService</code> vs <code>Optional</code> matters</h2>
+  <div class="src-strip"><span class="src-lbl">Code</span><span class="src-path">runtime/engine/Engine.cpp</span><span class="src-path">runtime/engine/EngineMemory.cpp</span><span class="src-test">dev/tests/engine/engine_memory_test.cpp</span></div>
+  <div class="why"><b>Two real bugs caught on 16 GB <code>MemoryPressure::Warning</code>:</b> (1) marking rolling reply checkpoints <code>Optional</code> blocked decode state capture (causing <b>88/93 turns</b> to hit <code>kv_without_state</code>), while (2) rejecting mid-command 8,192-tok prefill checkpoints bisected chunks into <b>2&times; SSD sweeps</b> (<code>capture_cuts</code>).</div>
+  <div class="pair">
+    <div class="col">
+      <p class="lab after">Pass 2: Keep reply checkpoints alive</p>
+      <pre><span class="d">// EngineMemory.cpp: reserveReplyCapture()</span>
+ClaimSpec spec = stateClaim(active, StateClass::Checkpoint, supersedes);
+spec.cls = ClaimClass::InService;</pre>
+    </div>
+    <div class="col">
+      <p class="lab after">Pass 3: Skip disposable mid-chunk ckpt on Warning</p>
+      <pre><span class="d">// Engine.cpp: must verify checkpoint is still in RAM!</span>
+return point &amp;&amp; cache_.stateResident(point.kvBlock) &amp;&amp; ...;
+<span class="d">// EngineMemory.cpp: reserveCaptures()</span>
+if (kind == StateClass::Checkpoint &amp;&amp; tokens &lt; end &amp;&amp; reservation.hostPressure)
+  return true; <span class="d">// do NOT cut 8,192-tok chunk</span></pre>
+    </div>
+  </div>
+</section>
+
+<!-- 11 SLOTRECYCLER ARC -->
+<section class="slide">
+  <h2><code>SlotRecycler</code>: ARC with <code>scan_</code> protection</h2>
+  <div class="src-strip"><span class="src-lbl">Code</span><span class="src-path">runtime/model/SlotRecycler.cpp</span><span class="src-path">runtime/model/ExpertStore.cpp</span><span class="src-test">dev/tests/engine/slot_recycler_test.cpp</span></div>
+  <div class="why"><b>The MoE scan problem:</b> decode reuses a hot ~20&ndash;40% subset of experts across turns (ARC <code>T2 Frequent</code>), whereas an 8,192-token prefill sweeps nearly all <b>256</b> experts once per layer. Without <code>scan_</code> isolation, prefill sweeps flush <code>T2</code> out of RAM!</div>
+  <pre><span class="d">// runtime/model/ExpertStore.cpp</span>
+const bool scan = !cycleLoad(rows); <span class="d">// ANY prefill chunk is a scan</span>
+...
+<span class="d">// runtime/model/SlotRecycler.cpp (verbatim)</span>
+uint32_t SlotRecycler::replace(uint64_t load, bool frequentGhost, bool chunk) {
+  if (chunk &amp;&amp; recent_.count) {
+    if (const uint32_t scanSlot = oldest(Recent, load);
+        scanSlot != kNone &amp;&amp; scan_[scanSlot]) {
+      evict(scanSlot, true);
+      return scanSlot;
+    }
+  }
+  const bool fromRecent = recent_.count &amp;&amp;
+      (recent_.count &gt; target_ || (frequentGhost &amp;&amp; recent_.count == target_));
+  uint32_t slot = oldest(fromRecent ? Recent : Frequent, load);
+  ...
+}</pre>
+</section>
+
+<!-- 12 TIERED CACHE & WRITEBEHIND -->
+<section class="slide">
+  <h2>Tiered KV + 8 GiB SSD prefix persistence</h2>
+  <div class="src-strip"><span class="src-lbl">Code</span><span class="src-path">runtime/engine/Cache.cpp</span><span class="src-path">runtime/engine/KvPool.cpp</span><span class="src-path">runtime/engine/StateCache.cpp</span><span class="src-path">runtime/engine/WriteBehind.cpp</span><span class="src-test">dev/tests/engine/persistent_cache_test.cpp</span></div>
+  <div class="why"><b>How 60K warm turns hit 0.76 s TTFT:</b> Splash hashes normalized token blocks of <code>32</code> tokens into <code>KvBlockCache</code>, pairs them with <code>StateCache</code> checkpoints, and persists cold blocks to <code>8G</code> NVMe via <code>WriteBehind</code> &mdash; while automatically pausing disk writes during streamed prefill so SSD bandwidth serves expert reads exclusively!</div>
+  <div class="cols">
+    <div class="col"><div class="panel"><h3><code>SPLASH_QWEN4_MAX_CACHE_DISK=8G</code></h3><p class="small">Expanded from <code>3G &rarr; 8G</code> after freeing 78 GiB disk scratch, retaining multi-session coding prefixes up to 311,234 context without eviction.</p></div></div>
+    <div class="col"><div class="panel"><h3><code>WriteBehind</code> IO isolation</h3><p class="small">Prefill reads up to 11.3 GiB of missing experts per 8K chunk; pausing background KV/state SSD writes eliminates read/write NVMe contention.</p></div></div>
+  </div>
+</section>
+
+<!-- 13 LAB 2: ARC SIMULATOR -->
+<section class="slide">
+  <h2>Lab 2 &middot; Interactive <code>SlotRecycler</code> ARC &amp; <code>scan_</code> Simulator</h2>
+  <p class="sub">Run hot decode steps, unleash a prefill scan burst, and toggle <code>scan_</code> protection ON vs OFF to see your T2 hit rate survive.</p>
+  <div class="lab-card">
+    <div class="lab-controls">
+      <button type="button" class="btn" id="arc-scan-btn" aria-pressed="true">scan_ Protection: ON</button>
+      <button type="button" class="btn" id="arc-decode-btn">Run Decode Step (Hot E1&ndash;E6)</button>
+      <button type="button" class="btn" id="arc-prefill-btn">Unleash Prefill Scan Burst (E10&ndash;E25)</button>
+      <button type="button" class="btn" id="arc-reset-btn">Reset</button>
+    </div>
+    <div class="metric-row">
+      <div class="metric-box"><span class="ml">Hot Decode Hit Rate</span><span class="mv" id="arc-hit">100%</span></div>
+      <div class="metric-box"><span class="ml">T2 Protected Hot Slots</span><span class="mv" id="arc-t2c">6 / 6</span></div>
+      <div class="metric-box"><span class="ml">Evicted Decode Experts</span><span class="mv" id="arc-ev">0</span></div>
+    </div>
+    <div class="arc-lanes">
+      <div class="arc-lane"><h4>T2 Frequent (Decode Hot Set, cap 6)</h4><div class="slots" id="arc-t2"></div></div>
+      <div class="arc-lane"><h4>T1 Recent (New / Prefill Scans, cap 6)</h4><div class="slots" id="arc-t1"></div></div>
+    </div>
+    <div class="lab-output" id="arc-out"></div>
+  </div>
+</section>
+
+<!-- 14 CLI & TAKEAWAYS -->
+<section class="slide">
+  <h2>Verification suites &amp; summary</h2>
+  <div class="src-strip"><span class="src-lbl">Tests</span><span class="src-test">dev/tests/engine/memory_governor_test.cpp</span><span class="src-test">dev/tests/engine/slot_recycler_test.cpp</span><span class="src-test">dev/tests/engine/expert_store_test.mm</span><span class="src-test">dev/tests/engine/engine_memory_test.cpp</span><span class="src-test">dev/tests/engine/persistent_cache_test.cpp</span></div>
+  <pre>make -C /Users/mymac/splash/qwen4-option27 -j8 \
+  build/engine-tests/memory-governor \
+  build/engine-tests/engine-cache \
+  build/engine-tests/engine
+/Users/mymac/splash/qwen4-option27/build/engine-tests/memory-governor
+/Users/mymac/splash/qwen4-option27/build/engine-tests/engine-cache</pre>
+  <p class="small" style="margin-top:14px">Explore more: <a href="index.html" style="color:var(--acc)">Tutorial Hub</a> &middot; <a href="kernel-optimizations.html" style="color:var(--acc)">Master 54-Slide Kernel Deck</a> &middot; <a href="quantization-and-roofline-tutorial.html" style="color:var(--acc)">Tutorial 02 (Quantization &amp; Roofline)</a></p>
+</section>
+
+</main>
+<div class="bar" id="bar"></div>
+<footer class="navfoot">
+  <div><button type="button" class="btn" id="prev-btn">&larr; Prev</button> <button type="button" class="btn" id="next-btn">Next &rarr;</button></div>
+  <div class="small"><span id="live-status" class="sr-only" aria-live="polite"></span>Slide <strong id="num">1</strong> of <span id="tot"></span></div>
+</footer>
+
+<script>
+(() => {
+  const slides = [...document.querySelectorAll('.slide')];
+  const tot = document.getElementById('tot'), num = document.getElementById('num'), bar = document.getElementById('bar');
+  const prevBtn = document.getElementById('prev-btn'), nextBtn = document.getElementById('next-btn');
+  const tocBtn = document.getElementById('toc-btn'), modeBtn = document.getElementById('mode-btn'), themeBtn = document.getElementById('theme-btn');
+  const tocDialog = document.getElementById('toc-dialog'), tocList = document.getElementById('toc-list'), tocFilter = document.getElementById('toc-filter');
+  const pill = document.getElementById('chapter-pill'), liveStatus = document.getElementById('live-status');
+  const chapters = [[0,'Part A · DFlash2 Speculative Tree'],[7,'Part B · MemoryGovernor, ARC & SSD Cache']];
+  let current = 0;
+
+  function chapterFor(i){ let c = chapters[0][1]; for(const [s,l] of chapters) if(i>=s) c=l; return c; }
+  function titleFor(s,i){ const h = s.querySelector('h1,h2'); return h ? h.textContent.trim() : `Slide ${i+1}`; }
+  slides.forEach((s,i)=>{ s.dataset.slideLabel = `Slide ${i+1} · ${chapterFor(i)}`; s.id = `slide-${i+1}`; });
+  tot.textContent = slides.length;
+
+  function show(n, scroll=false){
+    current = Math.max(0, Math.min(slides.length-1, n));
+    slides.forEach((s,k)=>s.classList.toggle('on', k===current));
+    num.textContent = current+1;
+    bar.style.width = ((current+1)/slides.length*100)+'%';
+    pill.textContent = chapterFor(current);
+    prevBtn.disabled = current===0; nextBtn.disabled = current===slides.length-1;
+    liveStatus.textContent = `Slide ${current+1} of ${slides.length}: ${titleFor(slides[current], current)}`;
+    history.replaceState(null, '', `#${current+1}`);
+    if(document.body.classList.contains('reading-mode') && scroll) slides[current].scrollIntoView({behavior:'smooth',block:'start'});
+  }
+  function renderToc(q=''){
+    const needle = q.trim().toLowerCase(); tocList.textContent = '';
+    slides.forEach((s,i)=>{
+      const t = titleFor(s,i);
+      if(needle && !(t + ' ' + s.textContent).toLowerCase().includes(needle)) return;
+      const b = document.createElement('button'); b.type='button'; b.className='toc-link';
+      b.innerHTML = `<span class="mono" style="color:var(--dim)">${String(i+1).padStart(2,'0')}</span><span>${t}</span>`;
+      b.addEventListener('click', ()=>{ show(i,true); if(tocDialog.open) tocDialog.close(); });
+      tocList.appendChild(b);
+    });
+  }
+  function applyTheme(t){
+    const light = t==='light';
+    if(light) document.documentElement.dataset.theme='light'; else document.documentElement.removeAttribute('data-theme');
+    themeBtn.setAttribute('aria-pressed', light?'true':'false');
+    themeBtn.innerHTML = light ? 'Dark <kbd>L</kbd>' : 'Light <kbd>L</kbd>';
+    try{ localStorage.setItem('splash-deck-theme', light?'light':'dark'); }catch{}
+  }
+  function toggleTheme(){ applyTheme(document.documentElement.dataset.theme==='light'?'dark':'light'); }
+  function toggleMode(){
+    const on = document.body.classList.toggle('reading-mode');
+    modeBtn.setAttribute('aria-pressed', on?'true':'false');
+    modeBtn.innerHTML = on ? 'Slide Mode <kbd>M</kbd>' : 'Reading Mode <kbd>M</kbd>';
+    if(on) slides[current].scrollIntoView({behavior:'auto',block:'start'});
+  }
+
+  prevBtn.addEventListener('click', ()=>show(current-1,true));
+  nextBtn.addEventListener('click', ()=>show(current+1,true));
+  modeBtn.addEventListener('click', toggleMode);
+  themeBtn.addEventListener('click', toggleTheme);
+  tocBtn.addEventListener('click', ()=>{ renderToc(tocFilter.value); tocDialog.showModal(); tocFilter.focus(); });
+  tocFilter.addEventListener('input', ()=>renderToc(tocFilter.value));
+  document.addEventListener('click', e=>{ const b = e.target.closest('[data-jump]'); if(b) show(parseInt(b.dataset.jump,10), true); });
+  addEventListener('keydown', e=>{
+    const tag = (document.activeElement && document.activeElement.tagName)||'';
+    if(tag==='INPUT'||tag==='SELECT'||tocDialog.open) return;
+    if(['ArrowRight','ArrowDown','PageDown',' '].includes(e.key)){ e.preventDefault(); show(current+1,true); }
+    else if(['ArrowLeft','ArrowUp','PageUp'].includes(e.key)){ e.preventDefault(); show(current-1,true); }
+    else if(e.key==='t'||e.key==='T'||e.key==='/'){ e.preventDefault(); renderToc(tocFilter.value); tocDialog.showModal(); tocFilter.focus(); }
+    else if(e.key==='m'||e.key==='M'){ e.preventDefault(); toggleMode(); }
+    else if(e.key==='l'||e.key==='L'){ e.preventDefault(); toggleTheme(); }
+  });
+
+  document.querySelectorAll('pre').forEach(pre=>{
+    const wrap = document.createElement('div'); wrap.className='pre-wrap'; pre.parentNode.insertBefore(wrap,pre); wrap.appendChild(pre);
+    const c = document.createElement('button'); c.type='button'; c.className='copy-btn'; c.textContent='Copy';
+    c.addEventListener('click', async ()=>{ try{ await navigator.clipboard.writeText(pre.innerText); }catch{} c.textContent='Copied'; setTimeout(()=>c.textContent='Copy',1200); });
+    wrap.appendChild(c);
+  });
+
+  // Lab 1: Tree Verify Simulator
+  const tBase = document.getElementById('t-base'), tBaseV = document.getElementById('t-base-v');
+  const tDraft = document.getElementById('t-draft'), tDraftV = document.getElementById('t-draft-v');
+  const tOver = document.getElementById('t-over'), tOverV = document.getElementById('t-over-v');
+  const tDepth = document.getElementById('t-depth'), tDepthV = document.getElementById('t-depth-v');
+  const tAlpha = document.getElementById('t-alpha'), tAlphaV = document.getElementById('t-alpha-v');
+  const tAcc = document.getElementById('t-acc'), tTps = document.getElementById('t-tps'), tSpd = document.getElementById('t-spd'), tOut = document.getElementById('t-out');
+  function updateTree(){
+    const baseMs = parseInt(tBase.value,10), draftMs = parseInt(tDraft.value,10);
+    const overPct = parseInt(tOver.value,10), depth = parseInt(tDepth.value,10), alpha = parseFloat(tAlpha.value);
+    tBaseV.textContent = baseMs+' ms'; tDraftV.textContent = draftMs+' ms'; tOverV.textContent = overPct+'%';
+    tDepthV.textContent = depth; tAlphaV.textContent = alpha.toFixed(2);
+    // Expected accepted tokens = 1 (target bonus) + geometric prefix along best tree branch
+    let geom = 0; for(let i=1;i<=depth;i++) geom += Math.pow(alpha, i);
+    const expAcc = 1 + geom * 0.88; // tree branching bonus
+    const cycleMs = draftMs + baseMs * (1 + overPct / 100);
+    const baseTps = 1000 / baseMs, specTps = (expAcc * 1000) / cycleMs;
+    const spd = specTps / baseTps;
+    tAcc.textContent = `${expAcc.toFixed(2)} tok`;
+    tTps.textContent = `${baseTps.toFixed(1)} → ${specTps.toFixed(1)}`;
+    tSpd.textContent = `${spd.toFixed(2)}×`;
+    tOut.innerHTML = `<strong class="g">Cycle = ${cycleMs.toFixed(1)} ms (${draftMs} ms draft + ${(baseMs*(1+overPct/100)).toFixed(1)} ms verify) for ${expAcc.toFixed(2)} tokens</strong><br><span class="small">On Qwen4-35B Option 27 (M5 Air 16 GB), average acceptance ~2.6–3.0 tok/cycle lifts effective decode from ~11 tok/s single-token to ~30 tok/s end-to-end.</span>`;
+  }
+  [tBase,tDraft,tOver,tDepth,tAlpha].forEach(el=>{ el.addEventListener('input', updateTree); el.addEventListener('change', updateTree); });
+  updateTree();
+
+  // Lab 2: Live ARC & scan_ Simulator
+  const arcScanBtn = document.getElementById('arc-scan-btn'), arcDecBtn = document.getElementById('arc-decode-btn');
+  const arcPreBtn = document.getElementById('arc-prefill-btn'), arcResetBtn = document.getElementById('arc-reset-btn');
+  const arcT2El = document.getElementById('arc-t2'), arcT1El = document.getElementById('arc-t1');
+  const arcHitEl = document.getElementById('arc-hit'), arcT2cEl = document.getElementById('arc-t2c'), arcEvEl = document.getElementById('arc-ev'), arcOutEl = document.getElementById('arc-out');
+
+  let scanProt = true, t2 = [], t1 = [], decHits = 6, decReqs = 6, evictedHot = 0;
+  function resetArc(){
+    t2 = ['E1','E2','E3','E4','E5','E6']; t1 = []; decHits = 6; decReqs = 6; evictedHot = 0;
+    renderArc('Initialized with 6 hot decode experts protected in T2 Frequent.');
+  }
+  function accessExpert(exp, isScan){
+    if(t2.includes(exp)){
+      t2 = [...t2.filter(x=>x!==exp), exp]; return true;
+    }
+    const idx1 = t1.findIndex(x=>x.id===exp);
+    if(idx1 >= 0){
+      const item = t1[idx1]; t1.splice(idx1,1);
+      if(!isScan){
+        if(t2.length >= 6){ t2.shift(); evictedHot++; }
+        t2.push(exp);
+      } else t1.push(item);
+      return true;
+    }
+    // Miss: insert into T1 (cap 6; evict scan-marked first if scanProt ON)
+    if(t1.length + t2.length >= 12 || t1.length >= 6){
+      if(isScan && scanProt){
+        const sIdx = t1.findIndex(x=>x.scan);
+        if(sIdx >= 0) t1.splice(sIdx,1);
+        else if(t1.length) t1.shift();
+      } else {
+        if(t1.length >= 6) t1.shift();
+        else if(t2.length){ t2.shift(); evictedHot++; }
+      }
+    }
+    t1.push({id:exp, scan: isScan && scanProt});
+    if(!scanProt && t2.length > 0 && isScan && t1.length + t2.length > 8){
+      // Without scan_ isolation, unguarded replacement slowly steals T2 slots during flood
+      t2.shift(); evictedHot++;
+    }
+    return false;
+  }
+  function renderArc(msg){
+    arcT2El.textContent = ''; arcT1El.textContent = '';
+    t2.forEach(e=>{ const s = document.createElement('span'); s.className='slot-chip slot-hot'; s.textContent=e; arcT2El.appendChild(s); });
+    t1.forEach(e=>{ const s = document.createElement('span'); s.className='slot-chip '+(e.scan?'slot-scan':'slot-hot'); s.textContent=e.id+(e.scan?' [scan]':''); arcT1El.appendChild(s); });
+    const hotAlive = ['E1','E2','E3','E4','E5','E6'].filter(e=>t2.includes(e)).length;
+    arcHitEl.textContent = Math.round((decHits/decReqs)*100) + '%';
+    arcT2cEl.textContent = `${hotAlive} / 6`;
+    arcEvEl.textContent = evictedHot;
+    arcOutEl.innerHTML = `<strong class="${hotAlive===6?'g':'w'}">${msg}</strong>`;
+  }
+  arcScanBtn.addEventListener('click', ()=>{
+    scanProt = !scanProt;
+    arcScanBtn.setAttribute('aria-pressed', scanProt?'true':'false');
+    arcScanBtn.textContent = `scan_ Protection: ${scanProt?'ON':'OFF'}`;
+    renderArc(scanProt ? 'scan_ protection enabled: prefill sweeps will be evicted before T2 decode experts.' : 'scan_ protection disabled: standard LRU/ARC sweeps can evict hot T2 decode experts!');
+  });
+  arcDecBtn.addEventListener('click', ()=>{
+    let stepHits = 0;
+    ['E1','E2','E3','E4','E5','E6'].forEach(e=>{ decReqs++; if(accessExpert(e, false)){ decHits++; stepHits++; } });
+    renderArc(`Decode step accessed 6 hot experts: ${stepHits}/6 RAM hits.`);
+  });
+  arcPreBtn.addEventListener('click', ()=>{
+    for(let i=10;i<=25;i++) accessExpert('E'+i, true);
+    renderArc(scanProt ? '8,192-tok prefill burst swept E10–E25 with scan_=true; all 6 T2 decode experts survived!' : '8,192-tok prefill burst polluted ARC queues and evicted hot T2 decode experts!');
+  });
+  arcResetBtn.addEventListener('click', resetArc);
+  resetArc();
+
+  try{ if(localStorage.getItem('splash-deck-theme')==='light') applyTheme('light'); }catch{}
+  const h = parseInt(location.hash.slice(1),10); show(Number.isNaN(h)?0:h-1);
+})();
+</script>
+</body>
+</html>
