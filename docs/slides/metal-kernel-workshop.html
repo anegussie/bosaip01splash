@@ -665,8 +665,10 @@ template &lt;class T&gt; MetalBuffer upload(MetalBackend &amp;backend, const std
   tocFilter.addEventListener('input', ()=>renderToc(tocFilter.value));
   document.addEventListener('click', e=>{ const b = e.target.closest('[data-jump]'); if(b) show(parseInt(b.dataset.jump,10), true); });
   addEventListener('keydown', e=>{
-    const tag = (document.activeElement && document.activeElement.tagName)||'';
-    if(tag==='INPUT'||tag==='SELECT'||tocDialog.open||kbdDialog.open) return;
+    if(e.metaKey||e.ctrlKey||e.altKey) return;
+    const active = document.activeElement;
+    const tag = (active && active.tagName)||'';
+    if(tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT'||(active&&active.isContentEditable)||tocDialog.open||kbdDialog.open) return;
     if(['ArrowRight','ArrowDown','PageDown',' '].includes(e.key)){ e.preventDefault(); show(current+1,true); }
     else if(['ArrowLeft','ArrowUp','PageUp'].includes(e.key)){ e.preventDefault(); show(current-1,true); }
     else if(e.key==='t'||e.key==='T'||e.key==='/'){ e.preventDefault(); renderToc(tocFilter.value); tocDialog.showModal(); tocFilter.focus(); }

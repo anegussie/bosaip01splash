@@ -179,7 +179,7 @@
 </dialog>
 
 <dialog id="toc-dialog" class="toc-dialog" closedby="any" aria-labelledby="toc-title">
-  <div class="toc-head"><h2 id="toc-title" style="margin:0;font-size:18px">Contents (12 Slides)</h2><form method="dialog"><button type="submit" class="btn">Close <kbd>Esc</kbd></button></form></div>
+  <div class="toc-head"><h2 id="toc-title" style="margin:0;font-size:18px">Contents (13 Slides)</h2><form method="dialog"><button type="submit" class="btn">Close <kbd>Esc</kbd></button></form></div>
   <div class="toc-search"><input type="search" id="toc-filter" placeholder="Filter by technique, CUDA term, Metal primitive..."></div>
   <div class="toc-list" id="toc-list"></div>
 </dialog>
@@ -642,6 +642,49 @@ dot(x, w) = (s_a * s_w) * sum(q_a * q_w)  +  z_w * s_a * sum(q_a)
   </div>
 </section>
 
+<section class="slide" data-chapter="Qwen4 35B &middot; Suggested Techniques" data-slide-label="Slide 13 &middot; Qwen4 35B Suggested Techniques">
+  <h2>Qwen4 35B (A3B): Suggested Kernel Techniques</h2>
+  <p class="small" style="margin:2px 0 10px">A hybrid <b>GDN linear-attention + full-attention</b> Mixture-of-Experts model (35B total, ~3B active), served under Option 27 on a 16 GiB Mac. These are the techniques that pay off most on <i>this</i> model's hot paths; several already ship, and the rest are the highest-value additions to document.</p>
+  <div class="src-strip">
+    <span class="src-lbl">Qwen4 Hot Paths:</span>
+    <span class="src-path">prefill/gdn.metal</span>
+    <span class="src-path">decode/gdn.metal</span>
+    <span class="src-path">shared/moe.metal</span>
+    <span class="src-path">shared/moe_int8.metal</span>
+    <span class="src-path">shared/sparse_attention.metal</span>
+    <span class="src-path">shared/paged_attention.metal</span>
+    <span class="src-path">shared/block_indexer.metal</span>
+    <span class="src-path">shared/gguf_float.metal</span>
+    <span class="src-path">shared/residency.metal</span>
+  </div>
+  <div class="kpi-row">
+    <div class="kpi"><span class="kv">35B / 3B</span><span class="kl">total / active MoE params</span></div>
+    <div class="kpi"><span class="kv">IQ3_XXS</span><span class="kl">~3 bpw weight format</span></div>
+    <div class="kpi"><span class="kv">9 GiB</span><span class="kl">Metal cap (Option 27)</span></div>
+    <div class="kpi"><span class="kv">2,165</span><span class="kl">expert slots (+23.6%)</span></div>
+  </div>
+  <div class="panel" style="margin-top:12px">
+    <table>
+      <tr><th style="width:26%">Suggested technique</th><th>Why it matters for Qwen4 35B (target file)</th><th style="width:24%">CUDA / Triton rosetta</th></tr>
+      <tr><td><b class="k">A. Online / Flash softmax</b> + QSA block skip</td><td>The hybrid's <b>QSA attention</b> layers are the quadratic cost at 114k Pi context. Stream scores with running max/sum over selected KV blocks so intermediates never round-trip DRAM. <span class="mono d">shared/sparse_attention.metal, shared/paged_attention.metal</span></td><td>FlashAttention online softmax</td></tr>
+      <tr><td><b class="k">B. Atomic-histogram radix top-k</b> (lock-free scatter)</td><td>QSA block indexer scores candidates over long, partly SSD-spilled KV; a radix histogram picks top-k blocks with no sort. <span class="mono d">shared/block_indexer.metal</span></td><td><code>atomicAdd</code> histogram + radix select</td></tr>
+      <tr><td><b class="k">C. Exact FP32 router MMA</b> + SoA bitfield planes</td><td>MoE routers, QSA indexer Q/K, and GDN gates run exact FP32 <code>simdgroup 8x8 MMA</code> so BF16/half rounding never flips routing, while IQ3_XXS packs bitfields into coalesced SoA <code>plane0</code>/<code>plane1</code>/<code>meta</code>. <span class="mono d">shared/gguf_float.metal, common/quant_formats.h</span></td><td>FP32 tensor-core router / SoA bitplanes</td></tr>
+      <tr><td><b class="k">D. System-scope poll + fences</b></td><td>CPU host steps poll <code>coherent(system)</code> release counters mid-command and ANE/GPU splits synchronize via monotonic <code>MTLSharedEvent</code> without full command barriers. <span class="mono d">host_step.metal, runtime/ane/Handoff.mm</span></td><td><code>__threadfence_system</code> / <code>cuda::atomic_ref</code></td></tr>
+      <tr><td><b class="k">E. Residency sets + kick kernel</b> <span class="p">(Mac-only)</span></td><td>Near the 9 GiB cap with 8 GiB SSD KV spill, one <code>MTLResidencySet</code> with a 500 ms heartbeat keeps buffers wired across idle gaps, while precompiled <code>residency_kick</code> applies <code>endResidency</code> with zero compile cost. <span class="mono d">shared/residency.metal + Residency.hpp</span></td><td>pinned / managed memory (no exact CUDA equiv)</td></tr>
+      <tr><td><b class="k">F. Cooperative-tensor API</b> (<code>matmul2d</code> + threadgroup tensors)</td><td>The MoE gather/combine and INT8 expert path reach the 2&times; accelerator rate through <code>matmul2d</code> and <code>tensor&lt;threadgroup &hellip;, tensor_inline&gt;</code>. <span class="mono d">shared/gguf_linear.metal, shared/moe_gguf.metal, shared/moe_int8.metal</span></td><td>CUTLASS / <code>wmma</code> + async-copy pipelines</td></tr>
+    </table>
+  </div>
+  <div class="micro-quiz" data-quiz="kot-q13">
+    <div class="mq-q">Quick Check: Why does Qwen4's 9 GiB Metal cap make the residency-set heartbeat (E) more consequential here than on a roomy Mac?</div>
+    <div class="mq-opts">
+      <button type="button" class="mq-btn" data-why="Incorrect: precompiled residency_kick only avoids shader compilation on endResidency; the decode win is keeping working-set allocations wired.">Because it compiles shaders faster</button>
+      <button type="button" class="mq-btn" data-correct="1" data-why="Correct! Near the 9 GiB working-set limit, letting Metal evict idle allocations forces costly re-residency/reallocation on the next turn; the 500 ms residency-set heartbeat keeps buffers wired.">Because near the limit, letting Metal evict/re-resident memory forces costly reallocation on the next turn</button>
+      <button type="button" class="mq-btn" data-why="Incorrect: it manages buffer residency, it does not add KV capacity.">Because it increases the KV cache size</button>
+    </div>
+    <div class="mq-fb"></div>
+  </div>
+</section>
+
 </main>
 
 <div class="bar" id="bar"></div>
@@ -650,7 +693,7 @@ dot(x, w) = (s_a * s_w) * sum(q_a * q_w)  +  z_w * s_a * sum(q_a)
     <button type="button" class="btn" id="prev-btn">&larr; Prev</button>
     <button type="button" class="btn" id="next-btn">Next &rarr;</button>
   </div>
-  <span class="mono small" id="counter">01 / 12</span>
+  <span class="mono small" id="counter">01 / 13</span>
 </footer>
 
 <script>
@@ -722,8 +765,10 @@ dot(x, w) = (s_a * s_w) * sum(q_a * q_w)  +  z_w * s_a * sum(q_a)
   tocFilter.addEventListener('input', ()=>renderToc(tocFilter.value));
   document.addEventListener('click', e=>{ const b = e.target.closest('[data-jump]'); if(b) show(parseInt(b.dataset.jump,10), true); });
   addEventListener('keydown', e=>{
-    const tag = (document.activeElement && document.activeElement.tagName)||'';
-    if(tag==='INPUT'||tag==='SELECT'||tocDialog.open||kbdDialog.open) return;
+    if(e.metaKey||e.ctrlKey||e.altKey) return;
+    const active = document.activeElement;
+    const tag = (active && active.tagName)||'';
+    if(tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT'||(active&&active.isContentEditable)||tocDialog.open||kbdDialog.open) return;
     if(['ArrowRight','ArrowDown','PageDown',' '].includes(e.key)){ e.preventDefault(); show(current+1,true); }
     else if(['ArrowLeft','ArrowUp','PageUp'].includes(e.key)){ e.preventDefault(); show(current-1,true); }
     else if(e.key==='t'||e.key==='T'||e.key==='/'){ e.preventDefault(); renderToc(tocFilter.value); tocDialog.showModal(); tocFilter.focus(); }
@@ -743,7 +788,7 @@ dot(x, w) = (s_a * s_w) * sum(q_a * q_w)  +  z_w * s_a * sum(q_a)
   // Lab 1: Diagnostic Advisor
   const advWork = document.getElementById('adv-work'), advSym = document.getElementById('adv-sym'), advOut = document.getElementById('adv-out');
   const ADVICE = {
-    'decode:bw': { top:['#1 SoA Plane Splitting + Vector Loads',' #2 In-Register Dequantization + Epilogue Fusion','#8 Golden-Ratio Tile Walk Spread'], files:'gguf_column_tile.h, quant_formats.h, gguf_tile.h', trap:'Never stage weights to TGM for M=1 GEMV; pure register column tiles win.' },
+    'decode:bw': { top:['#1 SoA Plane Splitting + Vector Loads','#2 In-Register Dequantization + Epilogue Fusion','#8 Golden-Ratio Tile Walk Spread'], files:'gguf_column_tile.h, quant_formats.h, gguf_tile.h', trap:'Never stage weights to TGM for M=1 GEMV; pure register column tiles win.' },
     'decode:lat': { top:['#10 Load Hoisting + Quarter Threadgroups','#2 Epilogue Fusion (Save 0.045 ms/pass)','#6 Zero-Barrier simd_shuffle_xor'], files:'hyper_connection.metal, rms_norm_epilogue.h', trap:'Splitting loads across too many barriers stalls tiny-row decode kernels.' },
     'decode:occ': { top:['#9 Split-K / Tile Sizing for Core Saturation','#4 Register Promotion (Steel Pattern)','#11 Template Specialization'], files:'KernelSelection.cpp, sgmatrix.h, linear_gguf_sgmatrix.metal', trap:'Too much Split-K adds atomic/reduce overhead exceeding the extra wave gain.' },
     'prefill:bw': { top:['#3 Double-Buffered TGM Staging','#1 Coalesced uint4/float2 Transfers','#2 Fuse Gate+Up / Residual Epilogue'], files:'gguf_staged_tile.h, gguf_linear.metal', trap:'Duplicating loop bodies for non-wrap fast paths slowed INT8 prefill by 27% on M5 Max.' },

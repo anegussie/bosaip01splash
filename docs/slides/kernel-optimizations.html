@@ -4744,8 +4744,10 @@ rg -F '[PERF]' ~/.local/state/llama-server/splash-latest.log | tail -n 10</pre>
   });
 
   addEventListener('keydown', e => {
-    const tag = (document.activeElement && document.activeElement.tagName) || '';
-    const inInput = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    const active = document.activeElement;
+    const tag = (active && active.tagName) || '';
+    const inInput = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || Boolean(active && active.isContentEditable);
     if (e.key === 'Escape' && tocDialog.open) return;
     if (tocDialog.open) {
       if (e.key === '/' && !inInput) { e.preventDefault(); tocFilter.focus(); }

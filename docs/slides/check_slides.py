@@ -29,7 +29,7 @@ DECK_META: dict[str, tuple[int, str]] = {
     "vision-looped-and-hybrid-models-tutorial.html": (10, "Step 08 · Models"),
     "swe-implementation-playbook.html": (10, "Step 09 · SWE Playbook"),
     "model-math-architecture-tutorial.html": (12, "Step 10 · Model Math"),
-    "kernel-optimization-techniques-tutorial.html": (12, "Step 11 · Kernel Tech"),
+    "kernel-optimization-techniques-tutorial.html": (13, "Step 11 · Kernel Tech"),
 }
 EXPECTED_SLIDES: dict[str, int] = {k: v[0] for k, v in DECK_META.items()}
 
