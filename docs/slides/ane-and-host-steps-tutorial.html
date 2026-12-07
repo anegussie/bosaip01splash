@@ -262,6 +262,7 @@
             </ul>
           </li>
           <li><b>Stays GPU-Only (Metal / M5 GPU Neural Accelerators, never ANE):</b> decode, attention &amp; GDN mixers, MoE models, short prefill chunks (<code>&lt; 512</code> rows), the last layer of a prefill command, embeddings, norms, LM head, sampling, and vision encoders.</li>
+          <li><b>Live 8-core M5 Telemetry (2026-12-07):</b> <b>0% ANE</b> (<code>ane_ffn_bytes = 0</code>) on both Option 27 <code>Qwen4-35B</code> (<b>49.8%</b> GPU / <b>50.2%</b> NVMe host-step wall time, 99 reqs) and Option 21 <code>Flash-Next</code> (<b>44.1%&ndash;47.6%</b> GPU / <b>52.4%&ndash;55.9%</b> NVMe host-step wall time, 18 / 184 reqs) &mdash; <b>100%</b> of neural compute runs on M5 Metal GPU.</li>
         </ul>
       </div>
       <div class="swe-box"><b>SWE Mental Model &amp; Automatic Circuit Breaker:</b> treat the ANE like a second microservice sharing unified RAM through <code>IOSurface</code>. If ANE latency ever benchmarks slower than GPU-only (<code>AneFfn::setBreaker</code>), Splash pauses splitting and runs pure GPU; if any ANE job faults or times out, it retires ANE for the process lifetime and retries the chunk safely on GPU!</div>

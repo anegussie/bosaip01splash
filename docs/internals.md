@@ -1618,6 +1618,8 @@ flowchart TD
     style FFN_ZONE fill:#161b22,stroke:#f59e0b,stroke-width:2px,color:#f59e0b
 ```
 
+**Measured live M5 telemetry (2026-12-07, 8-core Apple M5 16 GiB, macOS 27.2.1):** Both Option 27 (`Qwen4-35B-A3B UD-IQ3_XXS`) and Option 21 (`Qwen3.8-Flash-Next Q2_0`) report `ane_ffn_bytes = 0` (`0%` ANE compute, `100%` of neural compute on the M5 Metal GPU). Across active batch wall time, Option 27 (`99` requests: `114,738` PP at `433.8 tok/s`, `54,252` decode at `27.8 tok/s`) spent `49.8%` (`~1,103.8 s`) on M5 Metal GPU and `50.2%` (`1,111.2 s`, `8.86 TB` read) in NVMe/CPU `ExpertStore` host steps; Option 21 spent `44.1%` GPU / `55.9%` NVMe host-step wall time on its `18`-request run (`156.7 s` GPU / `199.0 s` host-step, `1.68 TB` read, `219.4 tok/s` PP, `17.0 tok/s` decode) and `47.6%` GPU / `52.4%` NVMe host-step wall time on its `184`-request run (`4,379.5 s` GPU / `4,821.4 s` host-step, `38.62 TB` read, `263.3 tok/s` PP, `14.6 tok/s` decode).
+
 A command of 1,024 rows or more runs as two steps, its rows' halves
 (`AneFfn::firstStepRows`, each at least one step's least 512 rows), so that the Neural
 Engine runs one step's FFN while the GPU runs the other step's mixer: a step's

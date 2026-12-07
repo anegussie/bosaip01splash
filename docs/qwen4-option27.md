@@ -92,6 +92,20 @@ typically reads `~100–350 tok/s` even when TTFT stays around `~2 s`: with
 `~8–11 GiB` of missing experts from SSD (`~1.9–2.4 s` floor), whereas
 multi-thousand-token prefills amortize that SSD cost and reach `~600+ tok/s`.
 
+### Live M5 compute & ANE breakdown (2026-12-07)
+
+Measured live runs on Apple M5 (8-core GPU, Apple GPU family 10, 16 GiB RAM,
+macOS 27.2.1): `100%` of neural compute runs on the M5 Metal GPU (including
+on-GPU Apple10 `matmul2d` Neural Accelerators), while ANE compute is **`0%`**
+(`ane_ffn_bytes = 0`). The ANE co-processor is reserved exclusively for
+all-dense SwiGLU FFN prefill chunks (`M >= 512`).
+
+| Run (2026-12-07) | Reqs | Uncached PP | Decode | ANE Compute | M5 Metal GPU Wall Time | NVMe/CPU `ExpertStore` Host-Step Wall Time |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| **Option 27** (`Qwen4-35B-A3B UD-IQ3_XXS`, `15:19:54–17:06:16`) | 99 | `114,738` (`433.8 tok/s`) | `54,252` (`27.8 tok/s`) | **`0%`** (`0.0 s`) | **`49.8%`** (`~1,103.8 s`) | **`50.2%`** (`1,111.2 s`, `8.86 TB` read, `22.7%` PP / `72.8%` dec hit) |
+| **Option 21** (`Qwen3.8-Flash-Next Q2_0`, `11:44:53–11:52:20`) | 18 | `20,361` (`219.4 tok/s`) | `4,470` (`17.0 tok/s`) | **`0%`** (`0.0 s`) | **`44.1%`** (`156.7 s`) | **`55.9%`** (`199.0 s`, `1.68 TB` read, `18.0%` PP / `61.6%` dec hit) |
+| **Option 21** (`Qwen3.8-Flash-Next Q2_0`, `Dec 6 15:25–Dec 7 11:13`) | 184 | `369,683` (`263.3 tok/s`) | `113,564` (`14.6 tok/s`) | **`0%`** (`0.0 s`) | **`47.6%`** (`4,379.5 s`) | **`52.4%`** (`4,821.4 s`, `38.62 TB` read, `14.8%` PP / `55.7%` dec hit) |
+
 ```bash
 rg -F '[PERF]' ~/.local/state/llama-server/qwen4-35b-a3b-iq3-xxs-splash-latest.log
 ```
