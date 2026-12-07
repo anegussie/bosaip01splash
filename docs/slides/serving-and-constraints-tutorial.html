@@ -448,7 +448,7 @@ forced[row] = tuple(matcher.compute_ff_tokens()[: self.rows - 1])</pre>
 make -C /Users/mymac/splash/qwen4-option27 -j8 build/engine-tests/engine
 /Users/mymac/splash/qwen4-option27/build/engine-tests/engine \
   --gtest_filter="*Protocol*"</pre>
-  <div class="swe-box" style="margin-top:12px"><b>Full Stack Complete (HTTP &rarr; Metal &rarr; ANE &rarr; Token):</b> return to <a href="index.html" style="color:var(--acc)">Interactive Tutorial Hub</a> &middot; <a href="math-foundations-tutorial.html" style="color:var(--acc)">Step 01 (Math)</a> &middot; <a href="kernel-optimizations.html#4" style="color:var(--acc)">Step 02 (Master Stack)</a> &middot; <a href="speculative-and-memory-tutorial.html" style="color:var(--acc)">Step 05 (DFlash2 &amp; ARC)</a></div>
+  <div class="swe-box" style="margin-top:12px"><b>Continue the Series:</b> <a href="ane-and-host-steps-tutorial.html" style="color:var(--acc)">&larr; Step 06 (ANE &amp; Host Steps)</a> &middot; <a href="vision-looped-and-hybrid-models-tutorial.html" style="color:var(--acc)">Next: Step 08 (Non-Dense &amp; Vision Models) &rarr;</a> &middot; <a href="swe-implementation-playbook.html" style="color:var(--acc)">Step 09 (SWE Playbook)</a> &middot; <a href="kernel-optimizations.html#4" style="color:var(--acc)">Step 02 (Master Stack)</a> &middot; <a href="all.html#serving-and-constraints-tutorial.html:1" style="color:var(--acc)">All-in-One Reader</a> &middot; <a href="index.html" style="color:var(--acc)">Interactive Tutorial Hub</a></div>
   <div class="micro-quiz" data-quiz="srv-q2">
     <div class="mq-q">Quick Check: Why does <code>server/supervision.py</code> cap <code>RETRY_AFTER_LIMIT_SECONDS</code> at <code>59</code> instead of <code>60</code> or <code>120</code>?</div>
     <div class="mq-opts">

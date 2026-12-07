@@ -460,7 +460,7 @@ kernel void host_step_wait(volatile coherent(system) device const uint *released
   <pre>make -C /Users/mymac/splash/qwen4-option27 -j8 build/engine-tests/engine
 /Users/mymac/splash/qwen4-option27/build/engine-tests/engine \
   --gtest_filter="*AneFfn*:*CommandLimits*"</pre>
-  <div class="swe-box" style="margin-top:12px"><b>Where to Go Next:</b> <a href="index.html" style="color:var(--acc)">Interactive Tutorial Hub</a> &middot; <a href="kernel-optimizations.html#30" style="color:var(--acc)">Master Deck Slide 30 (ANE Split)</a> &middot; <a href="metal-kernel-workshop.html" style="color:var(--acc)">Workshop 01 (Write a Metal Kernel)</a> &middot; <a href="math-foundations-tutorial.html" style="color:var(--acc)">Math Foundations</a></div>
+  <div class="swe-box" style="margin-top:12px"><b>Where to Go Next:</b> <a href="speculative-and-memory-tutorial.html" style="color:var(--acc)">&larr; Step 05 (DFlash2 &amp; ARC)</a> &middot; <a href="serving-and-constraints-tutorial.html" style="color:var(--acc)">Next: Step 07 (Serving &amp; Constraints) &rarr;</a> &middot; <a href="kernel-optimizations.html#30" style="color:var(--acc)">Master Deck Slide 30 (ANE Split)</a> &middot; <a href="metal-kernel-workshop.html" style="color:var(--acc)">Step 04 (Metal Kernel Workshop)</a> &middot; <a href="all.html#ane-and-host-steps-tutorial.html:1" style="color:var(--acc)">All-in-One Reader</a> &middot; <a href="index.html" style="color:var(--acc)">Interactive Tutorial Hub</a></div>
   <div class="micro-quiz" data-quiz="ane-q2">
     <div class="mq-q">Quick Check: Why does <code>host_step_wait</code> require <code>coherent(system)</code> + <code>thread_scope(3)</code> instead of <code>volatile</code> or <code>coherent(device)</code>?</div>
     <div class="mq-opts">

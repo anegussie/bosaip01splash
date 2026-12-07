@@ -1,0 +1,861 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Splash Step 11 - Common GPU Kernel Optimization Techniques</title>
+<style>
+  :root{
+    --bg:#0d1117; --surface:#0f141c; --panel:#161b22; --ink:#e6edf3; --dim:#8b949e;
+    --acc:#58a6ff; --acc2:#3fb950; --warn:#d29922; --pink:#f778ba; --code:#c9d1d9;
+    --line:#30363d;
+  }
+  html[data-theme="light"]{
+    --bg:#ffffff; --surface:#f6f8fa; --panel:#eaeef2; --ink:#1f2328; --dim:#57606a;
+    --acc:#0969da; --acc2:#1a7f37; --warn:#9a6700; --pink:#bf3989; --code:#24292f;
+    --line:#d0d7de;
+  }
+  *{box-sizing:border-box}
+  .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);overflow:hidden;
+    font:16px/1.5 -apple-system,"SF Pro Text","Segoe UI",Helvetica,Arial,sans-serif}
+
+  .topbar{
+    position:fixed;top:0;left:0;right:0;z-index:20;height:48px;
+    background:rgba(13,17,23,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);
+    display:flex;align-items:center;justify-content:space-between;padding:0 16px;gap:12px;
+  }
+  html[data-theme="light"] .topbar{background:rgba(255,255,255,.94)}
+  html[data-theme="light"] .navfoot{background:rgba(255,255,255,.95)}
+  html[data-theme="light"] .copy-btn{background:rgba(255,255,255,.92)}
+  .brand{display:flex;align-items:center;gap:10px;min-width:0}
+  .brand-title{font-size:14px;font-weight:650;white-space:nowrap}
+  .pill{display:inline-flex;align-items:center;background:var(--panel);border:1px solid var(--line);
+    border-radius:999px;padding:2px 10px;font-size:12px;color:var(--acc);white-space:nowrap}
+  .top-actions{display:flex;align-items:center;gap:6px}
+  .btn{
+    appearance:none;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;
+    padding:5px 10px;font-size:12.5px;font-weight:550;cursor:pointer;display:inline-flex;align-items:center;gap:5px;text-decoration:none;white-space:nowrap
+  }
+  .btn:hover{border-color:var(--acc);color:var(--acc)}
+  .btn:focus-visible,a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+  .btn[aria-pressed="true"]{background:rgba(88,166,255,.16);border-color:var(--acc);color:var(--acc)}
+  .btn:disabled{opacity:.38;cursor:default}
+  kbd{background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:1px 5px;font:11px/1.2 "SF Mono",Menlo,monospace;color:var(--dim)}
+
+  .deck{width:100vw;height:100vh}
+  .slide{display:none;width:100%;height:100%;padding:64px 56px 76px;flex-direction:column;justify-content:flex-start;overflow:auto}
+  .slide.on{display:flex}
+  body.reading-mode{height:auto;overflow:auto}
+  body.reading-mode .deck{height:auto;max-width:1120px;margin:0 auto;padding:64px 20px 88px}
+  body.reading-mode .slide{display:flex;height:auto;overflow:visible;background:var(--surface);border:1px solid var(--line);
+    border-radius:14px;padding:32px 38px;margin-bottom:28px;scroll-margin-top:64px}
+  body.reading-mode .slide::before{content:attr(data-slide-label);align-self:flex-start;margin-bottom:10px;font-size:12px;
+    font-weight:600;color:var(--dim);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:2px 10px}
+
+  h1{font-size:38px;margin:0 0 8px} h2{font-size:27px;margin:0 0 12px;color:var(--acc)} h3{font-size:17px;margin:8px 0 5px}
+  p,li{color:var(--code)} ul,ol{margin:6px 0;padding-left:22px} li{margin:4px 0}
+  .sub{color:var(--dim);font-size:16.5px;margin-bottom:14px}
+  .cols{display:flex;gap:20px;flex:0 0 auto} .col{flex:1;min-width:0}
+  .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:6px 0}
+  .grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:6px 0}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 15px;margin:6px 0}
+  code,pre{font-family:"SF Mono",Menlo,Consolas,monospace;font-size:12.5px;color:var(--warn)}
+  pre{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px;overflow:auto;position:relative;margin:0}
+  .pre-wrap{position:relative;margin:6px 0}
+  .copy-btn{position:absolute;top:8px;right:8px;z-index:2;background:rgba(13,17,23,.85);color:var(--dim);border:1px solid var(--line);
+    border-radius:6px;padding:3px 8px;font-size:11px;cursor:pointer}
+  .copy-btn:hover,.copy-btn.copied{color:var(--acc2);border-color:var(--acc2)}
+  .swe-box{background:rgba(88,166,255,.08);border:1px solid rgba(88,166,255,.32);border-left:4px solid var(--acc);
+    border-radius:8px;padding:9px 15px;margin:6px 0 10px;font-size:13.5px;color:var(--code);line-height:1.5}
+  .swe-box b{color:var(--acc);text-transform:uppercase;letter-spacing:.4px;font-size:11.5px}
+  .math-box{background:rgba(247,120,186,.08);border:1px solid rgba(247,120,186,.32);border-left:4px solid var(--pink);
+    border-radius:8px;padding:9px 15px;margin:4px 0 10px;font-size:13.5px;color:var(--ink);line-height:1.5}
+  .math-box b{color:var(--pink);text-transform:uppercase;letter-spacing:.4px;font-size:11.5px}
+  .warn-box{background:rgba(210,153,34,.09);border:1px solid rgba(210,153,34,.35);border-left:4px solid var(--warn);
+    border-radius:8px;padding:9px 15px;margin:6px 0 10px;font-size:13.5px;color:var(--code);line-height:1.5}
+  .warn-box b{color:var(--warn);text-transform:uppercase;letter-spacing:.4px;font-size:11.5px}
+  .src-strip{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:-6px 0 10px}
+  .src-lbl{font-size:11px;text-transform:uppercase;letter-spacing:.4px;color:var(--dim)}
+  .src-path,.src-test{font-family:"SF Mono",Menlo,monospace;font-size:11.5px;border-radius:6px;padding:2px 8px;border:1px solid var(--line)}
+  .src-path{background:rgba(88,166,255,.10);border-color:rgba(88,166,255,.32);color:var(--acc)}
+  .src-test{background:rgba(210,153,34,.10);border-color:rgba(210,153,34,.32);color:var(--warn)}
+  details.contract-box{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--acc);border-radius:10px;padding:9px 14px;margin:8px 0 0;flex-shrink:0}
+  details.contract-box summary{cursor:pointer;font-weight:600;color:var(--acc);font-size:13.5px}
+  details.contract-box[open] summary{margin-bottom:8px}
+  details.contract-box pre{font-size:12px;background:var(--bg)}
+  body.math-only .pre-wrap,body.math-only pre,body.math-only details.contract-box{display:none}
+  table{border-collapse:collapse;width:100%}
+  th,td{border:1px solid var(--line);padding:6px 10px;text-align:left;font-size:12.5px}
+  th{background:var(--panel);color:var(--acc)}
+  .g{color:var(--acc2)} .w{color:var(--warn)} .k{color:var(--acc)} .p{color:var(--pink)} .d{color:var(--dim)} .mono{font-family:"SF Mono",Menlo,monospace}
+  .small{font-size:13px;color:var(--dim)} .center{align-items:center;justify-content:center;text-align:center}
+
+  .kpi-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;max-width:920px;margin:12px auto 0;text-align:left}
+  .kpi{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px}
+  .kpi .kv{font-size:24px;font-weight:750;color:var(--acc);display:block}
+  .kpi .kl{font-size:12px;color:var(--dim);display:block}
+  .roadmap{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;max-width:920px;margin:14px auto 0;text-align:left}
+  .roadmap-item{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px;cursor:pointer;color:var(--ink);text-align:left}
+  .roadmap-item:hover{border-color:var(--acc)}
+  .roadmap-item .rm-k{font-size:11px;text-transform:uppercase;color:var(--acc);display:block}
+  .roadmap-item .rm-t{font-size:14px;font-weight:600;display:block}
+  .roadmap-item .rm-s{font-size:12px;color:var(--dim);display:block}
+
+  .lab-card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:13px 16px;margin:6px 0}
+  .lab-output{background:var(--bg);border:1px solid var(--line);border-left:4px solid var(--acc2);border-radius:8px;padding:10px 14px;font-size:13.5px}
+  .tab-bar{display:flex;flex-wrap:wrap;gap:7px;margin:6px 0 8px}
+  .tab-btn{appearance:none;background:var(--bg);color:var(--code);border:1px solid var(--line);border-radius:8px;padding:6px 11px;font-size:12.5px;font-weight:550;cursor:pointer}
+  .tab-btn:hover{border-color:var(--acc);color:var(--acc)}
+  .tab-btn.active{background:rgba(88,166,255,.16);border-color:var(--acc);color:var(--acc)}
+  .ctl-row{display:flex;align-items:center;gap:10px;margin:6px 0;font-size:13px}
+  .ctl-row label{min-width:170px;color:var(--code)}
+  .ctl-row input[type="range"],.ctl-row select{flex:1;accent-color:var(--acc)}
+  .ctl-row select{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:4px 8px;font-size:12.5px}
+  .ctl-val{min-width:68px;text-align:right;font-family:"SF Mono",Menlo,monospace;color:var(--acc2);font-weight:650}
+
+  .micro-quiz{margin-top:8px;background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--pink);border-radius:10px;padding:10px 14px}
+  .mq-q{font-size:13.5px;font-weight:650;margin-bottom:7px;color:var(--ink)}
+  .mq-opts{display:flex;flex-wrap:wrap;gap:6px}
+  .mq-btn{appearance:none;background:var(--panel);color:var(--code);border:1px solid var(--line);border-radius:8px;padding:6px 11px;font-size:12.5px;font-weight:550;cursor:pointer}
+  .mq-btn:hover{border-color:var(--acc);color:var(--acc)}
+  .mq-btn.ok{border-color:var(--acc2);background:rgba(63,185,80,.16);color:var(--acc2);font-weight:650}
+  .mq-btn.bad{border-color:var(--warn);background:rgba(210,153,34,.16);color:var(--warn)}
+  .mq-fb{margin-top:7px;font-size:12.5px;color:var(--code);min-height:18px}
+
+  dialog.toc-dialog{width:min(700px,94vw);max-height:84vh;padding:0;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink)}
+  dialog.toc-dialog::backdrop{background:rgba(1,4,9,.72);backdrop-filter:blur(4px)}
+  .toc-head{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--line)}
+  .toc-search{padding:10px 18px;border-bottom:1px solid var(--line);background:var(--panel)}
+  .toc-search input{width:100%;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+  .toc-list{padding:12px 18px;overflow:auto;max-height:60vh}
+  .toc-link{width:100%;text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 10px;color:var(--code);cursor:pointer;margin-bottom:6px;display:flex;gap:8px}
+  .toc-link:hover{border-color:var(--acc)}
+
+  .navfoot{position:fixed;bottom:0;left:0;right:0;z-index:20;background:rgba(13,17,23,.94);backdrop-filter:blur(8px);
+    border-top:1px solid var(--line);padding:8px 20px 10px;display:flex;align-items:center;justify-content:space-between}
+  .bar{position:fixed;bottom:0;left:0;height:3px;background:var(--acc);transition:width .2s;z-index:25}
+  @media (max-width:980px){.brand-title{display:none}}
+  @media (max-width:900px){.slide{padding:20px 18px 82px}.cols,.grid2,.grid3{flex-direction:column;grid-template-columns:1fr}.kpi-row,.roadmap{grid-template-columns:1fr}}
+  @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+  @media print{
+    :root,html[data-theme="light"]{--bg:#ffffff;--surface:#ffffff;--panel:#f6f8fa;--ink:#1f2328;--dim:#57606a;--acc:#0969da;--acc2:#1a7f37;--warn:#9a6700;--pink:#bf3989;--code:#24292f;--line:#d0d7de}
+    html,body{height:auto!important;overflow:visible!important;background:#fff!important;color:#1f2328!important}
+    .topbar,.navfoot,.bar,.copy-btn,dialog{display:none!important}
+    .deck{height:auto!important;padding:0!important;max-width:none!important}
+    .slide{display:flex!important;height:auto!important;overflow:visible!important;page-break-after:always;break-after:page;padding:18px 14px!important;border:0!important}
+    pre{white-space:pre-wrap;word-break:break-word}
+  }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-title">Step 11 &middot; GPU Kernel Techniques</span>
+    <span class="pill" id="chapter-pill">Overview &amp; Rosetta Stone</span>
+  </div>
+  <div class="top-actions">
+    <a class="btn" href="index.html">&larr; Hub</a>
+    <button type="button" class="btn" id="toc-btn">Contents <kbd>T</kbd></button>
+    <button type="button" class="btn" id="code-btn" aria-pressed="false">Hide Code <kbd>C</kbd></button>
+    <button type="button" class="btn" id="mode-btn" aria-pressed="false">Reading Mode <kbd>M</kbd></button>
+    <button type="button" class="btn" id="theme-btn" aria-pressed="false">Light <kbd>L</kbd></button>
+    <button type="button" class="btn" id="kbd-btn" title="Keyboard shortcuts">?</button>
+  </div>
+</header>
+
+<dialog id="kbd-dialog" class="toc-dialog" closedby="any" aria-labelledby="kbd-title">
+  <div class="toc-head"><h2 id="kbd-title" style="margin:0;font-size:18px">Keyboard Shortcuts</h2><form method="dialog"><button type="submit" class="btn">Close <kbd>Esc</kbd></button></form></div>
+  <div class="toc-list">
+    <table>
+      <tr><td><kbd>&rarr;</kbd> <kbd>Space</kbd> <kbd>PgDn</kbd></td><td>Next slide</td></tr>
+      <tr><td><kbd>&larr;</kbd> <kbd>PgUp</kbd></td><td>Previous slide</td></tr>
+      <tr><td><kbd>T</kbd> or <kbd>/</kbd></td><td>Open &amp; search Table of Contents</td></tr>
+      <tr><td><kbd>C</kbd></td><td>Hide / Show code blocks</td></tr>
+      <tr><td><kbd>M</kbd></td><td>Slide Mode / Continuous Reading Mode</td></tr>
+      <tr><td><kbd>L</kbd></td><td>Dark / Light theme</td></tr>
+    </table>
+  </div>
+</dialog>
+
+<dialog id="toc-dialog" class="toc-dialog" closedby="any" aria-labelledby="toc-title">
+  <div class="toc-head"><h2 id="toc-title" style="margin:0;font-size:18px">Contents (12 Slides)</h2><form method="dialog"><button type="submit" class="btn">Close <kbd>Esc</kbd></button></form></div>
+  <div class="toc-search"><input type="search" id="toc-filter" placeholder="Filter by technique, CUDA term, Metal primitive..."></div>
+  <div class="toc-list" id="toc-list"></div>
+</dialog>
+
+<main class="deck" id="deck">
+
+<section class="slide on center" data-chapter="Overview &amp; Rosetta Stone" data-slide-label="Slide 01 · Title">
+  <span class="pill" style="margin:0 auto 10px">Step 11 &middot; First-Principles GPU Optimization Playbook &middot; Offline Interactive</span>
+  <h1>Common GPU Kernel Optimization Techniques</h1>
+  <p class="sub" style="max-width:780px">A systematic field guide to the 12 optimizations that dominate Apple Silicon Metal &amp; CUDA kernels: naive-vs-optimized code, CUDA/Triton &harr; Metal translations, real cases where an optimization backfires, and live trade-off calculators.</p>
+  <div class="kpi-row">
+    <div class="kpi"><span class="kv">12</span><span class="kl">Core Techniques (DRAM, SRAM, Registers, Scheduling, Determinism)</span></div>
+    <div class="kpi"><span class="kv">CUDA &harr; Metal</span><span class="kl">Concept &amp; Primitive Rosetta Stone</span></div>
+    <div class="kpi"><span class="kv">-27%</span><span class="kl">Real Splash Counter-Example (When Loop Duplication Backfired)</span></div>
+    <div class="kpi"><span class="kv">2 Labs</span><span class="kl">Bottleneck Diagnostic Advisor &amp; Trade-Off Simulator</span></div>
+  </div>
+  <div class="roadmap">
+    <button type="button" class="roadmap-item" data-jump="1">
+      <span class="rm-k">Slides 02&ndash;04</span>
+      <span class="rm-t">Rosetta Stone, Coalescing &amp; Epilogue Fusion</span>
+      <span class="rm-s">CUDA&harr;Metal map, SoA split planes, zero-materialization decode</span>
+    </button>
+    <button type="button" class="roadmap-item" data-jump="4">
+      <span class="rm-k">Slides 05&ndash;09</span>
+      <span class="rm-t">Pipelining, Registers, SRAM, Tensor Units &amp; Swizzling</span>
+      <span class="rm-s">Ping-pong TGM, Steel pattern, +1 padding, INT8 2x, golden spread</span>
+    </button>
+    <button type="button" class="roadmap-item" data-jump="9">
+      <span class="rm-k">Slide 10 &middot; Lab 1</span>
+      <span class="rm-t">Bottleneck-to-Technique Diagnostic Advisor</span>
+      <span class="rm-s">Pick workload + symptom &rarr; rank fixes, files &amp; pitfalls</span>
+    </button>
+    <button type="button" class="roadmap-item" data-jump="10">
+      <span class="rm-k">Slide 11 &middot; Lab 2</span>
+      <span class="rm-t">GPU Optimization Trade-Off Simulator</span>
+      <span class="rm-s">Bank conflicts (+1 pad), 32 KiB TGM cliff, wave tail waste</span>
+    </button>
+  </div>
+  <div class="src-strip" style="justify-content:center;margin:14px 0 0">
+    <span class="src-lbl">Pairs With:</span>
+    <a class="src-path" href="metal-kernel-workshop.html#2" style="text-decoration:none">Step 04 · Authoring Workshop &rarr;</a>
+    <a class="src-path" href="kernel-optimizations.html#8" style="text-decoration:none">Step 02 · Splash Kernels &rarr;</a>
+  </div>
+</section>
+
+<section class="slide" data-chapter="1. Rosetta Stone &amp; Matrix" data-slide-label="Slide 02 · Rosetta Stone &amp; Matrix">
+  <h2>1. Master Decision Matrix &amp; CUDA / Triton &harr; Metal Rosetta Stone</h2>
+  <div class="cols">
+    <div class="col">
+      <div class="panel">
+        <h3>CUDA / Triton &harr; Apple Metal Rosetta Stone</h3>
+        <table>
+          <tr><th>CUDA / Triton Term</th><th>Apple Metal Equivalent</th><th>Hardware Scope</th></tr>
+          <tr><td>Warp (32 threads)</td><td><code>simdgroup</code> (32 lanes)</td><td>SIMD lockstep execution</td></tr>
+          <tr><td>Thread block</td><td><code>threadgroup</code> (up to 1024 threads)</td><td>1 GPU core</td></tr>
+          <tr><td><code>__shared__</code> SRAM</td><td><code>threadgroup</code> memory (32 KiB cap)</td><td>32 banks / core</td></tr>
+          <tr><td><code>__shfl_xor_sync</code></td><td><code>simd_shuffle_xor(val, mask)</code></td><td>Register-to-register</td></tr>
+          <tr><td><code>wmma</code> / Tensor Core</td><td><code>simdgroup_matrix&lt;T,8,8&gt;</code> / <code>matmul2d</code></td><td>Apple neural accelerator</td></tr>
+          <tr><td><code>__launch_bounds__</code> / register spill</td><td>Plain register promotion + <code>noinline</code> phases</td><td>Avoids thread memory spill</td></tr>
+          <tr><td>L2 Cache Swizzle</td><td><code>staged_first_step</code> golden-ratio walk</td><td>Shared SLC / L2 lines</td></tr>
+        </table>
+      </div>
+    </div>
+    <div class="col">
+      <div class="panel">
+        <h3>Symptom &rarr; Bottleneck &rarr; First Fixes</h3>
+        <table>
+          <tr><th>Observed Symptom</th><th>Root Cause</th><th>Apply First</th></tr>
+          <tr><td>Low DRAM BW % at <code>M=1</code></td><td>Uncoalesced AoS reads or stalls</td><td>#1 SoA + vector loads, #10 load hoisting</td></tr>
+          <tr><td>Fast kernel, slow step</td><td>Too many tiny kernel launches</td><td>#2 Epilogue fusion, multi-op kernels</td></tr>
+          <tr><td>Prefill far below TFLOPS peak</td><td>Scalar FMA or idle stalls</td><td>#7 <code>matmul2d</code> + INT8 2x, #3 Ping-pong</td></tr>
+          <tr><td>Transpose/reduce stalls in core</td><td>32-way bank conflicts / barriers</td><td>#5 <code>+1</code> TGM padding, #6 <code>simd_shuffle_xor</code></td></tr>
+          <tr><td>Many cores idle at <code>M=1</code> or long KV</td><td>Grid too small for core count</td><td>#9 Split-K / Split-KV, wave sizing</td></tr>
+          <tr><td>Bit mismatch / MoE flips</td><td>Reordered FP32 reductions</td><td>#12 <code>#pragma clang fp reassociate(off)</code></td></tr>
+        </table>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-chapter="2. Coalescing &amp; SoA" data-slide-label="Slide 03 · Memory Coalescing &amp; SoA">
+  <h2>2. Memory Coalescing, Vectorized Loads &amp; SoA Splitting (#1)</h2>
+  <div class="src-strip">
+    <span class="src-lbl">Splash Files:</span>
+    <span class="src-path">runtime/metal/kernels/common/quant_formats.h</span>
+    <span class="src-path">runtime/metal/kernels/common/gguf_column_tile.h</span>
+    <span class="src-path">runtime/model/GgufImage.hpp</span>
+  </div>
+  <div class="swe-box"><b>First Law of GPU Decode:</b> Hardware fetches memory in aligned cache lines (64B&ndash;128B transactions), never 1 byte at a time. Adjacent lanes MUST read adjacent addresses, and arrays of structs (AoS) with inline metadata headers should be split into struct-of-arrays (SoA) planes.</div>
+  <div class="cols">
+    <div class="col">
+      <div class="panel">
+        <h3>Naive: AoS Strided Quant Blocks</h3>
+        <pre>// Bad: each thread hops over 18B or 20B structs,
+// misaligning 128B lines &amp; serializing half/meta loads
+struct BlockQ4_0 { half d; uint8_t qs[16]; };
+for (int k = 0; k &lt; K / 32; ++k) {
+  half s = blocks[row * blocks_per_row + k].d;
+  uint8_t q = blocks[...].qs[lane % 16]; // strided!
+}</pre>
+      </div>
+    </div>
+    <div class="col">
+      <div class="panel">
+        <h3>Optimized: MDGG0001 SoA Planes + Vector Loads</h3>
+        <pre>// Good: load-time repacking splits weights into coalesced SoA planes:
+// - plane0 / plane1: packed codes read as uint4 / float2 (128-bit/64-bit)
+// - meta: per-block scales/biases packed contiguously
+device const float2 *x2 = reinterpret_cast&lt;device const float2 *&gt;(streams);
+uint4 packed_codes = plane0[tile_offset + lane]; // full cache-line burst</pre>
+      </div>
+    </div>
+  </div>
+  <div class="warn-box"><b>When It Backfires:</b> Over-widening vectors (`uint4` per lane) when the inner dimension isn't aligned forces bounds-checking branches inside hot loops, and excessive SoA plane splitting increases TLB misses if each plane lives in separate allocations &mdash; Splash avoids this by packing planes inside one contiguous `MDGG0001` buffer.</div>
+</section>
+
+<section class="slide" data-chapter="3. Dequant &amp; Epilogue Fusion" data-slide-label="Slide 04 · Epilogue Fusion &amp; In-Reg">
+  <h2>3. In-Register Dequantization &amp; Epilogue Fusion (#2)</h2>
+  <div class="src-strip">
+    <span class="src-lbl">Splash Headers:</span>
+    <span class="src-path">runtime/metal/kernels/common/gguf_tile.h</span>
+    <span class="src-path">runtime/metal/kernels/common/rms_norm_epilogue.h</span>
+    <span class="src-path">runtime/metal/kernels/common/dense_epilogue.h</span>
+  </div>
+  <div class="cols">
+    <div class="col">
+      <div class="panel">
+        <h3>Why Zero-Materialization + Fusion Wins Twice</h3>
+        <ul>
+          <li><b>Saves DRAM Bandwidth:</b> Never write dequantized <code>bf16</code> weights back to DRAM; decode <code>4-bit</code>/<code>3-bit</code> weights directly inside registers before the FMA/MMA.</li>
+          <li><b>Eliminates Intermediate Tensors:</b> Fusing <code>+ residual</code> or <code>bfloat(up) * silu(gate)</code> directly at GEMM store avoids writing `[M, N]` to DRAM only to re-read it 50 &micro;s later.</li>
+          <li><b>Avoids Dispatch Tax:</b> Each separate Metal compute pass costs ~<code>0.045 ms</code> launch + barrier latency &mdash; huge across 40&ndash;64 layers.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="col">
+      <div class="panel">
+        <h3>Verbatim Splash Epilogue (<code>gguf_tile.h</code>)</h3>
+        <pre>enum GgufEpilogue : ushort { EpNone, EpResidual, EpUpWithGate };
+
+template &lt;GgufEpilogue Ep, class Out = bfloat&gt;
+inline Out gguf_epilogue(float v, device const bfloat *aux, ulong at) {
+  if constexpr (Ep == EpResidual) v += float(aux[at]);
+  if constexpr (Ep == EpUpWithGate)
+    v = float(bfloat(v)) * splash_silu(float(aux[at]));
+  return Out(v);
+}</pre>
+      </div>
+    </div>
+  </div>
+  <div class="micro-quiz" data-quiz="kot-q1">
+    <div class="mq-q">Quick Check: Why does Splash's <code>sgmatrix::mma_acc</code> (and MLX Steel) hold persistent accumulators in <code>thread float2</code> instead of a persistent <code>simdgroup_matrix&lt;float, 8, 8&gt;</code>?</div>
+    <div class="mq-opts">
+      <button type="button" class="mq-btn" data-why="Incorrect: float2 is an ordinary scalar-register vector, not a Metal texture or sampler.">Because simdgroup_matrix only supports integer types</button>
+      <button type="button" class="mq-btn" data-correct="1" data-why="Correct! Keeping the persistent accumulator as plain float2 ensures the compiler keeps it in registers rather than spilling simdgroup_matrix objects to thread memory.">So the compiler keeps accumulators in ordinary registers instead of thread memory</button>
+      <button type="button" class="mq-btn" data-why="Incorrect: both represent FP32 accumulators inside the 8x8 tile.">Because simdgroup_matrix has half the arithmetic precision</button>
+    </div>
+    <div class="mq-fb"></div>
+  </div>
+</section>
+
+<section class="slide" data-chapter="4. Double Buffering &amp; Pitfalls" data-slide-label="Slide 05 · Double Buffering &amp; Backfires">
+  <h2>4. Double Buffering &amp; Software Pipelining — When It Backfires (#3)</h2>
+  <div class="src-strip">
+    <span class="src-lbl">Splash Staged Walk:</span>
+    <span class="src-path">runtime/metal/kernels/common/gguf_staged_tile.h</span>
+    <span class="src-path">runtime/metal/kernels/shared/gguf_linear.metal</span>
+  </div>
+  <div class="cols">
+    <div class="col">
+      <div class="panel">
+        <h3>Ping-Pong Stage Overlap</h3>
+        <pre>// Allocate 2 TGM stages (stage[0], stage[1]):
+load_tile_to_tgm(step_first, stage[0]);
+threadgroup_barrier(mem_flags::mem_threadgroup);
+
+for (step s : schedule) {
+  if (has_next)
+    load_tile_to_tgm(next, stage[buf ^ 1]);
+  matmul2d_accumulate(acc, a_reg, stage[buf]);
+  threadgroup_barrier(mem_flags::mem_threadgroup);
+  buf ^= 1;
+}</pre>
+        <p class="small">Overlaps next K-step DRAM fetch + dequant with current tensor math on M &ge; 32 prefill tiles.</p>
+      </div>
+    </div>
+    <div class="col">
+      <div class="warn-box"><b>Real Splash Counter-Example (-27% Slowdown on M5 Max):</b><br>From <code>gguf_staged_tile.h</code>: duplicating the loop body so non-wrapping tiles could skip modulo index math caused <b>up to 27% worse latency</b> on INT8 32-row gate/up kernels (and 1&ndash;5% worse on BF16) on a 32-core M5 Max due to <b>instruction-cache &amp; register pressure bloat</b>. Keeping <b>one unified loop body</b> was faster!</div>
+      <div class="panel">
+        <h3>When Double Buffering Hurts</h3>
+        <ul>
+          <li>Doubling TGM stage crosses Apple's <b>32 KiB/core occupancy cliff</b>, halving resident threadgroups.</li>
+          <li>At tiny <code>M=1</code> decode, math takes almost zero cycles &mdash; TGM staging adds barriers without hiding DRAM latency (use pure register Column Tiles instead!).</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-chapter="5. Registers, Spills &amp; Hoisting" data-slide-label="Slide 06 · Registers, Outlining &amp; Hoisting">
+  <h2>5. Register Promotion, Phase Outlining &amp; Load Hoisting (#4 &amp; #10)</h2>
+  <div class="src-strip">
+    <span class="src-lbl">Splash Code:</span>
+    <span class="src-path">runtime/metal/kernels/common/sgmatrix.h</span>
+    <span class="src-path">runtime/metal/kernels/shared/block_residual_mix.metal</span>
+    <span class="src-path">runtime/metal/kernels/shared/hyper_connection.metal</span>
+  </div>
+  <div class="grid3">
+    <div class="panel">
+      <h3>A. Steel Register Pattern</h3>
+      <p class="small">From <code>sgmatrix.h</code>: keeping a persistent <code>simdgroup_matrix</code> variable forced thread-memory spills. Creating <code>A, B, C, D</code> ephemerally inside an inline helper keeps <code>c</code> in registers:</p>
+      <pre>inline void mma_acc(
+    thread float2 &amp;c, vec&lt;T,2&gt; a, vec&lt;T,2&gt; b) {
+  simdgroup_matrix&lt;T,8,8&gt; A, B;
+  simdgroup_matrix&lt;float,8,8&gt; C, D;
+  te(A)=a; te(B)=b; te(C)=c;
+  simdgroup_multiply_accumulate(D,A,B,C);
+  c = te(D);
+}</pre>
+    </div>
+    <div class="panel">
+      <h3>B. <code>noinline</code> Phase Outlining</h3>
+      <p class="small">From <code>block_residual_mix.metal</code>: never hold large per-thread arrays across barriers in one giant inlined kernel &mdash; outline phases into <code>__attribute__((noinline))</code> functions communicating via threadgroup SRAM so register lifetimes drop sharply and avoid miscompilation under shader validation.</p>
+    </div>
+    <div class="panel">
+      <h3>C. Load Hoisting (Decode)</h3>
+      <p class="small">From <code>hyper_connection.metal</code>: at decode's few rows, issue all DRAM <code>float2</code> loads <i>before</i> starting reduction arithmetic. Issuing one load per inner-loop iteration serializes DRAM round-trips behind ALU execution.</p>
+      <pre>for (s = 0..3) for (i = 0..P)
+  xs[s][i] = x[s*h2 + tid + i*T]; // hoist!
+// then compute sum-of-squares on xs</pre>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-chapter="6. SRAM Padding &amp; Shuffles" data-slide-label="Slide 07 · SRAM Banks &amp; SIMD Shuffles">
+  <h2>6. Threadgroup SRAM Tiling, +1 Padding &amp; SIMD Shuffles (#5 &amp; #6)</h2>
+  <div class="src-strip">
+    <span class="src-lbl">Splash Kernels:</span>
+    <span class="src-path">runtime/metal/kernels/prefill/ane_ffn.metal</span>
+    <span class="src-path">runtime/metal/kernels/prefill/gdn.metal</span>
+  </div>
+  <div class="cols">
+    <div class="col">
+      <div class="panel">
+        <h3>#5: Bank-Conflict Padding (<code>+1</code> Stride Trick)</h3>
+        <p style="font-size:13.5px">Apple Silicon TGM has 32 SRAM banks. When transposing a <code>32 &times; 32</code> tile in TGM, reading column <code>j</code> across rows `0..31` hits the <b>same bank (stride = 32)</b> &mdash; serializing 32 reads! Adding <code>+1</code> shifts every row by 1 bank:</p>
+        <pre>// Verbatim from runtime/metal/kernels/prefill/ane_ffn.metal:
+threadgroup half staged[ANE_FFN_TILE][ANE_FFN_TILE + 1];
+staged[j][position.x] = rotated[...];        // row write
+... = rint(float(staged[position.x][j]));    // conflict-free col read!</pre>
+        <p class="small">Cost: <code>32 &times; 1 &times; 2 B = +64 bytes</code>. Benefit: <b>32x fewer bank conflicts</b>.</p>
+      </div>
+    </div>
+    <div class="col">
+      <div class="panel">
+        <h3>#6: Zero-Barrier <code>simd_shuffle_xor</code> vs Barriers</h3>
+        <p style="font-size:13.5px">Naive reductions write to threadgroup SRAM and call <code>threadgroup_barrier</code> at every log2 step. Inside a 32-lane simdgroup, lanes exchange registers directly in 1 cycle:</p>
+        <pre>// 3-step butterfly across 8 lanes holding one GDN state row:
+sum += simd_shuffle_xor(sum, 1);
+sum += simd_shuffle_xor(sum, 2);
+sum += simd_shuffle_xor(sum, 4); // 0 barriers, 0 SRAM bytes!</pre>
+        <p class="small">Only cross-simdgroup reductions touch TGM once per phase (e.g., 1 partial per simdgroup, then <code>simdgroup 0</code> finishes with <code>simd_sum(slot[lane])</code>).</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-chapter="7. Hardware Matrix &amp; INT8 2x" data-slide-label="Slide 08 · Hardware MMA &amp; INT8 2x">
+  <h2>7. Hardware Matrix Units (<code>matmul2d</code>) &amp; INT8 2&times; Rate (#7)</h2>
+  <div class="src-strip">
+    <span class="src-lbl">Tensor Ops:</span>
+    <span class="src-path">runtime/metal/kernels/decode/linear_gguf_sgmatrix.metal</span>
+    <span class="src-path">runtime/metal/kernels/shared/gguf_linear.metal</span>
+    <span class="src-path">runtime/metal/kernels/prefill/gguf_prefill_int8.metal</span>
+    <span class="src-path">runtime/metal/kernels/common/int8_activations.h</span>
+  </div>
+  <div class="cols">
+    <div class="col">
+      <div class="panel">
+        <h3>Selecting the Right Compute Primitive by <code>M</code></h3>
+        <ul>
+          <li><b><code>M = 1..2</code> (Decode GEMV):</b> <i>Don't</i> use tensor cores! Pure register FMA column tiles maximize DRAM stream overlap with zero TGM stage setup.</li>
+          <li><b><code>M = 3..16</code> (Verify Tree):</b> Register <code>simdgroup_matrix&lt;8x8&gt;</code> (`Table16` preparation) computes matrix math from registers without full TGM staging.</li>
+          <li><b><code>M &ge; 32</code> (Prefill):</b> Metal 4 cooperative tensor <code>matmul2d</code> (`gguf_staged_tile.h`) saturates neural accelerators.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="col">
+      <div class="panel">
+        <h3>INT8 Activation Prefill: Asymmetric Zero-Point Trick (2&times; Rate)</h3>
+        <p style="font-size:13.5px">Affine weights encode <code>w = s_w * q_w + z_w</code>. Quantizing activations dynamically to symmetric INT8 <code>x = s_a * q_a</code> lets hardware run dense <code>int8 &times; int8</code> tensor MMA at <b>2&times; FP16 throughput</b>:</p>
+        <pre>// Expand affine dot product algebraically:
+dot(x, w) = (s_a * s_w) * sum(q_a * q_w)  +  z_w * s_a * sum(q_a)
+//            ^^^^^^^^^    ^^^^^^^^^^^^^     ^^^^^^^^^^^^^^^^^^^
+//            per-group     hardware INT8     row sum computed once
+//             scalar       matmul2d MMA!      during quantize pass</pre>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-chapter="8. Swizzle, Split-K &amp; Determinism" data-slide-label="Slide 09 · Swizzle, Split-K &amp; Determinism">
+  <h2>8. Cache Swizzling, Split-K, Specialization &amp; Determinism (#8&ndash;#12)</h2>
+  <div class="src-strip">
+    <span class="src-lbl">Splash Infra:</span>
+    <span class="src-path">runtime/ops/KernelSelection.cpp</span>
+    <span class="src-path">runtime/metal/kernels/common/paged_attention_tile.h</span>
+    <span class="src-path">runtime/metal/kernels/common/split_reduce.h</span>
+    <span class="src-path">runtime/engine/Bootstrap.mm</span>
+  </div>
+  <div class="grid2">
+    <div class="panel">
+      <h3>#8: Golden-Ratio Tile Swizzle (L2 / SLC)</h3>
+      <p class="small">If every output tile starts at <code>k = 0</code>, all GPU cores read the same cold slice simultaneously. Starting tile <code>t</code> at golden-ratio offset spreads cache fills:</p>
+      <pre>k_first = step_begin + uint(ulong((tile * 40503u) &amp; 0xFFFFu)
+                                * (step_end - step_begin) &gt;&gt; 16);</pre>
+    </div>
+    <div class="panel">
+      <h3>#9: Split-K / Split-KV &amp; Wave Quantization</h3>
+      <p class="small">When <code>M &times; N</code> creates fewer tiles than GPU cores, split <code>K</code> (or KV sequence length) into independent partial tiles, then reduce via <code>split_reduce.h</code> to fill idle cores without tail waves.</p>
+    </div>
+    <div class="panel">
+      <h3>#11: Compile-Time Specialization + Warmup</h3>
+      <p class="small">Move format/epilogue/tile flags into template parameters (`if constexpr`, `#pragma unroll`) and pre-compile pipelines during boot (`Bootstrap.mm` warmup) so the first request pays zero JIT cost.</p>
+    </div>
+    <div class="panel">
+      <h3>#12: Numerical Determinism (<code>fp reassociate(off)</code>)</h3>
+      <p class="small">Compilers reassociate <code>a + b + c + d</code> when fast-math is active, making split vs direct kernels differ by ULPs and flipping MoE top-k borders. Splash locks exact order with <code>#pragma clang fp reassociate(off)</code>.</p>
+    </div>
+  </div>
+  <div class="micro-quiz" data-quiz="kot-q2">
+    <div class="mq-q">Quick Check: Why does <code>ane_ffn.metal</code> allocate <code>threadgroup half staged[ANE_FFN_TILE][ANE_FFN_TILE + 1]</code> (width 33 instead of 32)?</div>
+    <div class="mq-opts">
+      <button type="button" class="mq-btn" data-why="Incorrect: the 33rd element stores an unused padding slot purely for address alignment.">To hold an extra parity checksum bit per row</button>
+      <button type="button" class="mq-btn" data-correct="1" data-why="Correct! With 32 SRAM banks, stride-32 column reads all land on the same bank; adding +1 shifts consecutive rows by 1 bank for conflict-free 32-way reads.">To eliminate 32-way SRAM bank conflicts during column-major transpose reads</button>
+      <button type="button" class="mq-btn" data-why="Incorrect: half is 2 bytes regardless of row padding.">To force the compiler to use FP32 registers</button>
+    </div>
+    <div class="mq-fb"></div>
+  </div>
+</section>
+
+<section class="slide" data-chapter="Lab 1 · Diagnostic Advisor" data-slide-label="Slide 10 · Bottleneck Advisor Lab">
+  <h2>Interactive Lab 1 &middot; Bottleneck-to-Technique Diagnostic Advisor</h2>
+  <p style="margin:0 0 6px;font-size:14px">Select your kernel workload and observed profiler symptom to get ranked optimization techniques, Splash code references, and what backfires if over-applied:</p>
+  <div class="grid2">
+    <div class="panel">
+      <div class="ctl-row"><label for="adv-work">Workload Archetype</label>
+        <select id="adv-work">
+          <option value="decode">Decode GEMV / Tree Verify (M = 1..16)</option>
+          <option value="prefill">Prefill GEMM / MoE Experts (M &ge; 32)</option>
+          <option value="attn">Long-Context Attention / GDN Scan</option>
+          <option value="norm">Row Norm, Softmax, or Transpose</option>
+        </select>
+      </div>
+      <div class="ctl-row"><label for="adv-sym">Profiler Symptom</label>
+        <select id="adv-sym">
+          <option value="bw">Low DRAM Bandwidth %</option>
+          <option value="lat">Stalls / Latency-Bound Execution</option>
+          <option value="occ">Low Core Utilization / Occupancy</option>
+          <option value="num">Bitwise Drift / Router Tie Flips</option>
+        </select>
+      </div>
+    </div>
+    <div class="lab-output" id="adv-out"></div>
+  </div>
+</section>
+
+<section class="slide" data-chapter="Lab 2 · Trade-Off Simulator" data-slide-label="Slide 11 · Trade-Off Simulator">
+  <h2>Interactive Lab 2 &middot; GPU Optimization Trade-Off Simulator</h2>
+  <div class="tab-bar" id="opt-tabs" role="tablist" aria-label="Trade-off tabs">
+    <button type="button" class="tab-btn active" data-opt="bank">A. SRAM Bank Conflicts (+1 Pad)</button>
+    <button type="button" class="tab-btn" data-opt="tgm">B. Double-Buffer 32 KiB TGM Cliff</button>
+    <button type="button" class="tab-btn" data-opt="wave">C. Wave Tail &amp; Golden Spread</button>
+  </div>
+
+  <div class="lab-card" id="opt-bank">
+    <div class="grid2">
+      <div>
+        <div class="ctl-row"><label for="bk-w">Tile Width (cols)</label>
+          <select id="bk-w"><option value="16">16 cols</option><option value="32" selected>32 cols</option><option value="64">64 cols</option></select>
+        </div>
+        <div class="ctl-row"><label for="bk-pad">Row Stride Padding</label>
+          <select id="bk-pad"><option value="0">+0 (no padding)</option><option value="1" selected>+1 (conflict-free)</option></select>
+        </div>
+      </div>
+      <div class="lab-output" id="bk-out"></div>
+    </div>
+  </div>
+
+  <div class="lab-card" id="opt-tgm" style="display:none">
+    <div class="grid2">
+      <div>
+        <div class="ctl-row"><label for="tg-stage">Single Stage Size (KiB)</label><input type="range" id="tg-stage" min="4" max="24" step="2" value="12"><span class="ctl-val" id="tg-stage-v">12 KiB</span></div>
+        <div class="ctl-row"><label for="tg-buf">Buffering Mode</label>
+          <select id="tg-buf"><option value="1">1x Single Buffer</option><option value="2" selected>2x Ping-Pong Double Buffer</option></select>
+        </div>
+        <div class="ctl-row"><label for="tg-dtype">Stage Precision</label>
+          <select id="tg-dtype"><option value="1" selected>half / bfloat (2B)</option><option value="2">float32 (4B - 2x size)</option></select>
+        </div>
+      </div>
+      <div class="lab-output" id="tg-out"></div>
+    </div>
+  </div>
+
+  <div class="lab-card" id="opt-wave" style="display:none">
+    <div class="grid2">
+      <div>
+        <div class="ctl-row"><label for="wv-cores">GPU Cores</label>
+          <select id="wv-cores"><option value="10">10 cores (M-base)</option><option value="16">16 cores (Pro)</option><option value="32" selected>32 cores (Max)</option><option value="40">40 cores (Max)</option></select>
+        </div>
+        <div class="ctl-row"><label for="wv-tiles">Total Grid Tiles</label><input type="range" id="wv-tiles" min="8" max="200" step="2" value="40"><span class="ctl-val" id="wv-tiles-v">40</span></div>
+      </div>
+      <div class="lab-output" id="wv-out"></div>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-chapter="Checklist &amp; Oracles" data-slide-label="Slide 12 · Checklist &amp; Oracles">
+  <h2>Profiling-First Optimization Checklist &amp; Verification Oracles</h2>
+  <div class="src-strip">
+    <span class="src-lbl">Oracles:</span>
+    <span class="src-test">dev/tests/engine/gguf_dequant_test.mm</span>
+    <span class="src-test">dev/tests/engine/gguf_projection_test.mm</span>
+    <span class="src-test">dev/tests/engine/kernel_selection_test.cc</span>
+    <span class="src-test">dev/tests/engine/model_runtime_oracle_test.mm</span>
+  </div>
+  <div class="cols">
+    <div class="col">
+      <div class="panel">
+        <h3>The 6-Step Profiling-First Loop</h3>
+        <ol style="font-size:13.5px">
+          <li><b>Classify Regime:</b> Compute Operational Intensity <code>I(M)</code> &mdash; are you DRAM-bound, latency-bound, or compute-bound?</li>
+          <li><b>Fix Memory First (#1, #10):</b> Split AoS &rarr; SoA, coalesce vector loads, and hoist loads above loops.</li>
+          <li><b>Fuse Passes (#2):</b> Collapse epilogues and zero out intermediate DRAM writes + dispatch gaps.</li>
+          <li><b>Protect Registers &amp; SRAM (#4, #5, #6):</b> Eliminate spills (<code>float2</code> Steel pattern, <code>noinline</code> phases), add <code>+1</code> pad, use <code>simd_shuffle_xor</code>.</li>
+          <li><b>Saturate Hardware &amp; Waves (#7, #8, #9):</b> Use <code>matmul2d</code> / INT8 2x at prefill, split-K at tail waves, and swizzle walks.</li>
+          <li><b>Lock Order &amp; Verify (#12):</b> Keep <code>fp reassociate(off)</code> and test against FP64 CPU/GPU oracles before merging.</li>
+        </ol>
+      </div>
+    </div>
+    <div class="col">
+      <div class="panel">
+        <h3>Key Splash Test Suites</h3>
+        <table>
+          <tr><th>Suite</th><th>Validates</th></tr>
+          <tr><td><code>gguf_dequant_test.mm</code></td><td>SoA plane loads &amp; bit-exact in-register decode</td></tr>
+          <tr><td><code>gguf_projection_test.mm</code></td><td>Column tile, epilogues &amp; <code>sgmatrix</code> GEMM</td></tr>
+          <tr><td><code>kernel_selection_test.cc</code></td><td>Golden selection across <code>M</code> &amp; core counts</td></tr>
+          <tr><td><code>model_runtime_oracle_test.mm</code></td><td>Whole-step determinism &amp; FP64 parity</td></tr>
+        </table>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px">
+        <a class="btn" href="model-math-architecture-tutorial.html">&larr; Step 10: Model Architecture Math</a>
+        <a class="btn" href="metal-kernel-workshop.html">Step 04: Authoring Workshop</a>
+        <a class="btn" href="kernel-optimizations.html">Step 02: Splash Kernels &rarr;</a>
+        <a class="btn" href="all.html#kernel-optimization-techniques-tutorial.html:1">Open in All-in-One Reader</a>
+        <a class="btn" href="index.html">Hub</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<div class="bar" id="bar"></div>
+<footer class="navfoot">
+  <div style="display:flex;align-items:center;gap:8px">
+    <button type="button" class="btn" id="prev-btn">&larr; Prev</button>
+    <button type="button" class="btn" id="next-btn">Next &rarr;</button>
+  </div>
+  <span class="mono small" id="counter">01 / 12</span>
+</footer>
+
+<script>
+(() => {
+  const slides = [...document.querySelectorAll('.slide')];
+  const bar = document.getElementById('bar'), counter = document.getElementById('counter'), pill = document.getElementById('chapter-pill');
+  const prevBtn = document.getElementById('prev-btn'), nextBtn = document.getElementById('next-btn');
+  const tocBtn = document.getElementById('toc-btn'), codeBtn = document.getElementById('code-btn'), modeBtn = document.getElementById('mode-btn'), themeBtn = document.getElementById('theme-btn'), kbdBtn = document.getElementById('kbd-btn');
+  const tocDialog = document.getElementById('toc-dialog'), tocFilter = document.getElementById('toc-filter'), tocList = document.getElementById('toc-list'), kbdDialog = document.getElementById('kbd-dialog');
+  let current = 0;
+
+  function titleFor(s,i){ const h = s.querySelector('h1,h2'); return h ? h.textContent.trim() : `Slide ${i+1}`; }
+  function show(n, scroll=false){
+    current = Math.max(0, Math.min(slides.length-1, n));
+    slides.forEach((s,i)=>s.classList.toggle('on', i===current));
+    pill.textContent = slides[current].dataset.chapter || '';
+    counter.textContent = `${String(current+1).padStart(2,'0')} / ${String(slides.length).padStart(2,'0')}`;
+    bar.style.width = `${((current+1)/slides.length)*100}%`;
+    prevBtn.disabled = current === 0; nextBtn.disabled = current === slides.length-1;
+    if(location.hash !== `#${current+1}`) history.replaceState(null, '', `#${current+1}`);
+    try{
+      const key = 'kernel-optimization-techniques-tutorial.html';
+      const store = JSON.parse(localStorage.getItem('splash-progress-v1') || '{}');
+      const prev = store[key] || { visited: [] };
+      const set = new Set(prev.visited); set.add(current + 1);
+      store[key] = { last: current + 1, total: slides.length, visited: [...set].sort((a,b)=>a-b), updatedAt: Date.now() };
+      localStorage.setItem('splash-progress-v1', JSON.stringify(store));
+    }catch{}
+    if(document.body.classList.contains('reading-mode') && scroll) slides[current].scrollIntoView({behavior:'smooth',block:'start'});
+  }
+  function renderToc(q=''){
+    const needle = q.trim().toLowerCase(); tocList.textContent = '';
+    slides.forEach((s,i)=>{
+      const t = titleFor(s,i);
+      if(needle && !(t + ' ' + s.textContent).toLowerCase().includes(needle)) return;
+      const b = document.createElement('button'); b.type='button'; b.className='toc-link';
+      b.innerHTML = `<span class="mono" style="color:var(--dim)">${String(i+1).padStart(2,'0')}</span><span>${t}</span>`;
+      b.addEventListener('click', ()=>{ show(i,true); if(tocDialog.open) tocDialog.close(); });
+      tocList.appendChild(b);
+    });
+  }
+  function applyTheme(t){
+    const light = t==='light';
+    if(light) document.documentElement.dataset.theme='light'; else document.documentElement.removeAttribute('data-theme');
+    themeBtn.setAttribute('aria-pressed', light?'true':'false');
+    themeBtn.innerHTML = light ? 'Dark <kbd>L</kbd>' : 'Light <kbd>L</kbd>';
+    try{ localStorage.setItem('splash-deck-theme', light?'light':'dark'); }catch{}
+  }
+  function toggleTheme(){ applyTheme(document.documentElement.dataset.theme==='light'?'dark':'light'); }
+  function toggleMode(){
+    const on = document.body.classList.toggle('reading-mode');
+    modeBtn.setAttribute('aria-pressed', on?'true':'false');
+    modeBtn.innerHTML = on ? 'Slide Mode <kbd>M</kbd>' : 'Reading Mode <kbd>M</kbd>';
+    if(on) slides[current].scrollIntoView({behavior:'auto',block:'start'});
+  }
+  function toggleMathOnly(){
+    const on = document.body.classList.toggle('math-only');
+    codeBtn.setAttribute('aria-pressed', on?'true':'false');
+    codeBtn.innerHTML = on ? 'Show Code <kbd>C</kbd>' : 'Hide Code <kbd>C</kbd>';
+  }
+
+  prevBtn.addEventListener('click', ()=>show(current-1,true));
+  nextBtn.addEventListener('click', ()=>show(current+1,true));
+  codeBtn.addEventListener('click', toggleMathOnly);
+  modeBtn.addEventListener('click', toggleMode);
+  themeBtn.addEventListener('click', toggleTheme);
+  tocBtn.addEventListener('click', ()=>{ renderToc(tocFilter.value); tocDialog.showModal(); tocFilter.focus(); });
+  kbdBtn.addEventListener('click', ()=>kbdDialog.showModal());
+  tocFilter.addEventListener('input', ()=>renderToc(tocFilter.value));
+  document.addEventListener('click', e=>{ const b = e.target.closest('[data-jump]'); if(b) show(parseInt(b.dataset.jump,10), true); });
+  addEventListener('keydown', e=>{
+    const tag = (document.activeElement && document.activeElement.tagName)||'';
+    if(tag==='INPUT'||tag==='SELECT'||tocDialog.open||kbdDialog.open) return;
+    if(['ArrowRight','ArrowDown','PageDown',' '].includes(e.key)){ e.preventDefault(); show(current+1,true); }
+    else if(['ArrowLeft','ArrowUp','PageUp'].includes(e.key)){ e.preventDefault(); show(current-1,true); }
+    else if(e.key==='t'||e.key==='T'||e.key==='/'){ e.preventDefault(); renderToc(tocFilter.value); tocDialog.showModal(); tocFilter.focus(); }
+    else if(e.key==='?'){ e.preventDefault(); kbdDialog.showModal(); }
+    else if(e.key==='c'||e.key==='C'){ e.preventDefault(); toggleMathOnly(); }
+    else if(e.key==='m'||e.key==='M'){ e.preventDefault(); toggleMode(); }
+    else if(e.key==='l'||e.key==='L'){ e.preventDefault(); toggleTheme(); }
+  });
+
+  document.querySelectorAll('pre').forEach(pre=>{
+    const wrap = document.createElement('div'); wrap.className='pre-wrap'; pre.parentNode.insertBefore(wrap,pre); wrap.appendChild(pre);
+    const c = document.createElement('button'); c.type='button'; c.className='copy-btn'; c.textContent='Copy';
+    c.addEventListener('click', async ()=>{ try{ await navigator.clipboard.writeText(pre.innerText); }catch{} c.textContent='Copied'; setTimeout(()=>c.textContent='Copy',1200); });
+    wrap.appendChild(c);
+  });
+
+  // Lab 1: Diagnostic Advisor
+  const advWork = document.getElementById('adv-work'), advSym = document.getElementById('adv-sym'), advOut = document.getElementById('adv-out');
+  const ADVICE = {
+    'decode:bw': { top:['#1 SoA Plane Splitting + Vector Loads',' #2 In-Register Dequantization + Epilogue Fusion','#8 Golden-Ratio Tile Walk Spread'], files:'gguf_column_tile.h, quant_formats.h, gguf_tile.h', trap:'Never stage weights to TGM for M=1 GEMV; pure register column tiles win.' },
+    'decode:lat': { top:['#10 Load Hoisting + Quarter Threadgroups','#2 Epilogue Fusion (Save 0.045 ms/pass)','#6 Zero-Barrier simd_shuffle_xor'], files:'hyper_connection.metal, rms_norm_epilogue.h', trap:'Splitting loads across too many barriers stalls tiny-row decode kernels.' },
+    'decode:occ': { top:['#9 Split-K / Tile Sizing for Core Saturation','#4 Register Promotion (Steel Pattern)','#11 Template Specialization'], files:'KernelSelection.cpp, sgmatrix.h, linear_gguf_sgmatrix.metal', trap:'Too much Split-K adds atomic/reduce overhead exceeding the extra wave gain.' },
+    'prefill:bw': { top:['#3 Double-Buffered TGM Staging','#1 Coalesced uint4/float2 Transfers','#2 Fuse Gate+Up / Residual Epilogue'], files:'gguf_staged_tile.h, gguf_linear.metal', trap:'Duplicating loop bodies for non-wrap fast paths slowed INT8 prefill by 27% on M5 Max.' },
+    'prefill:lat': { top:['#7 Cooperative matmul2d + INT8 2x Activation Path','#3 Overlap Next-K Load Behind MMA','#8 Golden-Ratio Walk Spread'], files:'gguf_prefill_int8.metal, int8_activations.h', trap:'INT8 activations slightly shift logits; verify quality (disabled on Qwen4-35B).' },
+    'prefill:occ': { top:['#5 Stage Half/Bfloat to Stay Under 32 KiB TGM','#4 Phase Outlining (noinline) to Cap Registers','#9 Wave-Aligned Grid Shapes'], files:'ane_ffn.metal, block_residual_mix.metal, KernelSelection.cpp', trap:'Floating-point 4B TGM stages halve resident threadgroups per core.' },
+    'attn:bw': { top:['#9 Split-KV History Parallelism','#1 Paged KV Vector Loads + Whole-Page Loops','#2 Online Softmax Fused Rescaling'], files:'paged_attention_tile.h, split_reduce.h', trap:'Splitting ultra-short sequences increases partial reduction traffic.' },
+    'attn:lat': { top:['#6 3-Step simd_shuffle_xor Butterfly Over State','#10 Load Hoisting Inside GDN 2-Row Scan','#2 Prepare + Reduce Split Overlap'], files:'prefill/gdn.metal, relative_attention.metal', trap:'Serializing warp reductions through TGM barriers destroys recurrence throughput.' },
+    'attn:occ': { top:['#9 Adaptive Split Count per KV Head','#4 Keep GDN State S[128] Strictly in Registers','#5 Half/Bf16 TGM Query Staging'], files:'gdn.metal, paged_attention_tile.h', trap:'Storing S matrix in DRAM or TGM instead of register slices kills GDN bandwidth.' },
+    'norm:bw': { top:['#1 Vectorized float2 / bfloat4 Memory Pairs','#2 Fuse RMSNorm Directly Into Next GEMM Input','#10 Hoist Input Pass Ahead of Squares/Dot'], files:'rms_norm_epilogue.h, block_residual_mix.metal', trap:'Doing 2 DRAM passes when norm + dot can share 1 pass doubles memory traffic.' },
+    'norm:lat': { top:['#6 Replace TGM Tree Barriers With simd_sum','#4 Outline Reduction Phases (noinline)','#1 Single-Pass Squares + Query Dot'], files:'block_residual_mix.metal, hyper_connection.metal', trap:'Holding per-thread arrays across barriers causes silent register spills.' },
+    'norm:occ': { top:['#5 Add +1 Bank-Conflict Padding on Transpose Tiles','#5 Shrink TGM Staging to <= 16 KiB/TG','#6 Use 1 Slot/Simdgroup Final Finish'], files:'ane_ffn.metal, block_residual_mix.metal', trap:'Unpadded 32x32 half/float tiles serialize 32-way on bank 0.' }
+  };
+  function renderAdvisor(){
+    const w = advWork.value, s = advSym.value;
+    if(s === 'num'){
+      advOut.innerHTML = `<strong class="p">Deterministic Match Priority (All Regimes):</strong><ol style="margin:6px 0;padding-left:20px"><li><b>#12 Disable Fast-Math Reassociation</b> (<code>#pragma clang fp reassociate(off)</code>)</li><li><b>Accumulate Sums in FP32</b> (avoid BF16 7-bit mantissa truncation in routers &amp; norms)</li><li><b>Match Direct vs Split Reduction Order</b> across decode &amp; prefill paths</li></ol><span class="small"><b>Files:</b> <code>relative_attention.metal, block_residual_mix.metal</code> &middot; <b>Trap:</b> Compiler-reordered FMAs flip close MoE top-k router ties.</span>`;
+      return;
+    }
+    const rec = ADVICE[`${w}:${s}`] || ADVICE['decode:bw'];
+    advOut.innerHTML = `<strong class="g">Top Ranked Techniques:</strong><ol style="margin:6px 0;padding-left:20px">${rec.top.map(t=>`<li><b>${t}</b></li>`).join('')}</ol><span class="small"><b>Reference Splash Files:</b> <code>${rec.files}</code></span><br><span class="w" style="font-size:12.5px"><b>Watch Out:</b> ${rec.trap}</span>`;
+  }
+  advWork.addEventListener('change', renderAdvisor);
+  advSym.addEventListener('change', renderAdvisor);
+  renderAdvisor();
+
+  // Lab 2: Trade-Off Simulator
+  const optTabs = document.getElementById('opt-tabs');
+  const optPanels = { bank:document.getElementById('opt-bank'), tgm:document.getElementById('opt-tgm'), wave:document.getElementById('opt-wave') };
+  optTabs.addEventListener('click', e=>{
+    const b = e.target.closest('[data-opt]'); if(!b) return;
+    [...optTabs.querySelectorAll('.tab-btn')].forEach(t=>t.classList.toggle('active', t===b));
+    Object.entries(optPanels).forEach(([k,el])=>el.style.display = k===b.dataset.opt ? 'block' : 'none');
+  });
+
+  function updateBank(){
+    const w = parseInt(document.getElementById('bk-w').value, 10);
+    const pad = parseInt(document.getElementById('bk-pad').value, 10);
+    const stride = w + pad;
+    const gcd = (a,b)=>b?gcd(b,a%b):a;
+    const ways = gcd(stride, 32);
+    const extraBytes = w * pad * 2;
+    document.getElementById('bk-out').innerHTML =
+      `<strong class="${ways===1?'g':'w'}">Transpose Column-Read Serialization: ${ways}-way ${ways===1?'(Conflict-Free!)':'SRAM Bank Conflict!'}</strong><br>`+
+      `Stride = <code>${stride}</code> elements across 32 banks &middot; <code>gcd(${stride}, 32) = ${ways}</code><br>`+
+      `<span class="small">Extra TGM for <code>half[${w}][${stride}]</code>: <b>+${extraBytes} bytes</b>. ${ways>1?'Threads stall waiting sequentially on the same SRAM bank!':'All 32 lanes read 32 distinct banks in 1 cycle (as in <code>ane_ffn.metal</code>).'}</span>`;
+  }
+  ['bk-w','bk-pad'].forEach(id=>document.getElementById(id).addEventListener('change', updateBank));
+  updateBank();
+
+  function updateTgm(){
+    const stageKib = parseFloat(document.getElementById('tg-stage').value);
+    const buf = parseInt(document.getElementById('tg-buf').value, 10);
+    const dtypeMult = parseInt(document.getElementById('tg-dtype').value, 10);
+    document.getElementById('tg-stage-v').textContent = `${stageKib} KiB`;
+    const totalKib = stageKib * buf * dtypeMult;
+    const maxTg = totalKib > 32 ? 0 : Math.floor(32 / totalKib);
+    document.getElementById('tg-out').innerHTML =
+      `<strong class="${totalKib<=16?'g':totalKib<=32?'k':'w'}">Total TGM per Threadgroup: ${totalKib} KiB / 32 KiB Limit</strong><br>`+
+      `Max TGM-limited threadgroups/core: <b>${maxTg === 0 ? 'OVERFLOW (fails/spills!)' : maxTg + ' TG(s) / core'}</b><br>`+
+      `<span class="small">${totalKib>32?'Exceeds Apple 32 KiB per-core SRAM cap — drop float to half/bfloat or use single-stage buffering.':maxTg===1?'1 TG/core occupancy cliff: latency hiding relies solely on ping-pong within 1 TG.':'Clean occupancy: 2+ resident threadgroups can hide DRAM &amp; barrier stalls.'}</span>`;
+  }
+  ['tg-stage','tg-buf','tg-dtype'].forEach(id=>document.getElementById(id).addEventListener('input', updateTgm));
+  updateTgm();
+
+  function updateWave(){
+    const cores = parseInt(document.getElementById('wv-cores').value, 10);
+    const tiles = parseInt(document.getElementById('wv-tiles').value, 10);
+    document.getElementById('wv-tiles-v').textContent = `${tiles}`;
+    const waves = Math.ceil(tiles / cores);
+    const eff = (tiles / (waves * cores)) * 100;
+    const offsets = [0,1,2,3,4,5].map(t=>(((t*40503)&0xFFFF)/65536).toFixed(3));
+    document.getElementById('wv-out').innerHTML =
+      `<strong class="${eff>=85?'g':'w'}">Waves Needed: ${waves} &middot; Hardware Core Efficiency: ${eff.toFixed(1)}%</strong><br>`+
+      `<span class="small">${tiles%cores===0?'Perfect full waves!':'Tail wave uses '+(tiles%cores)+' / '+cores+' cores ('+(cores-(tiles%cores))+' cores idle at wave end). Consider Split-K.'}</span><br><br>`+
+      `<strong class="k">Golden-Ratio K-Walk Start Fractions (tiles 0..5):</strong><br><code>[${offsets.join(', ')}]</code>`;
+  }
+  ['wv-cores','wv-tiles'].forEach(id=>document.getElementById(id).addEventListener('input', updateWave));
+  updateWave();
+
+  function initMicroQuizzes(deckKey){
+    let qStore = {};
+    try{ qStore = JSON.parse(localStorage.getItem('splash-quiz-v1') || '{}'); }catch{}
+    const saved = qStore[deckKey] || {};
+    document.querySelectorAll('.micro-quiz[data-quiz]').forEach(box=>{
+      const qid = box.dataset.quiz, fb = box.querySelector('.mq-fb'), btns = [...box.querySelectorAll('.mq-btn')];
+      if(saved[qid]){
+        const okBtn = btns.find(b=>b.dataset.correct==='1');
+        if(okBtn){ okBtn.classList.add('ok'); fb.innerHTML = `<span class="g"><b>Mastered:</b> ${okBtn.dataset.why}</span>`; }
+      }
+      box.addEventListener('click', e=>{
+        const btn = e.target.closest('.mq-btn'); if(!btn) return;
+        btns.forEach(b=>b.classList.remove('ok','bad'));
+        const right = btn.dataset.correct === '1';
+        btn.classList.add(right ? 'ok' : 'bad');
+        fb.innerHTML = `<span class="${right?'g':'w'}">${btn.dataset.why}</span>`;
+        if(right){
+          try{
+            const cur = JSON.parse(localStorage.getItem('splash-quiz-v1') || '{}');
+            cur[deckKey] = cur[deckKey] || {}; cur[deckKey][qid] = true;
+            localStorage.setItem('splash-quiz-v1', JSON.stringify(cur));
+          }catch{}
+        }
+      });
+    });
+  }
+  initMicroQuizzes('kernel-optimization-techniques-tutorial.html');
+
+  try{ if(localStorage.getItem('splash-deck-theme')==='light') applyTheme('light'); }catch{}
+  const h = parseInt(location.hash.slice(1),10); show(Number.isNaN(h)?0:h-1);
+  addEventListener('hashchange', ()=>{ const nh = parseInt(location.hash.slice(1),10); if(!Number.isNaN(nh) && nh-1!==current) show(nh-1); });
+  addEventListener('storage', e=>{ if(e.key==='splash-deck-theme') applyTheme(e.newValue==='light'?'light':'dark'); });
+})();
+</script>
+</body>
+</html>

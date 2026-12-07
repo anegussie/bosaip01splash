@@ -21,7 +21,7 @@ These documents run from using Splash to working on it:
 - [Qwen4 launcher option 27](qwen4-option27.md): setup on a 16 GiB Mac, the
   expert and KV memory split, Pi and OpenCode defaults, and performance logs.
 - [All-in-One Course Reader](slides/all.html) &amp; [Interactive Tutorials Hub](slides/index.html):
-  open **every deck (10 decks, 160 slides), interactive lab, and `docs/*.md` guide from a single page** (`slides/all.html`), or browse the Hub (`slides/index.html`) with a complete 160-slide sitemap, aggregate Course Mastery &amp; Continue bar, searchable 40-term engineering glossary, automatic slide &amp; micro-quiz progress tracking, interactive 9-hop **Trace One Prompt** call stack, 6 role-based playlists, uniform `Hide Code (C)` + `?` shortcuts + print-to-PDF support, and an offline verifier (`python3 docs/slides/check_slides.py --update-index`):
+  open **every deck (11 decks, 172 slides), interactive lab, and `docs/*.md` guide from a single page** (`slides/all.html`), or browse the Hub (`slides/index.html`) with a complete 172-slide sitemap, aggregate Course Mastery &amp; Continue bar, searchable 44-term engineering glossary, automatic slide &amp; micro-quiz progress tracking, interactive 9-hop **Trace One Prompt** call stack, 6 role-based playlists, uniform `Hide Code (C)` + `?` shortcuts + print-to-PDF support, and an offline verifier (`python3 docs/slides/check_slides.py --update-index`):
   - [Math Behind Splash: SWE Primer, Proofs &amp; Eq &harr; Code](slides/math-foundations-tutorial.html):
     16-slide math-first starting point for software engineers: symbol-to-array
     primer, Qwen4 tensor-shape ledger, per-topic systems analogies &amp; failure modes,
@@ -72,6 +72,12 @@ These documents run from using Splash to working on it:
     `MessageGate`, Qwen4 PLE 3-gram convs, 5 attention variants (GDN, GQA, QSA,
     NoPE+Sinks, `RelativeAttention`), 3 compiled MoE routings, `LogitFinish`
     softcaps, and 2 interactive labs.
+  - [Common GPU Kernel Optimization Techniques](slides/kernel-optimization-techniques-tutorial.html):
+    12-slide field guide to the 12 core GPU kernel optimizations with a CUDA/Triton
+    &harr; Metal Rosetta Stone, SoA plane splitting, epilogue fusion, double
+    buffering (including the -27% loop-duplication counter-example), `sgmatrix.h`
+    register promotion, `+1` SRAM bank padding, `simd_shuffle_xor`, INT8 2&times;
+    factoring, golden-ratio swizzle, and 2 interactive labs.
 
 Building from source needs Apple Silicon with macOS 26.4+, Xcode 26 or newer,
 Python 3.12–3.14, and a Metal 4 compiler with `uint4b_format` tensor support.
