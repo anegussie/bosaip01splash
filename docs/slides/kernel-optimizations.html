@@ -251,13 +251,16 @@
   @media (prefers-reduced-motion:reduce){
     *{transition:none!important;animation:none!important;scroll-behavior:auto!important}
   }
+  body.math-only .pre-wrap,body.math-only pre{display:none}
   @media print{
-    :root{--bg:#fff;--surface:#f8f9fb;--panel:#f1f3f5;--ink:#111;--dim:#444;--acc:#0969da;--acc2:#1a7f37;--warn:#9a6700;--pink:#bf3989;--code:#222;--line:#ccc}
-    .topbar,.navfoot,.bar,.copy-btn{display:none!important}
-    .deck{padding:0}
-    .slide{display:flex!important;height:auto;overflow:visible;break-after:page;border:none}
+    :root,html[data-theme="light"]{--bg:#fff;--surface:#ffffff;--panel:#f6f8fa;--ink:#1f2328;--dim:#57606a;--acc:#0969da;--acc2:#1a7f37;--warn:#9a6700;--pink:#bf3989;--code:#24292f;--line:#d0d7de}
+    html,body{height:auto!important;overflow:visible!important;background:#fff!important;color:#1f2328!important}
+    .topbar,.navfoot,.bar,.copy-btn,dialog,#keys-popover{display:none!important}
+    .deck{height:auto!important;padding:0!important;max-width:none!important}
+    .slide{display:flex!important;height:auto!important;overflow:visible!important;page-break-after:always;break-after:page;padding:18px 14px!important;border:0!important}
+    pre{white-space:pre-wrap;word-break:break-word}
     svg rect[fill="#0d1117"],svg rect[fill="#161b22"]{fill:#fff}
-    svg text[fill="#e6edf3"],svg text[fill="#c9d1d9"]{fill:#111}
+    svg text[fill="#e6edf3"],svg text[fill="#c9d1d9"]{fill:#1f2328}
   }
 </style>
 </head>
@@ -270,6 +273,7 @@
   <div class="top-actions">
     <a class="btn" href="index.html">&larr; Hub</a>
     <button type="button" class="btn" id="toc-btn">Contents <kbd>T</kbd></button>
+    <button type="button" class="btn" id="code-btn" aria-pressed="false">Hide Code <kbd>C</kbd></button>
     <button type="button" class="btn" id="mode-btn" aria-pressed="false">Reading Mode <kbd>M</kbd></button>
     <button type="button" class="btn" id="theme-btn" aria-pressed="false">Light <kbd>L</kbd></button>
     <button type="button" class="btn" popovertarget="keys-popover">Keys <kbd>?</kbd></button>
@@ -282,6 +286,7 @@
     <li><kbd>&rarr;</kbd> / <kbd>&darr;</kbd> / <kbd>Space</kbd> Next slide</li>
     <li><kbd>&larr;</kbd> / <kbd>&uarr;</kbd> Previous slide</li>
     <li><kbd>T</kbd> / <kbd>/</kbd> Open searchable Contents</li>
+    <li><kbd>C</kbd> Toggle Hide / Show Code blocks</li>
     <li><kbd>M</kbd> Toggle Tutorial Reading Mode (scroll all)</li>
     <li><kbd>L</kbd> Toggle Light / Dark theme</li>
     <li><kbd>Home</kbd> / <kbd>End</kbd> First / Last slide</li>
@@ -4498,6 +4503,7 @@ rg -F '[PERF]' ~/.local/state/llama-server/splash-latest.log | tail -n 10</pre>
   const prevBtn = document.getElementById('prev-btn');
   const nextBtn = document.getElementById('next-btn');
   const tocBtn = document.getElementById('toc-btn');
+  const codeBtn = document.getElementById('code-btn');
   const modeBtn = document.getElementById('mode-btn');
   const themeBtn = document.getElementById('theme-btn');
   const tocDialog = document.getElementById('toc-dialog');
@@ -4625,8 +4631,15 @@ rg -F '[PERF]' ~/.local/state/llama-server/splash-latest.log | tail -n 10</pre>
     }
   }
 
+  function toggleMathOnly() {
+    const on = document.body.classList.toggle('math-only');
+    codeBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    codeBtn.innerHTML = on ? 'Show Code <kbd>C</kbd>' : 'Hide Code <kbd>C</kbd>';
+  }
+
   prevBtn.addEventListener('click', () => show(current - 1, true));
   nextBtn.addEventListener('click', () => show(current + 1, true));
+  codeBtn.addEventListener('click', toggleMathOnly);
   modeBtn.addEventListener('click', toggleReadingMode);
   tocBtn.addEventListener('click', () => {
     renderToc(tocFilter.value);
@@ -4700,6 +4713,9 @@ rg -F '[PERF]' ~/.local/state/llama-server/splash-latest.log | tail -n 10</pre>
       renderToc(tocFilter.value);
       tocDialog.showModal();
       tocFilter.focus();
+    } else if (e.key === 'c' || e.key === 'C') {
+      e.preventDefault();
+      toggleMathOnly();
     } else if (e.key === 'm' || e.key === 'M') {
       e.preventDefault();
       toggleReadingMode();

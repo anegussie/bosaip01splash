@@ -21,8 +21,10 @@ These documents run from using Splash to working on it:
 - [Qwen4 launcher option 27](qwen4-option27.md): setup on a 16 GiB Mac, the
   expert and KV memory split, Pi and OpenCode defaults, and performance logs.
 - [Interactive Tutorials Hub](slides/index.html): math-first self-contained
-  browser course with cross-deck search across all 108 slides and automatic
-  resume progress tracking:
+  browser course with cross-deck search across all 108 slides, automatic
+  resume progress tracking, interactive **Trace One Prompt** request call stack,
+  role-based playlists, uniform `Hide Code (C)` + print-to-PDF support, and an
+  offline verifier (`python3 docs/slides/check_slides.py`):
   - [Math Behind Splash: SWE Primer, Proofs &amp; Eq &harr; Code](slides/math-foundations-tutorial.html):
     16-slide math-first starting point for software engineers: symbol-to-array
     primer, Qwen4 tensor-shape ledger, per-topic systems analogies &amp; failure modes,

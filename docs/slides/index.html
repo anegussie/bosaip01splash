@@ -66,9 +66,31 @@
   .prog-fill{height:100%;background:linear-gradient(90deg,var(--acc),var(--acc2));width:0;transition:width .2s}
   .card-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
   .btn.resume{border-color:rgba(63,185,80,.45);color:var(--acc2)}
+  .trace-box,.playlists-box{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px 22px;margin:0 0 24px}
+  .trace-box h2,.playlists-box h2{margin:0 0 8px;font-size:20px;color:var(--acc)}
+  .trace-steps{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 12px}
+  .trace-btn{appearance:none;background:var(--panel);color:var(--code);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:12.5px;font-weight:550;cursor:pointer}
+  .trace-btn:hover{border-color:var(--acc);color:var(--acc)}
+  .trace-btn.active{background:rgba(88,166,255,.16);border-color:var(--acc);color:var(--acc)}
+  .trace-detail{background:var(--bg);border:1px solid var(--line);border-left:4px solid var(--acc);border-radius:10px;padding:12px 16px;font-size:14px}
+  .trace-paths{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+  .trace-chip{font-family:"SF Mono",Menlo,monospace;font-size:11.5px;padding:2px 8px;border-radius:6px;background:rgba(88,166,255,.10);border:1px solid rgba(88,166,255,.30);color:var(--acc)}
+  .tracks-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:10px}
+  .track-card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+  .track-card h3{margin:0 0 4px;font-size:15.5px;color:var(--ink)}
+  .track-meta{font-size:12px;color:var(--acc2);font-weight:600;margin-bottom:6px;display:block}
+  .track-stops{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .stop-link{text-decoration:none;background:var(--bg);color:var(--code);border:1px solid var(--line);border-radius:6px;padding:3px 8px;font-size:12px}
+  .stop-link:hover{border-color:var(--acc);color:var(--acc)}
   footer{border-top:1px solid var(--line);padding:18px 24px;text-align:center;color:var(--dim);font-size:13px}
-  @media (max-width:920px){.grid,.search-results{grid-template-columns:1fr}}
+  @media (max-width:920px){.grid,.search-results,.tracks-grid{grid-template-columns:1fr}}
   @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+  @media print{
+    :root,html[data-theme="light"]{--bg:#ffffff;--surface:#ffffff;--panel:#f6f8fa;--ink:#1f2328;--dim:#57606a;--acc:#0969da;--acc2:#1a7f37;--warn:#9a6700;--pink:#bf3989;--code:#24292f;--line:#d0d7de}
+    html,body{background:#fff!important;color:#1f2328!important}
+    .topbar,.hub-search-wrap,#reset-prog-btn{display:none!important}
+    .card,.trace-box,.playlists-box,.order-box{break-inside:avoid}
+  }
 </style>
 </head>
 <body>
@@ -190,6 +212,67 @@
     </article>
   </section>
 
+  <section class="trace-box" aria-label="Trace one prompt end-to-end">
+    <h2>Trace One Prompt End-to-End (HTTP &rarr; Metal &rarr; Token)</h2>
+    <p style="margin:0;color:var(--code);font-size:14.5px">Click any hop along a real inference request to see its C++ files, class contracts, owned buffers, and jump straight into the matching slide.</p>
+    <div class="trace-steps" id="trace-steps" role="tablist" aria-label="Request execution hops"></div>
+    <div class="trace-detail" id="trace-detail"></div>
+  </section>
+
+  <section class="playlists-box" aria-label="Role-based onboarding playlists">
+    <h2>Role-Based Onboarding Playlists</h2>
+    <p style="margin:0;color:var(--code);font-size:14.5px">Pick the track closest to your next engineering task for a focused ~20&ndash;30 min deep dive across the 108 slides:</p>
+    <div class="tracks-grid">
+      <div class="track-card">
+        <span class="track-meta">Track A &middot; ~25 min &middot; Pure Math &amp; Intuitions First</span>
+        <h3>Software Engineer New to ML Kernels</h3>
+        <div class="track-stops">
+          <a class="stop-link" href="math-foundations-tutorial.html#2">Math #02 Primer</a>
+          <a class="stop-link" href="math-foundations-tutorial.html#3">Math #03 Shapes</a>
+          <a class="stop-link" href="math-foundations-tutorial.html#5">Math #05 GDN</a>
+          <a class="stop-link" href="math-foundations-tutorial.html#12">Math #12 2&times;2 Lab</a>
+          <a class="stop-link" href="math-foundations-tutorial.html#13">Math #13 Eq&harr;Code</a>
+        </div>
+      </div>
+      <div class="track-card">
+        <span class="track-meta">Track B &middot; ~30 min &middot; GPU &amp; ABI Authoring</span>
+        <h3>Metal Kernel Engineer</h3>
+        <div class="track-stops">
+          <a class="stop-link" href="metal-kernel-workshop.html#3">Workshop #03 ABI</a>
+          <a class="stop-link" href="metal-kernel-workshop.html#4">Workshop #04 RMSNorm</a>
+          <a class="stop-link" href="metal-kernel-workshop.html#5">Workshop #05 GDN</a>
+          <a class="stop-link" href="metal-kernel-workshop.html#11">Workshop #11 32-Lane SIMD</a>
+          <a class="stop-link" href="metal-kernel-workshop.html#12">Workshop #12 Bug Hunt</a>
+          <a class="stop-link" href="kernel-optimizations.html#40">Master #40 GDN Diff</a>
+        </div>
+      </div>
+      <div class="track-card">
+        <span class="track-meta">Track C &middot; ~20 min &middot; Bits &amp; Roofline Limits</span>
+        <h3>Quantization &amp; Bandwidth Specialist</h3>
+        <div class="track-stops">
+          <a class="stop-link" href="math-foundations-tutorial.html#4">Math #04 Roofline</a>
+          <a class="stop-link" href="math-foundations-tutorial.html#8">Math #08 SQNR/Affine</a>
+          <a class="stop-link" href="quantization-and-roofline-tutorial.html#3">Quant #03 6 Kinds</a>
+          <a class="stop-link" href="quantization-and-roofline-tutorial.html#4">Quant #04 IQ3_XXS</a>
+          <a class="stop-link" href="quantization-and-roofline-tutorial.html#8">Quant #08 Bit Lab</a>
+          <a class="stop-link" href="quantization-and-roofline-tutorial.html#9">Quant #09 Roofline</a>
+        </div>
+      </div>
+      <div class="track-card">
+        <span class="track-meta">Track D &middot; ~25 min &middot; Production &amp; Memory Pressure</span>
+        <h3>16 GB Memory &amp; Perf Debugger</h3>
+        <div class="track-stops">
+          <a class="stop-link" href="kernel-optimizations.html#7">Master #07 9 GiB Map</a>
+          <a class="stop-link" href="speculative-and-memory-tutorial.html#9">Spec #09 Governor</a>
+          <a class="stop-link" href="speculative-and-memory-tutorial.html#10">Spec #10 InService</a>
+          <a class="stop-link" href="speculative-and-memory-tutorial.html#11">Spec #11 ARC scan_</a>
+          <a class="stop-link" href="speculative-and-memory-tutorial.html#13">Spec #13 ARC Lab</a>
+          <a class="stop-link" href="kernel-optimizations.html#47">Master #47 capture_cuts</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <section class="order-box">
     <h2>Recommended Math-First Reading Order (100% Offline / <code>file://</code> Safe)</h2>
     <ol>
@@ -295,6 +378,27 @@
   addEventListener('focus', renderProgress);
   addEventListener('storage', renderProgress);
   renderProgress();
+
+  // Trace One Prompt End-to-End (HTTP -> Metal -> Token)
+  const traceHops = [
+    { label:'1. API & Protocol', files:['runtime/main.mm','runtime/engine/Protocol.hpp'], sig:'FrameType / FailureClass (SSE / Native Frame)', summary:'Parses chat/completions prompt, tokenizes input IDs, opens token stream, and checks persistent prefix cache hit before queuing a prefill/decode request.', links:[['Master #04 Stack','kernel-optimizations.html#4'],['Master #05 Turn Flow','kernel-optimizations.html#5']] },
+    { label:'2. Scheduler & Engine', files:['runtime/engine/Scheduler.hpp','runtime/engine/Engine.hpp','runtime/engine/Engine.cpp'], sig:'Scheduler (Phase, RequestSpec, PrefillAdmission, LaneShape)', summary:'Splits prompts into <=2,048-row prefill chunks (up to 4 chunks per group for MoE streaming reuse), arbitrates prefill vs decode cadence, and assigns verify lane slots.', links:[['Master #05 Turn Flow','kernel-optimizations.html#5'],['Master #47 capture_cuts','kernel-optimizations.html#47']] },
+    { label:'3. MemoryGovernor & ARC', files:['runtime/engine/MemoryGovernor.hpp','runtime/engine/EngineMemory.cpp','runtime/model/SlotRecycler.cpp'], sig:'HostMemory, ClaimClass::InService vs Optional, SlotRecycler::scan_', summary:'Reads macOS vm_pressure + free/compressed pages, enforces 9 GiB cap on 16 GB Macs, marks KV/decode state InService vs optional caches, and shields ARC decode experts from prefill scans.', links:[['Spec #09 Governor','speculative-and-memory-tutorial.html#9'],['Spec #11 ARC scan_','speculative-and-memory-tutorial.html#11']] },
+    { label:'4. Qwen4ExpTarget', files:['runtime/model/Qwen4ExpTarget.hpp','runtime/model/Qwen4Exp.hpp','runtime/model/Qwen4Steps.cpp'], sig:'Qwen4ExpTarget::addPrefill(), prepareVerifyLane(), addStateFold()', summary:'Orchestrates the 40 hybrid layers (hyper-connection RMSNorm, GDN linear recurrence or QSA sparse attention, routed+shared MoE) and folds accepted draft tree states onto KV/GDN pages.', links:[['Master #06 Qwen4 Layer','kernel-optimizations.html#6'],['Master #45 Decode Fold','kernel-optimizations.html#45']] },
+    { label:'5. C++ Operators (ops/)', files:['runtime/ops/HyperConnection.hpp','runtime/ops/GDN.hpp','runtime/ops/PagedAttention.hpp','runtime/ops/MoE.hpp'], sig:'HyperConnection::addNorm / GDN::addPrefill / PagedAttention::addAttention / MoE::addRouting', summary:'Validates tensor buffer byte extents with requireBytes(...), selects calibrated tile shapes via KernelSelection, and translates math operators into GPU command packets.', links:[['Math #03 Shapes','math-foundations-tutorial.html#3'],['Workshop #06 CommandGraph','metal-kernel-workshop.html#6']] },
+    { label:'6. CommandGraph', files:['runtime/metal/CommandGraph.hpp'], sig:'CommandGraph::add(PipelineName, BufferList, const Params&, groups, threads)', summary:'Records ordered kernel dispatches, buffer bindings [0..n-1], constant-buffer ABI parameter structs (verified via static_assert sizeof), and mid-command host event steps.', links:[['Master #20 Dispatch Econ','kernel-optimizations.html#20'],['Master #31 Host Steps','kernel-optimizations.html#31']] },
+    { label:'7. MetalBackend', files:['runtime/metal/MetalBackend.hpp','runtime/metal/MetalBackend.mm','runtime/engine/Bootstrap.mm'], sig:'MetalBuffer (BufferStorage::Shared/Private), CommandTicket, requireWarmup()', summary:'Binds pre-compiled Metal 4 compute pipelines (warmed at server startup to avoid JIT stalls) and encodes unified zero-copy GPU + optional ANE command buffers.', links:[['Master #16 Warmup','kernel-optimizations.html#16'],['Workshop #07 Golden','metal-kernel-workshop.html#7']] },
+    { label:'8. Metal Kernels & Sampler', files:['runtime/metal/kernels/prefill/gdn.metal','runtime/metal/kernels/shared/moe.metal','runtime/metal/kernels/decode/sampling.metal'], sig:'prefill_gdn_scan_vh32 / moe_combine / draft_select_edges_q80', summary:'Executes fused dequantization + SIMD register/TGM kernels on Apple GPU cores, scores DFlash2 tree candidates via lossless rejection sampling, and emits verified tokens back to HTTP.', links:[['Math #13 Eq<->Code','math-foundations-tutorial.html#13'],['Workshop #11 32-Lane SIMD','metal-kernel-workshop.html#11']] }
+  ];
+  const traceStepsEl = document.getElementById('trace-steps'), traceDetailEl = document.getElementById('trace-detail');
+  let activeHop = 0;
+  function renderTrace(){
+    traceStepsEl.innerHTML = traceHops.map((h,i)=>`<button type="button" class="trace-btn${i===activeHop?' active':''}" data-hop="${i}">${h.label}</button>`).join('');
+    const h = traceHops[activeHop];
+    traceDetailEl.innerHTML = `<div style="font-weight:650;color:var(--ink);margin-bottom:4px">${h.label} &mdash; <code>${h.sig}</code></div><div class="trace-paths">${h.files.map(f=>`<span class="trace-chip">${f}</span>`).join('')}</div><p style="margin:6px 0 10px;color:var(--code)">${h.summary}</p><div style="display:flex;flex-wrap:wrap;gap:8px">${h.links.map(([lbl,href])=>`<a class="stop-link" href="${href}">${lbl} &rarr;</a>`).join('')}</div>`;
+  }
+  traceStepsEl.addEventListener('click', e=>{ const b = e.target.closest('[data-hop]'); if(b){ activeHop = parseInt(b.dataset.hop,10); renderTrace(); } });
+  renderTrace();
 })();
 </script>
 </body>

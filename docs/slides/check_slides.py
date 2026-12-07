@@ -1,0 +1,147 @@
+#!/usr/bin/env python3
+"""Verify Splash interactive HTML slide decks (syntax, DOM balance, search index, disk paths)."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+from collections import Counter
+from html.parser import HTMLParser
+from pathlib import Path
+
+EXPECTED_SLIDES: dict[str, int] = {
+    "index.html": 0,
+    "math-foundations-tutorial.html": 16,
+    "kernel-optimizations.html": 54,
+    "metal-kernel-workshop.html": 14,
+    "quantization-and-roofline-tutorial.html": 10,
+    "speculative-and-memory-tutorial.html": 14,
+}
+
+
+class SlideAuditParser(HTMLParser):
+    """Track HTML structural invariants and interactive jump attributes."""
+
+    VOID_TAGS = {"meta", "link", "input", "br", "hr", "img"}
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.stack: list[str] = []
+        self.unmatched: list[tuple[str, list[str]]] = []
+        self.ids: Counter[str] = Counter()
+        self.h1_count = 0
+        self.has_viewport = False
+        self.slide_count = 0
+        self.jumps: list[int] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        attr_map = dict(attrs)
+        if tag == "h1":
+            self.h1_count += 1
+        if tag == "meta" and attr_map.get("name") == "viewport":
+            self.has_viewport = True
+        if "id" in attr_map and attr_map["id"] is not None:
+            self.ids[attr_map["id"]] += 1
+        classes = (attr_map.get("class") or "").split()
+        if tag == "section" and "slide" in classes:
+            self.slide_count += 1
+        if "data-jump" in attr_map and attr_map["data-jump"] is not None:
+            self.jumps.append(int(attr_map["data-jump"]))
+        if tag not in self.VOID_TAGS:
+            self.stack.append(tag)
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag in self.VOID_TAGS:
+            return
+        if self.stack and self.stack[-1] == tag:
+            self.stack.pop()
+        else:
+            self.unmatched.append((tag, self.stack[-3:]))
+
+
+def check_js_blocks(raw: str, filename: str, node_bin: str | None) -> str:
+    """Syntax-check all inline <script> blocks with Node if available."""
+    if not node_bin:
+        return "SKIP(no node)"
+    scripts = re.findall(r"<script>(.*?)</script>", raw, flags=re.S)
+    for idx, src in enumerate(scripts):
+        with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False) as tf:
+            tf.write(src)
+            temp_path = tf.name
+        try:
+            proc = subprocess.run([node_bin, "--check", temp_path], capture_output=True, text=True)
+            if proc.returncode != 0:
+                raise AssertionError(f"{filename} script #{idx} JS error:\n{proc.stderr}")
+        finally:
+            os.unlink(temp_path)
+    return "OK"
+
+
+def main() -> int:
+    slides_dir = Path(__file__).resolve().parent
+    default_repo = Path("/Users/mymac/splash/qwen4-option27")
+    if not default_repo.exists():
+        default_repo = slides_dir.parent.parent
+
+    parser = argparse.ArgumentParser(description="Verify Splash interactive tutorial HTML decks.")
+    parser.add_argument("--repo", type=Path, default=default_repo, help="Source repo root for verifying file paths.")
+    args = parser.parse_args()
+
+    node_bin = shutil.which("node")
+    all_paths: set[str] = set()
+
+    for filename, expected_count in EXPECTED_SLIDES.items():
+        path = slides_dir / filename
+        if not path.is_file():
+            raise SystemExit(f"Missing expected tutorial file: {path}")
+        raw = path.read_text(encoding="utf-8")
+        js_status = check_js_blocks(raw, filename, node_bin)
+
+        audit = SlideAuditParser()
+        audit.feed(re.sub(r"<script>.*?</script>", "<script></script>", raw, flags=re.S))
+
+        dups = {k: v for k, v in audit.ids.items() if v > 1}
+        bad_jumps = [j for j in audit.jumps if j < 0 or (audit.slide_count and j >= audit.slide_count)]
+        if audit.slide_count != expected_count:
+            raise AssertionError(f"{filename}: slide count {audit.slide_count} != {expected_count}")
+        if audit.h1_count != 1 or not audit.has_viewport or dups or audit.unmatched or audit.stack or bad_jumps:
+            raise AssertionError(
+                f"{filename} failed HTML checks: h1={audit.h1_count}, viewport={audit.has_viewport}, "
+                f"dups={dups}, unmatched={audit.unmatched}, unclosed={audit.stack}, bad_jumps={bad_jumps}"
+            )
+
+        for match in re.findall(r"(?:runtime|dev/tests/engine)/[A-Za-z0-9_./+-]+", raw):
+            all_paths.add(match.rstrip(".,;:)'\""))
+
+        print(f"{filename}: js={js_status} slides={audit.slide_count} h1={audit.h1_count} dups={{}} unmatched=[]")
+
+    # Verify Hub SEARCH_INDEX matches exact total slide count across decks
+    hub_raw = (slides_dir / "index.html").read_text(encoding="utf-8")
+    search_match = re.search(r"const SEARCH_INDEX = (\[.*?\]);", hub_raw)
+    if not search_match:
+        raise AssertionError("index.html is missing const SEARCH_INDEX")
+    search_index = json.loads(search_match.group(1))
+    expected_total = sum(EXPECTED_SLIDES.values())
+    if len(search_index) != expected_total:
+        raise AssertionError(f"SEARCH_INDEX count {len(search_index)} != {expected_total}")
+    for fn, _lbl, slide_num, _title, _kw in search_index:
+        if fn not in EXPECTED_SLIDES or not (1 <= slide_num <= EXPECTED_SLIDES[fn]):
+            raise AssertionError(f"Invalid SEARCH_INDEX target: {fn}#{slide_num}")
+    print(f"SEARCH_INDEX: {len(search_index)}/{expected_total} slide entries verified")
+
+    # Verify referenced codebase paths exist on disk when checked against full repo root
+    missing = sorted(rel for rel in all_paths if not (args.repo / rel).exists())
+    if missing:
+        raise AssertionError(f"Missing paths under {args.repo}: {missing}")
+    print(f"Repo paths verified ({args.repo}): {len(all_paths)} unique paths, missing=[]")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

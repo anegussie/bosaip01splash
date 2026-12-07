@@ -130,6 +130,15 @@
   .bar{position:fixed;bottom:0;left:0;height:3px;background:var(--acc);transition:width .2s;z-index:25}
   @media (max-width:900px){.slide{padding:20px 18px 82px}.cols,.pair,.arc-lanes{flex-direction:column;grid-template-columns:1fr}.roadmap,.metric-row{grid-template-columns:1fr}.brand-title{display:none}}
   @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+  body.math-only .pre-wrap,body.math-only pre{display:none}
+  @media print{
+    :root,html[data-theme="light"]{--bg:#ffffff;--surface:#ffffff;--panel:#f6f8fa;--ink:#1f2328;--dim:#57606a;--acc:#0969da;--acc2:#1a7f37;--warn:#9a6700;--pink:#bf3989;--code:#24292f;--line:#d0d7de}
+    html,body{height:auto!important;overflow:visible!important;background:#fff!important;color:#1f2328!important}
+    .topbar,.navfoot,.bar,.copy-btn,dialog{display:none!important}
+    .deck{height:auto!important;padding:0!important;max-width:none!important}
+    .slide{display:flex!important;height:auto!important;overflow:visible!important;page-break-after:always;break-after:page;padding:18px 14px!important;border:0!important}
+    pre{white-space:pre-wrap;word-break:break-word}
+  }
 </style>
 </head>
 <body>
@@ -141,6 +150,7 @@
   <div class="top-actions">
     <a class="btn" href="index.html">&larr; Hub</a>
     <button type="button" class="btn" id="toc-btn">Contents <kbd>T</kbd></button>
+    <button type="button" class="btn" id="code-btn" aria-pressed="false">Hide Code <kbd>C</kbd></button>
     <button type="button" class="btn" id="mode-btn" aria-pressed="false">Reading Mode <kbd>M</kbd></button>
     <button type="button" class="btn" id="theme-btn" aria-pressed="false">Light <kbd>L</kbd></button>
   </div>
@@ -437,7 +447,7 @@ uint32_t SlotRecycler::replace(uint64_t load, bool frequentGhost, bool chunk) {
   const slides = [...document.querySelectorAll('.slide')];
   const tot = document.getElementById('tot'), num = document.getElementById('num'), bar = document.getElementById('bar');
   const prevBtn = document.getElementById('prev-btn'), nextBtn = document.getElementById('next-btn');
-  const tocBtn = document.getElementById('toc-btn'), modeBtn = document.getElementById('mode-btn'), themeBtn = document.getElementById('theme-btn');
+  const tocBtn = document.getElementById('toc-btn'), codeBtn = document.getElementById('code-btn'), modeBtn = document.getElementById('mode-btn'), themeBtn = document.getElementById('theme-btn');
   const tocDialog = document.getElementById('toc-dialog'), tocList = document.getElementById('toc-list'), tocFilter = document.getElementById('toc-filter');
   const pill = document.getElementById('chapter-pill'), liveStatus = document.getElementById('live-status');
   const chapters = [[0,'Part A · DFlash2 Speculative Tree'],[7,'Part B · MemoryGovernor, ARC & SSD Cache']];
@@ -493,8 +503,15 @@ uint32_t SlotRecycler::replace(uint64_t load, bool frequentGhost, bool chunk) {
     if(on) slides[current].scrollIntoView({behavior:'auto',block:'start'});
   }
 
+  function toggleMathOnly(){
+    const on = document.body.classList.toggle('math-only');
+    codeBtn.setAttribute('aria-pressed', on?'true':'false');
+    codeBtn.innerHTML = on ? 'Show Code <kbd>C</kbd>' : 'Hide Code <kbd>C</kbd>';
+  }
+
   prevBtn.addEventListener('click', ()=>show(current-1,true));
   nextBtn.addEventListener('click', ()=>show(current+1,true));
+  codeBtn.addEventListener('click', toggleMathOnly);
   modeBtn.addEventListener('click', toggleMode);
   themeBtn.addEventListener('click', toggleTheme);
   tocBtn.addEventListener('click', ()=>{ renderToc(tocFilter.value); tocDialog.showModal(); tocFilter.focus(); });
@@ -506,6 +523,7 @@ uint32_t SlotRecycler::replace(uint64_t load, bool frequentGhost, bool chunk) {
     if(['ArrowRight','ArrowDown','PageDown',' '].includes(e.key)){ e.preventDefault(); show(current+1,true); }
     else if(['ArrowLeft','ArrowUp','PageUp'].includes(e.key)){ e.preventDefault(); show(current-1,true); }
     else if(e.key==='t'||e.key==='T'||e.key==='/'){ e.preventDefault(); renderToc(tocFilter.value); tocDialog.showModal(); tocFilter.focus(); }
+    else if(e.key==='c'||e.key==='C'){ e.preventDefault(); toggleMathOnly(); }
     else if(e.key==='m'||e.key==='M'){ e.preventDefault(); toggleMode(); }
     else if(e.key==='l'||e.key==='L'){ e.preventDefault(); toggleTheme(); }
   });
