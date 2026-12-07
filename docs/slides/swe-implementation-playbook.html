@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Splash Step 09 - Software Engineer's Implementation Playbook</title>
+<style>
+  :root{
+    --bg:#0d1117; --surface:#0f141c; --panel:#161b22; --ink:#e6edf3; --dim:#8b949e;
+    --acc:#58a6ff; --acc2:#3fb950; --warn:#d29922; --pink:#f778ba; --code:#c9d1d9;
+    --line:#30363d;
+  }
+  html[data-theme="light"]{
+    --bg:#ffffff; --surface:#f6f8fa; --panel:#eaeef2; --ink:#1f2328; --dim:#57606a;
+    --acc:#0969da; --acc2:#1a7f37; --warn:#9a6700; --pink:#bf3989; --code:#24292f;
+    --line:#d0d7de;
+  }
+  *{box-sizing:border-box}
+  .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);overflow:hidden;
+    font:16px/1.5 -apple-system,"SF Pro Text","Segoe UI",Helvetica,Arial,sans-serif}
+
+  .topbar{
+    position:fixed;top:0;left:0;right:0;z-index:20;height:48px;
+    background:rgba(13,17,23,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);
+    display:flex;align-items:center;justify-content:space-between;padding:0 16px;gap:12px;
+  }
+  html[data-theme="light"] .topbar{background:rgba(255,255,255,.94)}
+  html[data-theme="light"] .navfoot{background:rgba(255,255,255,.95)}
+  html[data-theme="light"] .copy-btn{background:rgba(255,255,255,.92)}
+  .brand{display:flex;align-items:center;gap:10px;min-width:0}
+  .brand-title{font-size:14px;font-weight:650;white-space:nowrap}
+  .pill{display:inline-flex;align-items:center;background:var(--panel);border:1px solid var(--line);
+    border-radius:999px;padding:2px 10px;font-size:12px;color:var(--acc);white-space:nowrap}
+  .top-actions{display:flex;align-items:center;gap:6px}
+  .btn{
+    appearance:none;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;
+    padding:5px 10px;font-size:12.5px;font-weight:550;cursor:pointer;display:inline-flex;align-items:center;gap:5px;text-decoration:none
+  }
+  .btn:hover{border-color:var(--acc);color:var(--acc)}
+  .btn:focus-visible,a:focus-visible,button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+  .btn[aria-pressed="true"]{background:rgba(88,166,255,.16);border-color:var(--acc);color:var(--acc)}
+  .btn:disabled{opacity:.38;cursor:default}
+  kbd{background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:1px 5px;font:11px/1.2 "SF Mono",Menlo,monospace;color:var(--dim)}
+
+  .deck{width:100vw;height:100vh}
+  .slide{display:none;width:100%;height:100%;padding:64px 56px 76px;flex-direction:column;justify-content:flex-start;overflow:auto}
+  .slide.on{display:flex}
+  body.reading-mode{height:auto;overflow:auto}
+  body.reading-mode .deck{height:auto;max-width:1120px;margin:0 auto;padding:64px 20px 88px}
+  body.reading-mode .slide{display:flex;height:auto;overflow:visible;background:var(--surface);border:1px solid var(--line);
+    border-radius:14px;padding:32px 38px;margin-bottom:28px;scroll-margin-top:64px}
+  body.reading-mode .slide::before{content:attr(data-slide-label);align-self:flex-start;margin-bottom:10px;font-size:12px;
+    font-weight:600;color:var(--dim);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:2px 10px}
+
+  h1{font-size:38px;margin:0 0 8px} h2{font-size:28px;margin:0 0 14px;color:var(--acc)} h3{font-size:17.5px;margin:8px 0 5px}
+  p,li{color:var(--code)} ul,ol{margin:6px 0;padding-left:22px} li{margin:4px 0}
+  .sub{color:var(--dim);font-size:17px;margin-bottom:14px}
+  .cols{display:flex;gap:22px;flex:0 0 auto} .col{flex:1;min-width:0}
+  .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:6px 0}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 16px;margin:6px 0}
+  code,pre{font-family:"SF Mono",Menlo,Consolas,monospace;font-size:13px;color:var(--warn)}
+  pre{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:11px 15px;overflow:auto;position:relative;margin:0}
+  .pre-wrap{position:relative;margin:6px 0}
+  .copy-btn{position:absolute;top:8px;right:8px;z-index:2;background:rgba(13,17,23,.85);color:var(--dim);border:1px solid var(--line);
+    border-radius:6px;padding:3px 8px;font-size:11px;cursor:pointer}
+  .copy-btn:hover,.copy-btn.copied{color:var(--acc2);border-color:var(--acc2)}
+  .swe-box{background:rgba(88,166,255,.08);border:1px solid rgba(88,166,255,.32);border-left:4px solid var(--acc);
+    border-radius:8px;padding:9px 15px;margin:6px 0 10px;font-size:13.5px;color:var(--code);line-height:1.5}
+  .swe-box b{color:var(--acc);text-transform:uppercase;letter-spacing:.4px;font-size:11.5px}
+  .math-box{background:rgba(247,120,186,.08);border:1px solid rgba(247,120,186,.32);border-left:4px solid var(--pink);
+    border-radius:8px;padding:9px 15px;margin:4px 0 10px;font-size:13.5px;color:var(--ink);line-height:1.5}
+  .math-box b{color:var(--pink);text-transform:uppercase;letter-spacing:.4px;font-size:11.5px}
+  .src-strip{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:-8px 0 12px}
+  .src-lbl{font-size:11px;text-transform:uppercase;letter-spacing:.4px;color:var(--dim)}
+  .src-path,.src-test,.src-sym{font-family:"SF Mono",Menlo,monospace;font-size:11.5px;border-radius:6px;padding:2px 8px;border:1px solid var(--line)}
+  .src-path{background:rgba(88,166,255,.10);border-color:rgba(88,166,255,.32);color:var(--acc)}
+  .src-test{background:rgba(210,153,34,.10);border-color:rgba(210,153,34,.32);color:var(--warn)}
+  details.contract-box{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--acc);border-radius:10px;padding:9px 14px;margin:8px 0 0;flex-shrink:0}
+  details.contract-box summary{cursor:pointer;font-weight:600;color:var(--acc);font-size:13.5px}
+  details.contract-box[open] summary{margin-bottom:8px}
+  details.contract-box pre{font-size:12px;background:var(--bg)}
+  body.math-only .pre-wrap,body.math-only pre,body.math-only details.contract-box{display:none}
+  table{border-collapse:collapse;width:100%}
+  th,td{border:1px solid var(--line);padding:6px 10px;text-align:left;font-size:13px}
+  th{background:var(--panel);color:var(--acc)}
+  .g{color:var(--acc2)} .w{color:var(--warn)} .k{color:var(--acc)} .p{color:var(--pink)} .d{color:var(--dim)} .mono{font-family:"SF Mono",Menlo,monospace}
+  .small{font-size:13.5px;color:var(--dim)} .center{align-items:center;justify-content:center;text-align:center}
+
+  .roadmap{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;max-width:880px;margin:18px auto 0;text-align:left}
+  .roadmap-item{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px;cursor:pointer;color:var(--ink);text-align:left}
+  .roadmap-item:hover{border-color:var(--acc)}
+  .roadmap-item .rm-k{font-size:11px;text-transform:uppercase;color:var(--acc);display:block}
+  .roadmap-item .rm-t{font-size:14px;font-weight:600;display:block}
+  .roadmap-item .rm-s{font-size:12px;color:var(--dim);display:block}
+
+  .lab-card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin:8px 0}
+  .lab-output{background:var(--bg);border:1px solid var(--line);border-left:4px solid var(--acc2);border-radius:8px;padding:10px 14px;font-size:14px}
+  .metric-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0}
+  .metric-box{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+  .metric-box .ml{display:block;font-size:11px;text-transform:uppercase;color:var(--dim)}
+  .metric-box .mv{display:block;font-size:15.5px;font-weight:700;color:var(--acc2)}
+  .tab-bar{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 10px}
+  .tab-btn{appearance:none;background:var(--bg);color:var(--code);border:1px solid var(--line);border-radius:8px;padding:6px 11px;font-size:12.5px;font-weight:550;cursor:pointer}
+  .tab-btn:hover{border-color:var(--acc);color:var(--acc)}
+  .tab-btn.active{background:rgba(88,166,255,.16);border-color:var(--acc);color:var(--acc)}
+  .svg-box{margin:8px 0 0;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:6px 10px;flex-shrink:0}
+  .svg-box svg{width:100%;height:auto;display:block}
+  .micro-quiz{margin-top:10px;background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--pink);border-radius:10px;padding:10px 14px}
+  .mq-q{font-size:13.5px;font-weight:650;margin-bottom:7px;color:var(--ink)}
+  .mq-opts{display:flex;flex-wrap:wrap;gap:6px}
+  .mq-btn{appearance:none;background:var(--panel);color:var(--code);border:1px solid var(--line);border-radius:8px;padding:6px 11px;font-size:12.5px;font-weight:550;cursor:pointer}
+  .mq-btn:hover{border-color:var(--acc);color:var(--acc)}
+  .mq-btn.ok{border-color:var(--acc2);background:rgba(63,185,80,.16);color:var(--acc2);font-weight:650}
+  .mq-btn.bad{border-color:var(--warn);background:rgba(210,153,34,.16);color:var(--warn)}
+  .mq-fb{margin-top:7px;font-size:12.5px;color:var(--code);min-height:18px}
+
+  dialog.toc-dialog{width:min(700px,94vw);max-height:84vh;padding:0;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink)}
+  dialog.toc-dialog::backdrop{background:rgba(1,4,9,.72);backdrop-filter:blur(4px)}
+  .toc-head{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--line)}
+  .toc-search{padding:10px 18px;border-bottom:1px solid var(--line);background:var(--panel)}
+  .toc-search input{width:100%;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+  .toc-list{padding:12px 18px;overflow:auto;max-height:60vh}
+  .toc-link{width:100%;text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 10px;color:var(--code);cursor:pointer;margin-bottom:6px;display:flex;gap:8px}
+  .toc-link:hover{border-color:var(--acc)}
+
+  .navfoot{position:fixed;bottom:0;left:0;right:0;z-index:20;background:rgba(13,17,23,.94);backdrop-filter:blur(8px);
+    border-top:1px solid var(--line);padding:8px 20px 10px;display:flex;align-items:center;justify-content:space-between}
+  .bar{position:fixed;bottom:0;left:0;height:3px;background:var(--acc);transition:width .2s;z-index:25}
+  @media (max-width:900px){.slide{padding:20px 18px 82px}.cols,.grid2{flex-direction:column;grid-template-columns:1fr}.roadmap,.metric-row{grid-template-columns:1fr}.brand-title{display:none}}
+  @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+  @media print{
+    :root,html[data-theme="light"]{--bg:#ffffff;--surface:#ffffff;--panel:#f6f8fa;--ink:#1f2328;--dim:#57606a;--acc:#0969da;--acc2:#1a7f37;--warn:#9a6700;--pink:#bf3989;--code:#24292f;--line:#d0d7de}
+    html,body{height:auto!important;overflow:visible!important;background:#fff!important;color:#1f2328!important}
+    .topbar,.navfoot,.bar,.copy-btn,dialog{display:none!important}
+    .deck{height:auto!important;padding:0!important;max-width:none!important}
+    .slide{display:flex!important;height:auto!important;overflow:visible!important;page-break-after:always;break-after:page;padding:18px 14px!important;border:0!important}
+    pre{white-space:pre-wrap;word-break:break-word}
+  }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-title">Step 09 &middot; Software Engineer's Implementation Playbook</span>
+    <span class="pill" id="chapter-pill">CI Guardrails &amp; Threading</span>
+  </div>
+  <div class="top-actions">
+    <a class="btn" href="index.html">&larr; Hub</a>
+    <button type="button" class="btn" id="toc-btn">Contents <kbd>T</kbd></button>
+    <button type="button" class="btn" id="code-btn" aria-pressed="false">Hide Code <kbd>C</kbd></button>
+    <button type="button" class="btn" id="mode-btn" aria-pressed="false">Reading Mode <kbd>M</kbd></button>
+    <button type="button" class="btn" id="theme-btn" aria-pressed="false">Light <kbd>L</kbd></button>
+    <button type="button" class="btn" id="kbd-btn" title="Keyboard shortcuts">?</button>
+  </div>
+</header>
+
+<dialog id="kbd-dialog" class="toc-dialog" closedby="any" aria-labelledby="kbd-title">
+  <div class="toc-head"><h2 id="kbd-title" style="margin:0;font-size:18px">Keyboard Shortcuts</h2><form method="dialog"><button type="submit" class="btn">Close <kbd>Esc</kbd></button></form></div>
+  <div class="toc-list">
+    <table>
+      <tr><td><kbd>&rarr;</kbd> <kbd>Space</kbd> <kbd>PgDn</kbd></td><td>Next slide</td></tr>
+      <tr><td><kbd>&larr;</kbd> <kbd>PgUp</kbd></td><td>Previous slide</td></tr>
+      <tr><td><kbd>T</kbd> or <kbd>/</kbd></td><td>Open &amp; search Table of Contents</td></tr>
+      <tr><td><kbd>C</kbd></td><td>Hide / Show code blocks</td></tr>
+      <tr><td><kbd>M</kbd></td><td>Toggle Reading Mode (scroll all slides)</td></tr>
+      <tr><td><kbd>L</kbd></td><td>Toggle Light / Dark theme</td></tr>
+      <tr><td><kbd>?</kbd></td><td>Show this shortcuts dialog</td></tr>
+    </table>
+  </div>
+</dialog>
+
+<dialog id="toc-dialog" class="toc-dialog" closedby="any" aria-labelledby="toc-title">
+  <div class="toc-head"><h2 id="toc-title" style="margin:0;font-size:18px">SWE Implementation Playbook Contents</h2><form method="dialog"><button type="submit" class="btn">Close <kbd>Esc</kbd></button></form></div>
+  <div class="toc-search"><search><input type="search" id="toc-filter" placeholder="Filter slides (e.g. AwakeClock, FdTransport, ReclaimClass, CommandWatchdog)..."></search></div>
+  <nav class="toc-list" id="toc-list" aria-label="Slide list"></nav>
+</dialog>
+
+<main class="deck">
+
+<!-- 01 TITLE -->
+<section class="slide center">
+  <h1>Software Engineer's Implementation Playbook</h1>
+  <p class="sub">Step 09: how Splash enforces architectural boundaries in CI, structures processes/threads/ownership, tracks every GPU byte, and guides real PR changes step-by-step.</p>
+  <div class="roadmap">
+    <button type="button" class="roadmap-item" data-jump="1"><span class="rm-k">Slides 2&ndash;3</span><span class="rm-t">CI Guardrails &amp; Concurrency Map</span><span class="rm-s">Why steady_clock/residency sets fail + 5-lane threading</span></button>
+    <button type="button" class="roadmap-item" data-jump="3"><span class="rm-k">Slides 4&ndash;5</span><span class="rm-t">NativeRuntime Loop &amp; MemoryLedger</span><span class="rm-s">Nonblocking FdTransport, ReclaimClass &amp; PageStorage</span></button>
+    <button type="button" class="roadmap-item" data-jump="5"><span class="rm-k">Slides 6&ndash;7</span><span class="rm-t">CommandWatchdog &amp; C++ Ownership Rules</span><span class="rm-s">Host-step heartbeats, move-only graphs &amp; zero-alloc hot paths</span></button>
+    <button type="button" class="roadmap-item" data-jump="7"><span class="rm-k">Slides 8&ndash;10</span><span class="rm-t">Call-Flow Stepper, Change Recipes &amp; Suites</span><span class="rm-s">Interactive step-through, PR checklists &amp; tests</span></button>
+  </div>
+</section>
+
+<!-- 02 CI ARCHITECTURE GUARDRAILS -->
+<section class="slide">
+  <h2>1. Codebase Guardrails Enforced in CI</h2>
+  <div class="src-strip"><span class="src-lbl">CI Boundaries</span><span class="src-path">runtime/ops/PageStorage.cpp</span><span class="src-path">runtime/metal/MetalBackend.hpp</span><span class="src-path">runtime/engine/NativeRuntime.hpp</span></div>
+  <div class="swe-box"><b>Read this before your first C++ PR:</b> Splash's architecture linter runs on every build and rejects four common patterns that cause silent macOS sleep bugs, Metal stalls, or cross-layer coupling.</div>
+  <table>
+    <tr><th>Banned Pattern</th><th>Why It Fails on macOS / Metal</th><th>Sanctioned Replacement</th></tr>
+    <tr><td><code>steady_clock</code>, <code>wait_for</code>, <code>try_lock_for</code></td><td>Counts lid-closed sleep time on macOS &rarr; false timeouts</td><td><code>AwakeClock</code> (durations) &amp; <code>systemUnixMicros</code></td></tr>
+    <tr><td><code>addResidencySet</code>, <code>useResidencySet</code></td><td>Queue residency stalls every command on unused pages</td><td><code>MetalBackend::setTableReach</code> + <code>AddressTable</code></td></tr>
+    <tr><td><code>gpuAddress()</code> outside KV storage</td><td>Unregistered raw GPU addresses cause silent page faults</td><td>Only <code>runtime/ops/PageStorage.cpp</code> may call it</td></tr>
+    <tr><td><code>LinearTile</code> / <code>MoeConfig</code> in engine/</td><td>Breaks separation: engine=policy, model=layout, ops=tiles</td><td>Ask <code>runtime/ops/</code> for workspace &amp; plan bytes</td></tr>
+  </table>
+  <details class="contract-box">
+    <summary>Linter Rules (checked by <code>check_architecture.py</code>)</summary>
+    <pre>SLEEP_COUNTING_CLOCK = steady_clock | high_resolution_clock | wait_for | try_lock_for | try_acquire_for
+ATTACHED_RESIDENCY_SET = addResidencySet(s) | useResidencySet(s)
+GPU_ADDRESS_WRITERS = {"runtime/ops/PageStorage.cpp"}
+OPERATOR_WORKSPACE_POLICY = attentionTiles | LinearTile | MoeExpertTile | MoeConfig | ...</pre>
+  </details>
+</section>
+
+<!-- 03 THREADING & ONE-IN-FLIGHT -->
+<section class="slide">
+  <h2>2. Threading, Process Boundaries &amp; The One-In-Flight Invariant</h2>
+  <div class="src-strip"><span class="src-lbl">Concurrency</span><span class="src-path">runtime/engine/FdTransport.hpp</span><span class="src-path">runtime/engine/NativeRuntime.hpp</span><span class="src-path">runtime/metal/MetalBackend.hpp</span><span class="src-path">runtime/model/SsdReaders.cpp</span></div>
+  <div class="swe-box"><b>Why Splash stays deadlock-free without giant locks:</b> a single engine loop thread owns scheduling, ledger state, and <code>CommandGraph</code> submission, while a dedicated background reader thread keeps draining Unix-pipe control frames during live GPU work!</div>
+  <div class="svg-box">
+    <svg viewBox="0 0 820 112" role="img" aria-label="Splash process and thread concurrency topology">
+      <defs><marker id="arr-thr-flow" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><polygon points="0 0, 6 3, 0 6" fill="var(--acc)"></polygon></marker></defs>
+      <rect x="8" y="16" width="142" height="78" rx="8" fill="var(--panel)" stroke="var(--acc)" stroke-width="1.4"></rect>
+      <text x="79" y="39" text-anchor="middle" fill="var(--acc)" font-size="11" font-weight="700">1. Python Server</text>
+      <text x="79" y="57" text-anchor="middle" fill="var(--ink)" font-size="10">HTTP / Tokenize /</text>
+      <text x="79" y="72" text-anchor="middle" fill="var(--dim)" font-size="9.5">LLGuidance Masks</text>
+      <line x1="150" y1="55" x2="174" y2="55" stroke="var(--acc)" stroke-width="1.8" marker-end="url(#arr-thr-flow)"></line>
+      <rect x="178" y="16" width="144" height="78" rx="8" fill="var(--panel)" stroke="var(--warn)" stroke-width="1.4"></rect>
+      <text x="250" y="39" text-anchor="middle" fill="var(--warn)" font-size="11" font-weight="700">2. FdTransport Thread</text>
+      <text x="250" y="57" text-anchor="middle" fill="var(--ink)" font-size="10">Nonblocking POSIX pipe</text>
+      <text x="250" y="72" text-anchor="middle" fill="var(--dim)" font-size="9.5">Cancels &amp; MaskResp live</text>
+      <line x1="322" y1="55" x2="346" y2="55" stroke="var(--acc)" stroke-width="1.8" marker-end="url(#arr-thr-flow)"></line>
+      <rect x="350" y="16" width="152" height="78" rx="8" fill="var(--panel)" stroke="var(--pink)" stroke-width="1.5"></rect>
+      <text x="426" y="39" text-anchor="middle" fill="var(--pink)" font-size="11" font-weight="700">3. Engine Loop Thread</text>
+      <text x="426" y="57" text-anchor="middle" fill="var(--ink)" font-size="10">Scheduler + Ledger</text>
+      <text x="426" y="72" text-anchor="middle" fill="var(--dim)" font-size="9.5">1 cmd in flight at once</text>
+      <line x1="502" y1="55" x2="526" y2="55" stroke="var(--acc)" stroke-width="1.8" marker-end="url(#arr-thr-flow)"></line>
+      <rect x="530" y="16" width="136" height="78" rx="8" fill="var(--panel)" stroke="var(--acc2)" stroke-width="1.4"></rect>
+      <text x="598" y="39" text-anchor="middle" fill="var(--acc2)" font-size="11" font-weight="700">4. GPU / ANE</text>
+      <text x="598" y="57" text-anchor="middle" fill="var(--ink)" font-size="10">Metal + MTLSharedEvent</text>
+      <text x="598" y="72" text-anchor="middle" fill="var(--dim)" font-size="9.5">CommandTicket wait</text>
+      <line x1="666" y1="55" x2="690" y2="55" stroke="var(--acc)" stroke-width="1.8" marker-end="url(#arr-thr-flow)"></line>
+      <rect x="694" y="16" width="118" height="78" rx="8" fill="var(--panel)" stroke="var(--line)" stroke-width="1.4"></rect>
+      <text x="753" y="39" text-anchor="middle" fill="var(--ink)" font-size="11" font-weight="700">5. SsdReaders</text>
+      <text x="753" y="57" text-anchor="middle" fill="var(--code)" font-size="10">Async NVMe pread</text>
+      <text x="753" y="72" text-anchor="middle" fill="var(--dim)" font-size="9.5">6 dec / 14 pref</text>
+    </svg>
+  </div>
+  <div class="panel"><b>One-command-in-flight rule:</b> <code>MetalBackend::submitCommandAsync()</code> rejects a second command until <code>CommandTicket::wait()</code> consumes the first ticket. Meanwhile <code>NativeLoopConfig::holdingRequests(true)</code> asserts a macOS power assertion only while requests are active.</div>
+</section>
+
+<!-- 04 NATIVERUNTIME & FDTRANSPORT -->
+<section class="slide">
+  <h2>3. Inside <code>NativeRuntime</code> &amp; <code>FdTransport</code>: Event Loop &amp; Exit Codes</h2>
+  <div class="src-strip"><span class="src-lbl">Process Loop</span><span class="src-path">runtime/engine/NativeRuntime.hpp</span><span class="src-path">runtime/engine/NativeRuntime.cpp</span><span class="src-path">runtime/engine/FdTransport.hpp</span><span class="src-path">runtime/engine/FdTransport.cpp</span></div>
+  <div class="cols">
+    <div class="col">
+      <div class="panel">
+        <h3>Why Cancellation Never Corrupts State</h3>
+        <ul>
+          <li><code>FdTransport</code> reads incoming pipe bytes continuously on a nonblocking thread and hands complete frames to <code>run()</code> on every tick before advancing the backend.</li>
+          <li>If a client disconnects while a verify command is in flight, provisional state writes only commit <em>after</em> the active GPU command drains &mdash; zero half-written KV/GDN pages!</li>
+        </ul>
+      </div>
+    </div>
+    <div class="col">
+      <details class="contract-box" style="margin-top:0" open>
+        <summary>Class Contract: <code>runtime/engine/FdTransport.hpp</code></summary>
+        <pre><span class="d">// Exit status tells Python supervision whether to restart:</span>
+enum class NativeProcessExit : int {
+  CleanEof = EX_OK,
+  ProtocolFailure = EX_PROTOCOL,
+  EngineFailure = EX_SOFTWARE,
+  IoFailure = EX_IOERR,
+};</pre>
+      </details>
+    </div>
+  </div>
+</section>
+
+<!-- 05 MEMORY ACCOUNTING -->
+<section class="slide">
+  <h2>4. Memory Accounting: <code>ReclaimClass</code>, <code>MemoryLedger</code> &amp; <code>PageStorage</code></h2>
+  <div class="src-strip"><span class="src-lbl">Memory Contracts</span><span class="src-path">runtime/engine/ReclaimClass.hpp</span><span class="src-path">runtime/engine/EngineAllocate.hpp</span><span class="src-path">runtime/engine/MemoryLedger.hpp</span><span class="src-path">runtime/engine/MemoryAudit.cpp</span><span class="src-path">runtime/ops/PageStorage.cpp</span></div>
+  <div class="cols">
+    <div class="col">
+      <div class="panel">
+        <h3>Claim Reach &amp; Fixed Reclamation Order</h3>
+        <ul>
+          <li><b><code>ReclaimClass::Ordinary</code>:</b> evicts only checkpoints, idle states, and KV blocks not used by any active request (startup, growth, optional buffers).</li>
+          <li><b><code>ReclaimClass::InUse</code>:</b> may also reclaim active requests' oldest states/KV under critical pressure so surviving lanes stay alive.</li>
+          <li><b><code>PageStorage</code> Bounds:</b> requires an <code>AllocationAdmission</code> callback and keeps KV extents strictly <code>&lt; 4 GiB</code> to fit 32-bit <code>SplashKvLayer</code> offsets.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="col">
+      <details class="contract-box" style="margin-top:0" open>
+        <summary>Header Contracts: <code>ReclaimClass.hpp</code> &amp; <code>MemoryLedger.hpp</code></summary>
+        <pre>enum class ReclaimClass : uint8_t { Ordinary, InUse };
+
+enum class MemoryPressure : uint8_t {
+  Normal,
+  Warning,
+  Critical,
+};</pre>
+      </details>
+    </div>
+  </div>
+</section>
+
+<!-- 06 WATCHDOG & CRASH TRIAGE -->
+<section class="slide">
+  <h2>5. Watchdogs, Host-Step Progress &amp; Crash Triage</h2>
+  <div class="src-strip"><span class="src-lbl">Safety &amp; Debug</span><span class="src-path">runtime/metal/CommandWatchdog.hpp</span><span class="src-path">runtime/metal/BackendInstrumentation.hpp</span><span class="src-path">server/crash_trace.py</span></div>
+  <div class="swe-box"><b>Why a 40-layer streamed prefill doesn't trip a GPU timeout:</b> <code>CommandWatchdog</code> calls <code>progress()</code> at commit and on every mid-command host step! Each GPU segment only needs to finish within <code>timeoutSeconds</code>, and <code>complete()</code> disarms the clock as soon as GPU work ends.</div>
+  <div class="cols">
+    <div class="col">
+      <div class="panel">
+        <h3>When Something Hangs or Crashes</h3>
+        <ol>
+          <li><b>Watchdog trip:</b> GPU command exceeded <code>timeoutSeconds</code> without hitting a host step or completion &rarr; engine fails cleanly via <code>engineFailed()</code>.</li>
+          <li><b>Signal crash:</b> <code>server/crash_trace.py</code> captures child process termination signals (<code>FAULT_SIGNALS</code>) alongside last <code>BackendInstrumentation</code> counters for triage.</li>
+        </ol>
+      </div>
+    </div>
+    <div class="col">
+      <details class="contract-box" style="margin-top:0" open>
+        <summary>Class Contract: <code>runtime/metal/CommandWatchdog.hpp</code></summary>
+        <pre>class CommandWatchdog final {
+  void start(uint64_t sequence, double nowSeconds) noexcept;
+  void progress(uint64_t sequence, double nowSeconds) noexcept;
+  void complete(uint64_t sequence) noexcept;
+  [[nodiscard]] bool expired(double nowSeconds) const noexcept;
+};</pre>
+      </details>
+    </div>
+  </div>
+</section>
+
+<!-- 07 C++ OWNERSHIP IDIOMS -->
+<section class="slide">
+  <h2>6. C++ Ownership &amp; Lifetimes Every Contributor Must Respect</h2>
+  <div class="src-strip"><span class="src-lbl">C++ Idioms</span><span class="src-path">runtime/metal/CommandGraph.hpp</span><span class="src-path">runtime/model/SlotRecycler.hpp</span><span class="src-path">runtime/ops/PageStorage.cpp</span></div>
+  <div class="grid2">
+    <div class="panel">
+      <h3>1. Move-Only <code>CommandGraph</code></h3>
+      <p class="small"><code>ComputeDispatch::bytes</code> holds raw pointers into <code>payloads_</code>; copying a graph would dangle every constant buffer pointer across threads.</p>
+    </div>
+    <div class="panel">
+      <h3>2. Trivially Copyable ABI Params</h3>
+      <p class="small"><code>CommandGraph::add()</code> enforces <code>static_assert(std::is_trivially_copyable_v&lt;Params&gt;)</code> beside dual-side <code>sizeof</code> checks in <code>runtime/metal/abi/</code>.</p>
+    </div>
+    <div class="panel">
+      <h3>3. Zero-Alloc <code>SlotRecycler</code> Hot Path</h3>
+      <p class="small"><code>SlotRecycler::claim()</code> and <code>touch()</code> never allocate on the heap; all ring indices are pre-sized during load/compaction.</p>
+    </div>
+    <div class="panel">
+      <h3>4. <code>requireBytes(...)</code> Extent Guards</h3>
+      <p class="small">Every wrapper in <code>runtime/ops/</code> validates input/output byte counts before recording a dispatch so tail rows can never read past a buffer.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 08 LAB 1: ENGINE & MEMORY CALL-FLOW STEPPER -->
+<section class="slide">
+  <h2>Interactive Lab 1 &middot; Engine &amp; Memory Call-Flow Stepper</h2>
+  <p class="sub">Click each stage along one live native turn to inspect which thread owns execution, what object crosses the boundary, and how cancellation/errors stay safe.</p>
+  <div class="lab-card">
+    <div class="tab-bar" id="cf-tabs" role="tablist" aria-label="Engine execution stages"></div>
+    <div class="metric-row">
+      <div class="metric-box"><span class="ml">Owner Thread / Queue</span><span class="mv" id="cf-owner">-</span></div>
+      <div class="metric-box"><span class="ml">Data Object Passed</span><span class="mv" id="cf-obj">-</span></div>
+      <div class="metric-box"><span class="ml">Invariant Enforced</span><span class="mv" id="cf-inv">-</span></div>
+    </div>
+    <div class="lab-output" id="cf-out"></div>
+  </div>
+</section>
+
+<!-- 09 LAB 2: SWE RECIPE FINDER + QUIZ 1 -->
+<section class="slide">
+  <h2>Interactive Lab 2 &middot; &ldquo;How Do I Change X?&rdquo; SWE Recipe Finder</h2>
+  <p class="sub">Select a common engineering task to see the exact files to edit in order, which CI guardrail applies, and how to test it locally.</p>
+  <div class="lab-card">
+    <div class="tab-bar" id="rc-tabs" role="tablist" aria-label="SWE change recipes"></div>
+    <div class="lab-output" id="rc-out"></div>
+  </div>
+  <div class="micro-quiz" data-quiz="swe-q1">
+    <div class="mq-q">Quick Check: Why does CI ban <code>std::chrono::steady_clock</code> and <code>wait_for</code> inside production C++?</div>
+    <div class="mq-opts">
+      <button type="button" class="mq-btn" data-why="steady_clock is available in libc++, but its macOS monotonic source keeps ticking while the laptop lid is shut."><code>steady_clock</code> doesn't compile with Metal</button>
+      <button type="button" class="mq-btn" data-correct="1" data-why="Exact! macOS steady_clock includes lid-closed sleep intervals, tripping command watchdogs and liveness budgets on wake; production uses AwakeClock.">macOS <code>steady_clock</code> counts lid-closed sleep time, falsely tripping watchdogs on wake; production uses <code>AwakeClock</code></button>
+      <button type="button" class="mq-btn" data-why="AwakeClock is slightly specialized for sleep exclusion, not raw syscall speed."><code>AwakeClock</code> is 100&times; faster than libc++</button>
+    </div>
+    <div class="mq-fb"></div>
+  </div>
+</section>
+
+<!-- 10 VERIFICATION & QUIZ 2 -->
+<section class="slide">
+  <h2>Verification Oracles &amp; End-to-End Suites</h2>
+  <div class="src-strip"><span class="src-lbl">Tests</span><span class="src-test">dev/tests/engine/engine_sim_test.cpp</span><span class="src-test">dev/tests/engine/command_limits_test.cpp</span><span class="src-test">dev/tests/engine/memory_governor_test.cpp</span><span class="src-test">dev/tests/engine/model_execution_plan_test.cpp</span><span class="src-test">dev/tests/engine/model_runtime_oracle_test.mm</span></div>
+  <pre>python3 /Users/mymac/splash/splash/dev/tools/check_architecture.py
+make -C /Users/mymac/splash/qwen4-option27 -j8 build/engine-tests/engine build/engine-tests/memory-governor
+/Users/mymac/splash/qwen4-option27/build/engine-tests/memory-governor
+/Users/mymac/splash/qwen4-option27/build/engine-tests/engine \
+  --gtest_filter="*EngineSim*:*CommandLimits*:*ExecutionPlan*"</pre>
+  <div class="swe-box" style="margin-top:10px"><b>Back to Navigation:</b> <a href="index.html" style="color:var(--acc)">Interactive Tutorial Hub</a> &middot; <a href="metal-kernel-workshop.html" style="color:var(--acc)">Step 04 (Write a Metal Kernel)</a> &middot; <a href="serving-and-constraints-tutorial.html" style="color:var(--acc)">Step 07 (Serving &amp; Wire Protocol)</a></div>
+  <div class="micro-quiz" data-quiz="swe-q2">
+    <div class="mq-q">Quick Check: Why is <code>runtime/ops/PageStorage.cpp</code> the only production file permitted to call <code>gpuAddress()</code>?</div>
+    <div class="mq-opts">
+      <button type="button" class="mq-btn" data-why="MetalBuffer::gpuAddress() is a fast getter; the risk is Metal residency tracking, not CPU speed.">Calling <code>gpuAddress()</code> allocates a heap buffer</button>
+      <button type="button" class="mq-btn" data-correct="1" data-why="Spot on! MetalBackend tracks table reach via setTableReach so encoders make referenced allocations resident; unregistered raw addresses trigger silent GPU page faults."><code>MetalBackend</code> only makes buffers resident when declared via <code>setTableReach</code>; raw addresses elsewhere risk GPU page faults</button>
+      <button type="button" class="mq-btn" data-why="Only PageStorage needs direct page table indirection because KV extents live inside address tables."><code>PageStorage.cpp</code> is written in Python</button>
+    </div>
+    <div class="mq-fb"></div>
+  </div>
+</section>
+
+</main>
+<div class="bar" id="bar"></div>
+<footer class="navfoot">
+  <div><button type="button" class="btn" id="prev-btn">&larr; Prev</button> <button type="button" class="btn" id="next-btn">Next &rarr;</button></div>
+  <div class="small"><span id="live-status" class="sr-only" aria-live="polite"></span>Slide <strong id="num">1</strong> of <span id="tot"></span></div>
+</footer>
+
+<script>
+(() => {
+  const slides = [...document.querySelectorAll('.slide')];
+  const tot = document.getElementById('tot'), num = document.getElementById('num'), bar = document.getElementById('bar');
+  const prevBtn = document.getElementById('prev-btn'), nextBtn = document.getElementById('next-btn');
+  const tocBtn = document.getElementById('toc-btn'), codeBtn = document.getElementById('code-btn'), modeBtn = document.getElementById('mode-btn'), themeBtn = document.getElementById('theme-btn');
+  const tocDialog = document.getElementById('toc-dialog'), tocList = document.getElementById('toc-list'), tocFilter = document.getElementById('toc-filter');
+  const kbdBtn = document.getElementById('kbd-btn'), kbdDialog = document.getElementById('kbd-dialog');
+  const pill = document.getElementById('chapter-pill'), liveStatus = document.getElementById('live-status');
+  const chapters = [[0,'CI Guardrails & Threading'],[3,'NativeRuntime & MemoryLedger'],[5,'Watchdogs & C++ Idioms'],[7,'Call-Flow Lab, Recipes & Suites']];
+  let current = 0;
+
+  function chapterFor(i){ let c = chapters[0][1]; for(const [s,l] of chapters) if(i>=s) c=l; return c; }
+  function titleFor(s,i){ const h = s.querySelector('h1,h2'); return h ? h.textContent.trim() : `Slide ${i+1}`; }
+  slides.forEach((s,i)=>{ s.dataset.slideLabel = `Slide ${i+1} · ${chapterFor(i)}`; s.id = `slide-${i+1}`; });
+  tot.textContent = slides.length;
+
+  function show(n, scroll=false){
+    current = Math.max(0, Math.min(slides.length-1, n));
+    slides.forEach((s,k)=>s.classList.toggle('on', k===current));
+    num.textContent = current+1;
+    bar.style.width = ((current+1)/slides.length*100)+'%';
+    pill.textContent = chapterFor(current);
+    prevBtn.disabled = current===0; nextBtn.disabled = current===slides.length-1;
+    liveStatus.textContent = `Slide ${current+1} of ${slides.length}: ${titleFor(slides[current], current)}`;
+    history.replaceState(null, '', `#${current+1}`);
+    try{
+      const key = 'swe-implementation-playbook.html';
+      const store = JSON.parse(localStorage.getItem('splash-progress-v1') || '{}');
+      const prev = store[key] || { visited: [] };
+      const set = new Set(prev.visited); set.add(current + 1);
+      store[key] = { last: current + 1, total: slides.length, visited: [...set].sort((a,b)=>a-b), updatedAt: Date.now() };
+      localStorage.setItem('splash-progress-v1', JSON.stringify(store));
+    }catch{}
+    if(document.body.classList.contains('reading-mode') && scroll) slides[current].scrollIntoView({behavior:'smooth',block:'start'});
+  }
+  function renderToc(q=''){
+    const needle = q.trim().toLowerCase(); tocList.textContent = '';
+    slides.forEach((s,i)=>{
+      const t = titleFor(s,i);
+      if(needle && !(t + ' ' + s.textContent).toLowerCase().includes(needle)) return;
+      const b = document.createElement('button'); b.type='button'; b.className='toc-link';
+      b.innerHTML = `<span class="mono" style="color:var(--dim)">${String(i+1).padStart(2,'0')}</span><span>${t}</span>`;
+      b.addEventListener('click', ()=>{ show(i,true); if(tocDialog.open) tocDialog.close(); });
+      tocList.appendChild(b);
+    });
+  }
+  function applyTheme(t){
+    const light = t==='light';
+    if(light) document.documentElement.dataset.theme='light'; else document.documentElement.removeAttribute('data-theme');
+    themeBtn.setAttribute('aria-pressed', light?'true':'false');
+    themeBtn.innerHTML = light ? 'Dark <kbd>L</kbd>' : 'Light <kbd>L</kbd>';
+    try{ localStorage.setItem('splash-deck-theme', light?'light':'dark'); }catch{}
+  }
+  function toggleTheme(){ applyTheme(document.documentElement.dataset.theme==='light'?'dark':'light'); }
+  function toggleMode(){
+    const on = document.body.classList.toggle('reading-mode');
+    modeBtn.setAttribute('aria-pressed', on?'true':'false');
+    modeBtn.innerHTML = on ? 'Slide Mode <kbd>M</kbd>' : 'Reading Mode <kbd>M</kbd>';
+    if(on) slides[current].scrollIntoView({behavior:'auto',block:'start'});
+  }
+  function toggleMathOnly(){
+    const on = document.body.classList.toggle('math-only');
+    codeBtn.setAttribute('aria-pressed', on?'true':'false');
+    codeBtn.innerHTML = on ? 'Show Code <kbd>C</kbd>' : 'Hide Code <kbd>C</kbd>';
+  }
+
+  prevBtn.addEventListener('click', ()=>show(current-1,true));
+  nextBtn.addEventListener('click', ()=>show(current+1,true));
+  codeBtn.addEventListener('click', toggleMathOnly);
+  modeBtn.addEventListener('click', toggleMode);
+  themeBtn.addEventListener('click', toggleTheme);
+  tocBtn.addEventListener('click', ()=>{ renderToc(tocFilter.value); tocDialog.showModal(); tocFilter.focus(); });
+  kbdBtn.addEventListener('click', ()=>kbdDialog.showModal());
+  tocFilter.addEventListener('input', ()=>renderToc(tocFilter.value));
+  document.addEventListener('click', e=>{ const b = e.target.closest('[data-jump]'); if(b) show(parseInt(b.dataset.jump,10), true); });
+  addEventListener('keydown', e=>{
+    const tag = (document.activeElement && document.activeElement.tagName)||'';
+    if(tag==='INPUT'||tag==='SELECT'||tocDialog.open||kbdDialog.open) return;
+    if(['ArrowRight','ArrowDown','PageDown',' '].includes(e.key)){ e.preventDefault(); show(current+1,true); }
+    else if(['ArrowLeft','ArrowUp','PageUp'].includes(e.key)){ e.preventDefault(); show(current-1,true); }
+    else if(e.key==='t'||e.key==='T'||e.key==='/'){ e.preventDefault(); renderToc(tocFilter.value); tocDialog.showModal(); tocFilter.focus(); }
+    else if(e.key==='?'){ e.preventDefault(); kbdDialog.showModal(); }
+    else if(e.key==='c'||e.key==='C'){ e.preventDefault(); toggleMathOnly(); }
+    else if(e.key==='m'||e.key==='M'){ e.preventDefault(); toggleMode(); }
+    else if(e.key==='l'||e.key==='L'){ e.preventDefault(); toggleTheme(); }
+  });
+
+  document.querySelectorAll('pre').forEach(pre=>{
+    const wrap = document.createElement('div'); wrap.className='pre-wrap'; pre.parentNode.insertBefore(wrap,pre); wrap.appendChild(pre);
+    const c = document.createElement('button'); c.type='button'; c.className='copy-btn'; c.textContent='Copy';
+    c.addEventListener('click', async ()=>{ try{ await navigator.clipboard.writeText(pre.innerText); }catch{} c.textContent='Copied'; setTimeout(()=>c.textContent='Copy',1200); });
+    wrap.appendChild(c);
+  });
+
+  // Lab 1: Engine & Memory Call-Flow Stepper
+  const cfSteps = [
+    { label:'1. FdTransport', owner:'FdTransport Reader Thread', obj:'SPLH v16 Frame Bytes', inv:'Nonblocking read <= inputQueueBytes', detail:'Background thread drains the POSIX pipe while GPU commands execute so Cancel, Stop, and MaskResponse frames arrive without blocking. On unexpected EOF, exits CleanEof or ProtocolFailure.' },
+    { label:'2. NativeRuntime', owner:'Engine Loop Thread', obj:'NativeLoopConfig + AwakeClock', inv:'holdingRequests(bool) sleep lock', detail:'NativeRuntime::run() consumes queued pipe messages before stepping Engine, uses awakeMilliseconds() (immune to macOS lid-closed sleep) for timeouts, and catches unhandled exceptions into engineFailed().' },
+    { label:'3. Scheduler', owner:'Engine Loop Thread', obj:'BatchPlan & RequestSpec', inv:'<=2,048 rows/chunk, verify lane', detail:'Scheduler selects prefill chunk sizes (up to 4 chunks/group for MoE streaming reuse) vs ragged decode verify lanes, issuing PassCommand callbacks between chunks when host steps pause execution.' },
+    { label:'4. MemoryLedger', owner:'Engine Loop Thread', obj:'ReclaimClass (Ordinary / InUse)', inv:'MemoryGovernor 9 GiB cap on 16 GB', detail:'Before allocating or admitting a command, EngineMemory + MemoryLedger check MemoryPressure (Normal/Warning/Critical) and evict checkpoints/caches in fixed order before touching active request state.' },
+    { label:'5. CommandGraph', owner:'Engine Loop Thread', obj:'Move-only payloads_ + Params', inv:'trivially_copyable + requireBytes()', detail:'runtime/ops/ operators verify tensor buffer sizes with requireBytes(), select calibrated tile variants, copy fixed ABI structs into graph-owned storage, and append host/event steps.' },
+    { label:'6. MetalBackend', owner:'Metal Queue + Watchdog Mutex', obj:'CommandTicket -> CommandTiming', inv:'1 command in flight + progress()', detail:'submitCommandAsync() encodes split command buffers with per-encoder setTableReach residency, arms CommandWatchdog, resets the deadline on each host step, and rejects new work until ticket wait() completes.' }
+  ];
+  const cfTabs = document.getElementById('cf-tabs'), cfOwner = document.getElementById('cf-owner');
+  const cfObj = document.getElementById('cf-obj'), cfInv = document.getElementById('cf-inv'), cfOut = document.getElementById('cf-out');
+  let activeCf = 0;
+  function renderCf(){
+    cfTabs.innerHTML = cfSteps.map((s,i)=>`<button type="button" class="tab-btn${i===activeCf?' active':''}" data-cf="${i}">${s.label}</button>`).join('');
+    const s = cfSteps[activeCf];
+    cfOwner.textContent = s.owner; cfObj.textContent = s.obj; cfInv.textContent = s.inv;
+    cfOut.innerHTML = `<strong class="g">${s.label}: ${s.obj}</strong><br><span class="small">${s.detail}</span>`;
+  }
+  cfTabs.addEventListener('click', e=>{ const b = e.target.closest('[data-cf]'); if(b){ activeCf = parseInt(b.dataset.cf,10); renderCf(); } });
+  renderCf();
+
+  // Lab 2: SWE Change Recipes
+  const rcList = [
+    {
+      label:'1. Add Server Flag / Wire Field',
+      files:'server/serve_options.py -> server/protocol.py -> runtime/engine/Protocol.hpp -> runtime/engine/NativeArguments.cpp',
+      rule:'Bump or match fixed little-endian struct assertions (_REQUEST / _READY) and re-pin dev/tests/engine/protocol_golden.txt.',
+      cmd:'pytest dev/tests/server/test_protocol_python.py && build/engine-tests/engine --gtest_filter="*Protocol*"'
+    },
+    {
+      label:'2. Add Tracked GPU Buffer / Cache',
+      files:'runtime/engine/ReclaimClass.hpp -> runtime/engine/EngineAllocate.hpp -> runtime/engine/MemoryLedger.cpp -> runtime/engine/MemoryAudit.cpp',
+      rule:'Never use addResidencySet or steady_clock; register release/restore callbacks if Optional and route GPU address tables only via PageStorage.',
+      cmd:'build/engine-tests/memory-governor'
+    },
+    {
+      label:'3. Add Model Family / Layout',
+      files:'runtime/model/ModelFactory.cpp -> runtime/model/QwenHybridLayout.hpp -> runtime/ops/ExecutionPlans.cpp',
+      rule:'Keep tile sizes inside runtime/ops/ (never name LinearTile or MoeConfig in model/ or engine/) and validate warmup row classes.',
+      cmd:'build/engine-tests/engine --gtest_filter="*ExecutionPlan*:*ModelBoundary*"'
+    },
+    {
+      label:'4. Triage GPU Hang or Numeric Drift',
+      files:'runtime/metal/CommandWatchdog.hpp -> runtime/metal/BackendInstrumentation.hpp -> server/crash_trace.py',
+      rule:'Check thermal=nominal, verify host-step progress resets vs steady_clock mistakes, and reproduce bit-exactness with fp64 Metal oracles.',
+      cmd:'build/engine-tests/engine --gtest_filter="*CommandLimits*:*ModelRuntimeOracle*"'
+    }
+  ];
+  const rcTabs = document.getElementById('rc-tabs'), rcOut = document.getElementById('rc-out');
+  let activeRc = 0;
+  function renderRc(){
+    rcTabs.innerHTML = rcList.map((r,i)=>`<button type="button" class="tab-btn${i===activeRc?' active':''}" data-rc="${i}">${r.label}</button>`).join('');
+    const r = rcList[activeRc];
+    rcOut.innerHTML = `<strong class="k">Files in Order:</strong> <code>${r.files}</code><br><span class="small" style="display:block;margin:6px 0"><b>CI / Safety Rule:</b> ${r.rule}</span><span class="small"><b>Verify:</b> <code>${r.cmd}</code></span>`;
+  }
+  rcTabs.addEventListener('click', e=>{ const b = e.target.closest('[data-rc]'); if(b){ activeRc = parseInt(b.dataset.rc,10); renderRc(); } });
+  renderRc();
+
+  function initMicroQuizzes(deckKey){
+    let qStore = {};
+    try{ qStore = JSON.parse(localStorage.getItem('splash-quiz-v1') || '{}'); }catch{}
+    const saved = qStore[deckKey] || {};
+    document.querySelectorAll('.micro-quiz[data-quiz]').forEach(box=>{
+      const qid = box.dataset.quiz, fb = box.querySelector('.mq-fb'), btns = [...box.querySelectorAll('.mq-btn')];
+      if(saved[qid]){
+        const okBtn = btns.find(b=>b.dataset.correct==='1');
+        if(okBtn){ okBtn.classList.add('ok'); fb.innerHTML = `<span class="g"><b>Mastered:</b> ${okBtn.dataset.why}</span>`; }
+      }
+      box.addEventListener('click', e=>{
+        const btn = e.target.closest('.mq-btn'); if(!btn) return;
+        btns.forEach(b=>b.classList.remove('ok','bad'));
+        const right = btn.dataset.correct === '1';
+        btn.classList.add(right ? 'ok' : 'bad');
+        fb.innerHTML = `<span class="${right?'g':'w'}">${btn.dataset.why}</span>`;
+        if(right){
+          try{
+            const cur = JSON.parse(localStorage.getItem('splash-quiz-v1') || '{}');
+            cur[deckKey] = cur[deckKey] || {}; cur[deckKey][qid] = true;
+            localStorage.setItem('splash-quiz-v1', JSON.stringify(cur));
+          }catch{}
+        }
+      });
+    });
+  }
+  initMicroQuizzes('swe-implementation-playbook.html');
+
+  try{ if(localStorage.getItem('splash-deck-theme')==='light') applyTheme('light'); }catch{}
+  const h = parseInt(location.hash.slice(1),10); show(Number.isNaN(h)?0:h-1);
+  addEventListener('hashchange', ()=>{ const nh = parseInt(location.hash.slice(1),10); if(!Number.isNaN(nh) && nh-1!==current) show(nh-1); });
+  addEventListener('storage', e=>{ if(e.key==='splash-deck-theme') applyTheme(e.newValue==='light'?'light':'dark'); });
+})();
+</script>
+</body>
+</html>

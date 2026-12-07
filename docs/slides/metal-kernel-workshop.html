@@ -136,6 +136,16 @@
   .bug-line:hover{background:rgba(88,166,255,.10);color:var(--ink)}
   .bug-line.wrong{background:rgba(210,153,34,.16);border-left-color:var(--warn);color:var(--warn)}
   .bug-line.right{background:rgba(63,185,80,.18);border-left-color:var(--acc2);color:var(--acc2);font-weight:650}
+  .svg-box{margin:8px 0;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:6px 10px}
+  .svg-box svg{width:100%;height:auto;display:block}
+  .micro-quiz{margin-top:12px;background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--pink);border-radius:10px;padding:10px 14px}
+  .mq-q{font-size:13.5px;font-weight:650;margin-bottom:7px;color:var(--ink)}
+  .mq-opts{display:flex;flex-wrap:wrap;gap:6px}
+  .mq-btn{appearance:none;background:var(--panel);color:var(--code);border:1px solid var(--line);border-radius:8px;padding:6px 11px;font-size:12.5px;font-weight:550;cursor:pointer}
+  .mq-btn:hover{border-color:var(--acc);color:var(--acc)}
+  .mq-btn.ok{border-color:var(--acc2);background:rgba(63,185,80,.16);color:var(--acc2);font-weight:650}
+  .mq-btn.bad{border-color:var(--warn);background:rgba(210,153,34,.16);color:var(--warn)}
+  .mq-fb{margin-top:7px;font-size:12.5px;color:var(--code);min-height:18px}
 
   dialog.toc-dialog{width:min(700px,94vw);max-height:84vh;padding:0;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink)}
   dialog.toc-dialog::backdrop{background:rgba(1,4,9,.72);backdrop-filter:blur(4px)}
@@ -173,8 +183,24 @@
     <button type="button" class="btn" id="code-btn" aria-pressed="false">Hide Code <kbd>C</kbd></button>
     <button type="button" class="btn" id="mode-btn" aria-pressed="false">Reading Mode <kbd>M</kbd></button>
     <button type="button" class="btn" id="theme-btn" aria-pressed="false">Light <kbd>L</kbd></button>
+    <button type="button" class="btn" id="kbd-btn" title="Keyboard shortcuts">?</button>
   </div>
 </header>
+
+<dialog id="kbd-dialog" class="toc-dialog" closedby="any" aria-labelledby="kbd-title">
+  <div class="toc-head"><h2 id="kbd-title" style="margin:0;font-size:18px">Keyboard Shortcuts</h2><form method="dialog"><button type="submit" class="btn">Close <kbd>Esc</kbd></button></form></div>
+  <div class="toc-list">
+    <table>
+      <tr><td><kbd>&rarr;</kbd> <kbd>Space</kbd> <kbd>PgDn</kbd></td><td>Next slide</td></tr>
+      <tr><td><kbd>&larr;</kbd> <kbd>PgUp</kbd></td><td>Previous slide</td></tr>
+      <tr><td><kbd>T</kbd> or <kbd>/</kbd></td><td>Open &amp; search Table of Contents</td></tr>
+      <tr><td><kbd>C</kbd></td><td>Hide / Show code blocks</td></tr>
+      <tr><td><kbd>M</kbd></td><td>Toggle Reading Mode (scroll all slides)</td></tr>
+      <tr><td><kbd>L</kbd></td><td>Toggle Light / Dark theme</td></tr>
+      <tr><td><kbd>?</kbd></td><td>Show this shortcuts dialog</td></tr>
+    </table>
+  </div>
+</dialog>
 
 <dialog id="toc-dialog" class="toc-dialog" closedby="any" aria-labelledby="toc-title">
   <div class="toc-head"><h2 id="toc-title" style="margin:0;font-size:18px">Workshop Contents</h2><form method="dialog"><button type="submit" class="btn">Close <kbd>Esc</kbd></button></form></div>
@@ -363,6 +389,15 @@ struct HyperConnection final {
     <div class="col"><div class="panel"><h3>2. Startup PSO Warmup</h3><p class="small"><code>Bootstrap.mm</code> compiles every reachable row class &amp; batch width during startup so requests never hit 50 ms JIT stalls.</p></div></div>
     <div class="col"><div class="panel"><h3>3. Golden Hash Check</h3><p class="small"><code>dev/tests/engine/kernel_selection_test.cc</code> hashes the full selection matrix across all 15 GPU targets in CI.</p></div></div>
   </div>
+  <div class="micro-quiz" data-quiz="ws-q1">
+    <div class="mq-q">Quick Check: After updating a tile-selection threshold in <code>KernelSelection.cpp</code>, which check prevents accidental drift across Macs?</div>
+    <div class="mq-opts">
+      <button type="button" class="mq-btn" data-why="Binary size does not catch subtle M-row crossover regressions on other Apple GPU generations.">Only checking binary size</button>
+      <button type="button" class="mq-btn" data-correct="1" data-why="Exact! kernel_selection_test.cc recomputes selection choices for all 15 DeviceClass targets and compares hashes against kernel_selection_golden.txt."><code>kernel_selection_test.cc</code> verifying <code>kernel_selection_golden.txt</code></button>
+      <button type="button" class="mq-btn" data-why="Skipping requireWarmup causes ~50 ms runtime Metal JIT stalls on first prompt!">Skipping warmup at startup</button>
+    </div>
+    <div class="mq-fb"></div>
+  </div>
 </section>
 
 <!-- 08 STEP 6: ORACLE UNIT TEST -->
@@ -395,6 +430,15 @@ template &lt;class T&gt; MetalBuffer upload(MetalBackend &amp;backend, const std
   build/engine-tests/engine
 /Users/mymac/splash/qwen4-option27/build/engine-tests/qwen4-kernels
 /Users/mymac/splash/qwen4-option27/build/engine-tests/decode-profile</pre>
+  <div class="micro-quiz" data-quiz="ws-q2">
+    <div class="mq-q">Quick Check: Why does Splash gate kernel PRs on end-to-end 30K/60K + 4-turn A/B instead of microbenchmarks alone?</div>
+    <div class="mq-opts">
+      <button type="button" class="mq-btn" data-correct="1" data-why="Right! Both int8 auto activations and top-12 decode read-ahead looked faster in isolated micro-tests but slowed real 4-turn coding due to tree branches and quantization overhead.">Microbenchmarks hide TGM occupancy, SSD read-ahead misses, and tree-branch divergence</button>
+      <button type="button" class="mq-btn" data-why="decode-profile runs real Metal command buffers cleanly; the gap is system-level interactions.">Microbenchmarks cannot run on Metal</button>
+      <button type="button" class="mq-btn" data-why="Whole-system A/B always pairs performance measurement with strict correctness verification.">End-to-end runs skip verification</button>
+    </div>
+    <div class="mq-fb"></div>
+  </div>
 </section>
 
 <!-- 10 LAB: TGM OCCUPANCY CALCULATOR -->
@@ -457,6 +501,7 @@ template &lt;class T&gt; MetalBuffer upload(MetalBackend &amp;backend, const std
           <span class="sym-chip" style="border-color:var(--warn);color:var(--warn)">XOR 4</span>
         </div>
         <div class="simd-grid" id="simd-grid" role="group" aria-label="Simdgroup lanes 0 to 31"></div>
+        <div class="svg-box" style="margin:6px 0"><svg id="simd-svg" viewBox="0 0 460 82" role="img" aria-label="8-lane simd_shuffle_xor butterfly diagram"></svg></div>
         <div class="lab-output" id="simd-out"></div>
       </div>
     </div>
@@ -549,6 +594,7 @@ template &lt;class T&gt; MetalBuffer upload(MetalBackend &amp;backend, const std
   const prevBtn = document.getElementById('prev-btn'), nextBtn = document.getElementById('next-btn');
   const tocBtn = document.getElementById('toc-btn'), codeBtn = document.getElementById('code-btn'), modeBtn = document.getElementById('mode-btn'), themeBtn = document.getElementById('theme-btn');
   const tocDialog = document.getElementById('toc-dialog'), tocList = document.getElementById('toc-list'), tocFilter = document.getElementById('toc-filter');
+  const kbdBtn = document.getElementById('kbd-btn'), kbdDialog = document.getElementById('kbd-dialog');
   const pill = document.getElementById('chapter-pill'), liveStatus = document.getElementById('live-status');
   const chapters = [[0,'Math & ABI'],[3,'Metal Shaders & C++ Ops'],[6,'Selection, Oracle & Profiling'],[9,'Interactive GPU & Bug Labs'],[12,'Cheat Sheet & PR Checklist']];
   let current = 0;
@@ -614,14 +660,16 @@ template &lt;class T&gt; MetalBuffer upload(MetalBackend &amp;backend, const std
   modeBtn.addEventListener('click', toggleMode);
   themeBtn.addEventListener('click', toggleTheme);
   tocBtn.addEventListener('click', ()=>{ renderToc(tocFilter.value); tocDialog.showModal(); tocFilter.focus(); });
+  kbdBtn.addEventListener('click', ()=>kbdDialog.showModal());
   tocFilter.addEventListener('input', ()=>renderToc(tocFilter.value));
   document.addEventListener('click', e=>{ const b = e.target.closest('[data-jump]'); if(b) show(parseInt(b.dataset.jump,10), true); });
   addEventListener('keydown', e=>{
     const tag = (document.activeElement && document.activeElement.tagName)||'';
-    if(tag==='INPUT'||tag==='SELECT'||tocDialog.open) return;
+    if(tag==='INPUT'||tag==='SELECT'||tocDialog.open||kbdDialog.open) return;
     if(['ArrowRight','ArrowDown','PageDown',' '].includes(e.key)){ e.preventDefault(); show(current+1,true); }
     else if(['ArrowLeft','ArrowUp','PageUp'].includes(e.key)){ e.preventDefault(); show(current-1,true); }
     else if(e.key==='t'||e.key==='T'||e.key==='/'){ e.preventDefault(); renderToc(tocFilter.value); tocDialog.showModal(); tocFilter.focus(); }
+    else if(e.key==='?'){ e.preventDefault(); kbdDialog.showModal(); }
     else if(e.key==='c'||e.key==='C'){ e.preventDefault(); toggleMathOnly(); }
     else if(e.key==='m'||e.key==='M'){ e.preventDefault(); toggleMode(); }
     else if(e.key==='l'||e.key==='L'){ e.preventDefault(); toggleTheme(); }
@@ -695,7 +743,7 @@ template &lt;class T&gt; MetalBuffer upload(MetalBackend &amp;backend, const std
   updateTgm();
 
   // Lab 2: 32-Lane SIMD Butterfly & Memory Hierarchy
-  const simdGridEl = document.getElementById('simd-grid'), simdOutEl = document.getElementById('simd-out');
+  const simdGridEl = document.getElementById('simd-grid'), simdSvgEl = document.getElementById('simd-svg'), simdOutEl = document.getElementById('simd-out');
   let activeLane = 10;
   function renderSimd(){
     const rowGroup = activeLane >> 3;
@@ -709,6 +757,22 @@ template &lt;class T&gt; MetalBuffer upload(MetalBackend &amp;backend, const std
       if(l === activeLane) cls.push('sel');
       return `<button type="button" class="${cls.join(' ')}" data-lane="${l}">L${l}</button>`;
     }).join('');
+    const base = rowGroup * 8, lx = idx => 28 + (idx - base) * 56;
+    const sx = lx(activeLane), x1 = lx(p1), x2 = lx(p2), x4 = lx(p4);
+    const arc = (a, b, h, col, lbl) => {
+      const mx = (a + b) / 2;
+      return `<path d="M ${a} 48 Q ${mx} ${48 - h} ${b} 48" fill="none" stroke="${col}" stroke-width="2"></path><text x="${mx}" y="${Math.max(11, 46 - h * 0.62)}" text-anchor="middle" fill="${col}" font-size="9.5" font-weight="600">${lbl}</text>`;
+    };
+    let svgHtml = `<text x="6" y="13" fill="var(--dim)" font-size="10">Row Group ${rowGroup} XOR Butterfly (Lanes ${base}..${base+7})</text>`;
+    svgHtml += arc(sx, x4, 34, 'var(--warn)', 'XOR 4');
+    svgHtml += arc(sx, x2, 24, 'var(--acc2)', 'XOR 2');
+    svgHtml += arc(sx, x1, 14, 'var(--acc)', 'XOR 1');
+    for(let l = base; l < base + 8; l++){
+      const x = lx(l), isSel = l === activeLane;
+      const stroke = isSel ? 'var(--pink)' : (l===p1?'var(--acc)':(l===p2?'var(--acc2)':(l===p4?'var(--warn)':'var(--line)')));
+      svgHtml += `<rect x="${x-19}" y="48" width="38" height="24" rx="5" fill="var(--panel)" stroke="${stroke}" stroke-width="${isSel?2.2:1.2}"></rect><text x="${x}" y="64" text-anchor="middle" fill="${isSel?'var(--pink)':'var(--ink)'}" font-size="11" font-family="SF Mono,Menlo,monospace">L${l}</text>`;
+    }
+    simdSvgEl.innerHTML = svgHtml;
     const colStart = (activeLane & 7) * 16;
     simdOutEl.innerHTML = `<strong class="p">Lane ${activeLane} (row0=${rowGroup}, row1=${rowGroup}+Rows/2)</strong><br><span class="small">Owns cols <code>[${colStart}..${colStart+15}]</code> &rarr; <code>state0[4], state1[4]</code> (32 fp32 regs = 128 B). XOR tree: step 1 <code>L${p1}</code> &rarr; step 2 <code>L${p2}</code> &rarr; step 3 <code>L${p4}</code> sums all 8 lanes in zero TGM barriers!</span>`;
   }
@@ -831,8 +895,38 @@ template &lt;class T&gt; MetalBuffer upload(MetalBackend &amp;backend, const std
   });
   renderBugs();
 
+  function initMicroQuizzes(deckKey){
+    let qStore = {};
+    try{ qStore = JSON.parse(localStorage.getItem('splash-quiz-v1') || '{}'); }catch{}
+    const saved = qStore[deckKey] || {};
+    document.querySelectorAll('.micro-quiz[data-quiz]').forEach(box=>{
+      const qid = box.dataset.quiz, fb = box.querySelector('.mq-fb'), btns = [...box.querySelectorAll('.mq-btn')];
+      if(saved[qid]){
+        const okBtn = btns.find(b=>b.dataset.correct==='1');
+        if(okBtn){ okBtn.classList.add('ok'); fb.innerHTML = `<span class="g"><b>Mastered:</b> ${okBtn.dataset.why}</span>`; }
+      }
+      box.addEventListener('click', e=>{
+        const btn = e.target.closest('.mq-btn'); if(!btn) return;
+        btns.forEach(b=>b.classList.remove('ok','bad'));
+        const right = btn.dataset.correct === '1';
+        btn.classList.add(right ? 'ok' : 'bad');
+        fb.innerHTML = `<span class="${right?'g':'w'}">${btn.dataset.why}</span>`;
+        if(right){
+          try{
+            const cur = JSON.parse(localStorage.getItem('splash-quiz-v1') || '{}');
+            cur[deckKey] = cur[deckKey] || {}; cur[deckKey][qid] = true;
+            localStorage.setItem('splash-quiz-v1', JSON.stringify(cur));
+          }catch{}
+        }
+      });
+    });
+  }
+  initMicroQuizzes('metal-kernel-workshop.html');
+
   try{ if(localStorage.getItem('splash-deck-theme')==='light') applyTheme('light'); }catch{}
   const h = parseInt(location.hash.slice(1),10); show(Number.isNaN(h)?0:h-1);
+  addEventListener('hashchange', ()=>{ const nh = parseInt(location.hash.slice(1),10); if(!Number.isNaN(nh) && nh-1!==current) show(nh-1); });
+  addEventListener('storage', e=>{ if(e.key==='splash-deck-theme') applyTheme(e.newValue==='light'?'light':'dark'); });
 })();
 </script>
 </body>

@@ -1,0 +1,644 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Splash Step 08 - Vision, Looped &amp; Hybrid Model Architectures</title>
+<style>
+  :root{
+    --bg:#0d1117; --surface:#0f141c; --panel:#161b22; --ink:#e6edf3; --dim:#8b949e;
+    --acc:#58a6ff; --acc2:#3fb950; --warn:#d29922; --pink:#f778ba; --code:#c9d1d9;
+    --line:#30363d;
+  }
+  html[data-theme="light"]{
+    --bg:#ffffff; --surface:#f6f8fa; --panel:#eaeef2; --ink:#1f2328; --dim:#57606a;
+    --acc:#0969da; --acc2:#1a7f37; --warn:#9a6700; --pink:#bf3989; --code:#24292f;
+    --line:#d0d7de;
+  }
+  *{box-sizing:border-box}
+  .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);overflow:hidden;
+    font:16px/1.5 -apple-system,"SF Pro Text","Segoe UI",Helvetica,Arial,sans-serif}
+
+  .topbar{
+    position:fixed;top:0;left:0;right:0;z-index:20;height:48px;
+    background:rgba(13,17,23,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);
+    display:flex;align-items:center;justify-content:space-between;padding:0 16px;gap:12px;
+  }
+  html[data-theme="light"] .topbar{background:rgba(255,255,255,.94)}
+  html[data-theme="light"] .navfoot{background:rgba(255,255,255,.95)}
+  html[data-theme="light"] .copy-btn{background:rgba(255,255,255,.92)}
+  .brand{display:flex;align-items:center;gap:10px;min-width:0}
+  .brand-title{font-size:14px;font-weight:650;white-space:nowrap}
+  .pill{display:inline-flex;align-items:center;background:var(--panel);border:1px solid var(--line);
+    border-radius:999px;padding:2px 10px;font-size:12px;color:var(--acc);white-space:nowrap}
+  .top-actions{display:flex;align-items:center;gap:6px}
+  .btn{
+    appearance:none;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;
+    padding:5px 10px;font-size:12.5px;font-weight:550;cursor:pointer;display:inline-flex;align-items:center;gap:5px;text-decoration:none
+  }
+  .btn:hover{border-color:var(--acc);color:var(--acc)}
+  .btn:focus-visible,a:focus-visible,button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+  .btn[aria-pressed="true"]{background:rgba(88,166,255,.16);border-color:var(--acc);color:var(--acc)}
+  .btn:disabled{opacity:.38;cursor:default}
+  kbd{background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:1px 5px;font:11px/1.2 "SF Mono",Menlo,monospace;color:var(--dim)}
+
+  .deck{width:100vw;height:100vh}
+  .slide{display:none;width:100%;height:100%;padding:64px 56px 76px;flex-direction:column;justify-content:flex-start;overflow:auto}
+  .slide.on{display:flex}
+  body.reading-mode{height:auto;overflow:auto}
+  body.reading-mode .deck{height:auto;max-width:1120px;margin:0 auto;padding:64px 20px 88px}
+  body.reading-mode .slide{display:flex;height:auto;overflow:visible;background:var(--surface);border:1px solid var(--line);
+    border-radius:14px;padding:32px 38px;margin-bottom:28px;scroll-margin-top:64px}
+  body.reading-mode .slide::before{content:attr(data-slide-label);align-self:flex-start;margin-bottom:10px;font-size:12px;
+    font-weight:600;color:var(--dim);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:2px 10px}
+
+  h1{font-size:38px;margin:0 0 8px} h2{font-size:28px;margin:0 0 14px;color:var(--acc)} h3{font-size:18px;margin:10px 0 6px}
+  p,li{color:var(--code)} ul,ol{margin:6px 0;padding-left:22px} li{margin:4px 0}
+  .sub{color:var(--dim);font-size:17.5px;margin-bottom:14px}
+  .cols{display:flex;gap:24px;flex:0 0 auto} .col{flex:1;min-width:0}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 18px;margin:8px 0}
+  code,pre{font-family:"SF Mono",Menlo,Consolas,monospace;font-size:13px;color:var(--warn)}
+  pre{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 16px;overflow:auto;position:relative;margin:0}
+  .pre-wrap{position:relative;margin:6px 0}
+  .copy-btn{position:absolute;top:8px;right:8px;z-index:2;background:rgba(13,17,23,.85);color:var(--dim);border:1px solid var(--line);
+    border-radius:6px;padding:3px 8px;font-size:11px;cursor:pointer}
+  .copy-btn:hover,.copy-btn.copied{color:var(--acc2);border-color:var(--acc2)}
+  .math-box{background:rgba(247,120,186,.08);border:1px solid rgba(247,120,186,.32);border-left:4px solid var(--pink);
+    border-radius:8px;padding:10px 16px;margin:4px 0 10px;font-size:14px;color:var(--ink);line-height:1.5}
+  .math-box b{color:var(--pink);text-transform:uppercase;letter-spacing:.4px;font-size:11.5px}
+  .swe-box{background:rgba(88,166,255,.08);border:1px solid rgba(88,166,255,.32);border-left:4px solid var(--acc);
+    border-radius:8px;padding:9px 15px;margin:6px 0 10px;font-size:13.5px;color:var(--code);line-height:1.5}
+  .swe-box b{color:var(--acc);text-transform:uppercase;letter-spacing:.4px;font-size:11.5px}
+  .src-strip{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:-8px 0 12px}
+  .src-lbl{font-size:11px;text-transform:uppercase;letter-spacing:.4px;color:var(--dim)}
+  .src-path,.src-test,.src-sym{font-family:"SF Mono",Menlo,monospace;font-size:11.5px;border-radius:6px;padding:2px 8px;border:1px solid var(--line)}
+  .src-path{background:rgba(88,166,255,.10);border-color:rgba(88,166,255,.32);color:var(--acc)}
+  .src-test{background:rgba(210,153,34,.10);border-color:rgba(210,153,34,.32);color:var(--warn)}
+  details.contract-box{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--acc);border-radius:10px;padding:9px 14px;margin:8px 0 0;flex-shrink:0}
+  details.contract-box summary{cursor:pointer;font-weight:600;color:var(--acc);font-size:13.5px}
+  details.contract-box[open] summary{margin-bottom:8px}
+  details.contract-box pre{font-size:12px;background:var(--bg)}
+  body.math-only .pre-wrap,body.math-only pre,body.math-only details.contract-box{display:none}
+  table{border-collapse:collapse;width:100%}
+  th,td{border:1px solid var(--line);padding:6px 10px;text-align:left;font-size:13.5px}
+  th{background:var(--panel);color:var(--acc)}
+  .g{color:var(--acc2)} .w{color:var(--warn)} .k{color:var(--acc)} .p{color:var(--pink)} .d{color:var(--dim)} .mono{font-family:"SF Mono",Menlo,monospace}
+  .small{font-size:13.5px;color:var(--dim)} .center{align-items:center;justify-content:center;text-align:center}
+
+  .roadmap{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;max-width:880px;margin:18px auto 0;text-align:left}
+  .roadmap-item{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px;cursor:pointer;color:var(--ink);text-align:left}
+  .roadmap-item:hover{border-color:var(--acc)}
+  .roadmap-item .rm-k{font-size:11px;text-transform:uppercase;color:var(--acc);display:block}
+  .roadmap-item .rm-t{font-size:14px;font-weight:600;display:block}
+  .roadmap-item .rm-s{font-size:12px;color:var(--dim);display:block}
+
+  .lab-card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin:8px 0}
+  .lab-controls{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:8px 0 12px}
+  .lab-controls label{font-size:13px;color:var(--code);display:flex;align-items:center;gap:6px}
+  .lab-controls select,.lab-controls input{accent-color:var(--acc);background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:4px 8px}
+  .lab-output{background:var(--bg);border:1px solid var(--line);border-left:4px solid var(--acc2);border-radius:8px;padding:10px 14px;font-size:14px}
+  .metric-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0}
+  .metric-box{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+  .metric-box .ml{display:block;font-size:11px;text-transform:uppercase;color:var(--dim)}
+  .metric-box .mv{display:block;font-size:16.5px;font-weight:700;color:var(--acc2)}
+  .tab-bar{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 10px}
+  .tab-btn{appearance:none;background:var(--bg);color:var(--code);border:1px solid var(--line);border-radius:8px;padding:6px 11px;font-size:12.5px;font-weight:550;cursor:pointer}
+  .tab-btn:hover{border-color:var(--acc);color:var(--acc)}
+  .tab-btn.active{background:rgba(88,166,255,.16);border-color:var(--acc);color:var(--acc)}
+  .svg-box{margin:8px 0 0;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:6px 10px;flex-shrink:0}
+  .svg-box svg{width:100%;height:auto;display:block}
+  .micro-quiz{margin-top:12px;background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--pink);border-radius:10px;padding:10px 14px}
+  .mq-q{font-size:13.5px;font-weight:650;margin-bottom:7px;color:var(--ink)}
+  .mq-opts{display:flex;flex-wrap:wrap;gap:6px}
+  .mq-btn{appearance:none;background:var(--panel);color:var(--code);border:1px solid var(--line);border-radius:8px;padding:6px 11px;font-size:12.5px;font-weight:550;cursor:pointer}
+  .mq-btn:hover{border-color:var(--acc);color:var(--acc)}
+  .mq-btn.ok{border-color:var(--acc2);background:rgba(63,185,80,.16);color:var(--acc2);font-weight:650}
+  .mq-btn.bad{border-color:var(--warn);background:rgba(210,153,34,.16);color:var(--warn)}
+  .mq-fb{margin-top:7px;font-size:12.5px;color:var(--code);min-height:18px}
+
+  dialog.toc-dialog{width:min(700px,94vw);max-height:84vh;padding:0;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink)}
+  dialog.toc-dialog::backdrop{background:rgba(1,4,9,.72);backdrop-filter:blur(4px)}
+  .toc-head{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--line)}
+  .toc-search{padding:10px 18px;border-bottom:1px solid var(--line);background:var(--panel)}
+  .toc-search input{width:100%;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+  .toc-list{padding:12px 18px;overflow:auto;max-height:60vh}
+  .toc-link{width:100%;text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 10px;color:var(--code);cursor:pointer;margin-bottom:6px;display:flex;gap:8px}
+  .toc-link:hover{border-color:var(--acc)}
+
+  .navfoot{position:fixed;bottom:0;left:0;right:0;z-index:20;background:rgba(13,17,23,.94);backdrop-filter:blur(8px);
+    border-top:1px solid var(--line);padding:8px 20px 10px;display:flex;align-items:center;justify-content:space-between}
+  .bar{position:fixed;bottom:0;left:0;height:3px;background:var(--acc);transition:width .2s;z-index:25}
+  @media (max-width:900px){.slide{padding:20px 18px 82px}.cols{flex-direction:column}.roadmap,.metric-row{grid-template-columns:1fr}.brand-title{display:none}}
+  @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+  @media print{
+    :root,html[data-theme="light"]{--bg:#ffffff;--surface:#ffffff;--panel:#f6f8fa;--ink:#1f2328;--dim:#57606a;--acc:#0969da;--acc2:#1a7f37;--warn:#9a6700;--pink:#bf3989;--code:#24292f;--line:#d0d7de}
+    html,body{height:auto!important;overflow:visible!important;background:#fff!important;color:#1f2328!important}
+    .topbar,.navfoot,.bar,.copy-btn,dialog{display:none!important}
+    .deck{height:auto!important;padding:0!important;max-width:none!important}
+    .slide{display:flex!important;height:auto!important;overflow:visible!important;page-break-after:always;break-after:page;padding:18px 14px!important;border:0!important}
+    pre{white-space:pre-wrap;word-break:break-word}
+  }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-title">Step 08 &middot; Vision, Looped &amp; Hybrid Model Architectures</span>
+    <span class="pill" id="chapter-pill">Model Families &amp; Loop Depth</span>
+  </div>
+  <div class="top-actions">
+    <a class="btn" href="index.html">&larr; Hub</a>
+    <button type="button" class="btn" id="toc-btn">Contents <kbd>T</kbd></button>
+    <button type="button" class="btn" id="code-btn" aria-pressed="false">Hide Code <kbd>C</kbd></button>
+    <button type="button" class="btn" id="mode-btn" aria-pressed="false">Reading Mode <kbd>M</kbd></button>
+    <button type="button" class="btn" id="theme-btn" aria-pressed="false">Light <kbd>L</kbd></button>
+    <button type="button" class="btn" id="kbd-btn" title="Keyboard shortcuts">?</button>
+  </div>
+</header>
+
+<dialog id="kbd-dialog" class="toc-dialog" closedby="any" aria-labelledby="kbd-title">
+  <div class="toc-head"><h2 id="kbd-title" style="margin:0;font-size:18px">Keyboard Shortcuts</h2><form method="dialog"><button type="submit" class="btn">Close <kbd>Esc</kbd></button></form></div>
+  <div class="toc-list">
+    <table>
+      <tr><td><kbd>&rarr;</kbd> <kbd>Space</kbd> <kbd>PgDn</kbd></td><td>Next slide</td></tr>
+      <tr><td><kbd>&larr;</kbd> <kbd>PgUp</kbd></td><td>Previous slide</td></tr>
+      <tr><td><kbd>T</kbd> or <kbd>/</kbd></td><td>Open &amp; search Table of Contents</td></tr>
+      <tr><td><kbd>C</kbd></td><td>Hide / Show code blocks</td></tr>
+      <tr><td><kbd>M</kbd></td><td>Toggle Reading Mode (scroll all slides)</td></tr>
+      <tr><td><kbd>L</kbd></td><td>Toggle Light / Dark theme</td></tr>
+      <tr><td><kbd>?</kbd></td><td>Show this shortcuts dialog</td></tr>
+    </table>
+  </div>
+</dialog>
+
+<dialog id="toc-dialog" class="toc-dialog" closedby="any" aria-labelledby="toc-title">
+  <div class="toc-head"><h2 id="toc-title" style="margin:0;font-size:18px">Vision, Looped &amp; Hybrid Models Contents</h2><form method="dialog"><button type="submit" class="btn">Close <kbd>Esc</kbd></button></form></div>
+  <div class="toc-search"><search><input type="search" id="toc-filter" placeholder="Filter slides (e.g. Inkling2Loop, Flint, MDFV0001, SparseRowStore, WeightSource)..."></search></div>
+  <nav class="toc-list" id="toc-list" aria-label="Slide list"></nav>
+</dialog>
+
+<main class="deck">
+
+<!-- 01 TITLE -->
+<section class="slide center">
+  <h1>Beyond Dense Transformers: Vision, Looped &amp; Sparse Models</h1>
+  <p class="sub">Step 08: how Splash's shared engine runs <code>Inkling2Loop</code> looped recurrence, <code>Flint</code> NoPE + sliding windows, <code>MDFV0001</code> vision towers, <code>SparseRowStore</code> SSD tables, and immutable <code>WeightSource</code> checkpoints.</p>
+  <div class="roadmap">
+    <button type="button" class="roadmap-item" data-jump="1"><span class="rm-k">Slides 2&ndash;3</span><span class="rm-t">4 Model Families &amp; Inkling2Loop (24L &rarr; 48&times;)</span><span class="rm-s">Looped middle block + private per-pass state slots</span></button>
+    <button type="button" class="roadmap-item" data-jump="3"><span class="rm-k">Slides 4&ndash;5</span><span class="rm-t">Flint Sliding/NoPE &amp; MDFV0001 Vision Towers</span><span class="rm-s">Attention sinks + strict BF16 repacking</span></button>
+    <button type="button" class="roadmap-item" data-jump="5"><span class="rm-k">Slides 6&ndash;7</span><span class="rm-t">SparseRowStore SSD &amp; WeightSource Identity</span><span class="rm-s">26.8 GiB n-gram staging + inode immutability</span></button>
+    <button type="button" class="roadmap-item" data-jump="7"><span class="rm-k">Slides 8&ndash;10</span><span class="rm-t">Vision Lab, Model Comparator &amp; Test Oracles</span><span class="rm-s">Patch budget calculator, quizzes &amp; engine tests</span></button>
+  </div>
+</section>
+
+<!-- 02 SHARED ENGINE, FOUR FAMILIES -->
+<section class="slide">
+  <h2>1. One Shared Engine, Four Non-Dense Model Families</h2>
+  <div class="src-strip"><span class="src-lbl">Models</span><span class="src-path">runtime/model/ModelFactory.cpp</span><span class="src-path">runtime/model/Qwen4Exp.hpp</span><span class="src-path">runtime/model/Qwen3_6Moe.hpp</span><span class="src-path">runtime/model/Flint.hpp</span><span class="src-path">runtime/model/Inkling2Loop.hpp</span></div>
+  <table>
+    <tr><th>Architecture</th><th>Attn / Sequence Mix</th><th>Position / Bias</th><th>FFN / MoE &amp; Context</th></tr>
+    <tr><td><code>Qwen4Exp</code></td><td>GDN + QSA sparse attn (40L)</td><td>RoPE + YaRN</td><td>256 experts (8+1) + PLE table</td></tr>
+    <tr><td><code>Qwen3_6Moe</code></td><td>GDN (16K/32V) + full attn (40L)</td><td>RoPE + YaRN</td><td>MoE + 262K native / 1M YaRN</td></tr>
+    <tr><td><code>Flint</code></td><td>49L all attn (35 win 513, 14 full)</td><td>RoPE (theta=1e4) + 14 NoPE + sinks</td><td>2 dense + 47 MoE (6/256 + 2&times; shared)</td></tr>
+    <tr><td><code>Inkling2Loop</code></td><td>24L weights &rarr; 48 applications</td><td>Relative rank-16 bias (1,024) + sinks</td><td>128 softcapped MoE + 4-tap short conv</td></tr>
+  </table>
+  <div class="svg-box">
+    <svg viewBox="0 0 820 96" role="img" aria-label="Shared ModelFactory to Layout to Metal/ANE/SSD runtime pipeline">
+      <defs><marker id="arr-mod-flow" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><polygon points="0 0, 6 3, 0 6" fill="var(--acc)"></polygon></marker></defs>
+      <rect x="12" y="14" width="174" height="68" rx="9" fill="var(--panel)" stroke="var(--acc)" stroke-width="1.4"></rect>
+      <text x="99" y="38" text-anchor="middle" fill="var(--acc)" font-size="11.5" font-weight="700">ModelFactory</text>
+      <text x="99" y="56" text-anchor="middle" fill="var(--ink)" font-size="10.5">GGUF / Safetensors</text>
+      <text x="99" y="71" text-anchor="middle" fill="var(--dim)" font-size="9.5">detects modelType/arch</text>
+      <line x1="186" y1="48" x2="216" y2="48" stroke="var(--acc)" stroke-width="2" marker-end="url(#arr-mod-flow)"></line>
+      <rect x="220" y="14" width="178" height="68" rx="9" fill="var(--panel)" stroke="var(--pink)" stroke-width="1.4"></rect>
+      <text x="309" y="38" text-anchor="middle" fill="var(--pink)" font-size="11.5" font-weight="700">Family Layout</text>
+      <text x="309" y="56" text-anchor="middle" fill="var(--ink)" font-size="10.5">Qwen / Flint / Loop</text>
+      <text x="309" y="71" text-anchor="middle" fill="var(--dim)" font-size="9.5">layer map &amp; shapes</text>
+      <line x1="398" y1="48" x2="428" y2="48" stroke="var(--acc)" stroke-width="2" marker-end="url(#arr-mod-flow)"></line>
+      <rect x="432" y="14" width="178" height="68" rx="9" fill="var(--panel)" stroke="var(--warn)" stroke-width="1.4"></rect>
+      <text x="521" y="38" text-anchor="middle" fill="var(--warn)" font-size="11.5" font-weight="700">Shared Target &amp; Ops</text>
+      <text x="521" y="56" text-anchor="middle" fill="var(--ink)" font-size="10.5">QwenTarget / LoopTarget</text>
+      <text x="521" y="71" text-anchor="middle" fill="var(--dim)" font-size="9.5">KV + Conv + MoE + Vision</text>
+      <line x1="610" y1="48" x2="640" y2="48" stroke="var(--acc)" stroke-width="2" marker-end="url(#arr-mod-flow)"></line>
+      <rect x="644" y="14" width="164" height="68" rx="9" fill="var(--panel)" stroke="var(--acc2)" stroke-width="1.4"></rect>
+      <text x="726" y="38" text-anchor="middle" fill="var(--acc2)" font-size="11.5" font-weight="700">Hardware Runtime</text>
+      <text x="726" y="56" text-anchor="middle" fill="var(--ink)" font-size="10.5">Metal + ANE + SSD</text>
+      <text x="726" y="71" text-anchor="middle" fill="var(--dim)" font-size="9.5">DFlash2 + ARC govern</text>
+    </svg>
+  </div>
+</section>
+
+<!-- 03 INKLING2LOOP LOOPED DEPTH -->
+<section class="slide">
+  <h2>2. Looped Depth: <code>Inkling-2-Mini</code> (24 Weight Layers &rarr; 48 Applications)</h2>
+  <div class="src-strip"><span class="src-lbl">Looped Transformer</span><span class="src-path">runtime/model/Inkling2Loop.hpp</span><span class="src-path">runtime/model/Inkling2LoopSteps.cpp</span><span class="src-path">runtime/model/Inkling2LoopTarget.hpp</span></div>
+  <div class="math-box"><b>Weight tying with unshared state:</b> <code>Inkling2Loop</code> holds only <b>24</b> Transformer weight layers yet runs <b>48</b> layer applications per token: layers <code>0..5</code>, layers <code>6..17</code> executed <b>3 times</b>, then layers <code>18..23</code>! Crucially, every one of the 48 applications owns its own KV &amp; 4-tap conv state slot.</div>
+  <div class="svg-box">
+    <svg viewBox="0 0 820 88" role="img" aria-label="Inkling2Loop 24-layer to 48-application execution flow">
+      <defs><marker id="arr-loop-flow" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><polygon points="0 0, 6 3, 0 6" fill="var(--acc2)"></polygon></marker></defs>
+      <rect x="14" y="14" width="142" height="58" rx="8" fill="var(--panel)" stroke="var(--acc)" stroke-width="1.4"></rect>
+      <text x="85" y="38" text-anchor="middle" fill="var(--acc)" font-size="11.5" font-weight="700">Layers 0..5</text>
+      <text x="85" y="56" text-anchor="middle" fill="var(--dim)" font-size="10">Apps 0..5 (entry)</text>
+      <line x1="156" y1="43" x2="188" y2="43" stroke="var(--acc2)" stroke-width="2" marker-end="url(#arr-loop-flow)"></line>
+      <rect x="192" y="10" width="424" height="66" rx="9" fill="var(--panel)" stroke="var(--pink)" stroke-width="1.6"></rect>
+      <text x="404" y="33" text-anchor="middle" fill="var(--pink)" font-size="12" font-weight="700">Layers 6..17 Looped &times;3 (Apps 6..41)</text>
+      <text x="404" y="51" text-anchor="middle" fill="var(--ink)" font-size="10.5">Pass 1 (6..17) &rarr; Pass 2 (18..29) &rarr; Pass 3 (30..41) &mdash; pass messages gate q,k,v,FFN</text>
+      <text x="404" y="67" text-anchor="middle" fill="var(--dim)" font-size="9.5">Distinct KV + 4-tap conv state per application; shared weights on disk/RAM</text>
+      <line x1="616" y1="43" x2="648" y2="43" stroke="var(--acc2)" stroke-width="2" marker-end="url(#arr-loop-flow)"></line>
+      <rect x="652" y="14" width="154" height="58" rx="8" fill="var(--panel)" stroke="var(--acc2)" stroke-width="1.4"></rect>
+      <text x="729" y="38" text-anchor="middle" fill="var(--acc2)" font-size="11.5" font-weight="700">Layers 18..23</text>
+      <text x="729" y="56" text-anchor="middle" fill="var(--dim)" font-size="10">Apps 42..47 + Head</text>
+    </svg>
+  </div>
+  <details class="contract-box">
+    <summary>Architecture Details: <code>runtime/model/Inkling2Loop.hpp</code></summary>
+    <pre><span class="d">// Inkling-2-Mini (24 query heads / 8 KV heads of 128, no RoPE):</span>
+- Relative rank-16 attention bias over 1,024 distances + per-head sink logit
+- 4 full-attention layers + 20 sliding-window layers (1,024 keys) + 4-tap causal conv
+- Block residual stack at layers 0, 6, 12, 18 mixed via learned queries
+- 128 MoE experts of 1,152 (top-8 sigmoid + bias); softcapped 201,024-row vocab
+- DFlash2 draft reads apps 5, 23, 41 + final norm</pre>
+  </details>
+</section>
+
+<!-- 04 FLINT & QWEN3.6 MOE -->
+<section class="slide">
+  <h2>3. Sliding Windows, NoPE &amp; Attention Sinks (<code>Flint</code> &amp; <code>Qwen3_6Moe</code>)</h2>
+  <div class="src-strip"><span class="src-lbl">Layouts</span><span class="src-path">runtime/model/Flint.hpp</span><span class="src-path">runtime/model/Qwen3_6Moe.hpp</span><span class="src-path">runtime/model/QwenHybridLayout.hpp</span><span class="src-path">runtime/model/QwenTarget.cpp</span></div>
+  <div class="cols">
+    <div class="col">
+      <div class="panel">
+        <h3><code>Flint</code> Reuses <code>QwenTarget.cpp</code> Without GDN</h3>
+        <ul>
+          <li><b>Mixed Attention:</b> 35/49 layers use a <b>513-key sliding window</b> + RoPE (<code>theta=1e4</code>); 14 layers (<code>0, 1, 48</code> + every 4th in <code>5..45</code>) attend globally with <b>NoPE</b>.</li>
+          <li><b>Learned Attention Sinks:</b> adds one per-head sink logit to the softmax denominator (absorbing excess mass without contributing a value vector).</li>
+          <li><b>Double-Width Shared Expert:</b> runs as 2 slices of routed width inside <code>ops::MoeShape</code> beside top-6 of 256 sigmoid-weighted experts.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="col">
+      <details class="contract-box" style="margin-top:0" open>
+        <summary>Header Contract: <code>runtime/model/Qwen3_6Moe.hpp</code></summary>
+        <pre><span class="d">// Qwen3.6-35B-A3B layout descriptor (verbatim fields)</span>
+struct Qwen3_6MoeLayout final : QwenHybridLayout {
+  static constexpr std::string_view modelType = "qwen3_5_moe_text";
+  static constexpr std::string_view ggufArchitecture = "qwen35moe";
+  constexpr Qwen3_6MoeLayout() : QwenHybridLayout{{
+    .nativeContextTokens = 262'144, .yarnContextTokens = 1'010'000,
+    .layers = 40, .hiddenSize = 2048, .vocabularySize = 248320,
+    .gdnKeyHeads = 16, .gdnValueHeads = 32, .gdnHeadDimension = 128,
+    .attentionQueryHeads = 16, .attentionKvHeads = 2, .attentionHeadDimension = 256
+  }} {}
+};</pre>
+      </details>
+    </div>
+  </div>
+</section>
+
+<!-- 05 MDFV0001 VISION TOWERS -->
+<section class="slide">
+  <h2>4. Multimodal Vision Towers (<code>MDFV0001</code>) &amp; Exact BF16 Conversion</h2>
+  <div class="src-strip"><span class="src-lbl">Vision</span><span class="src-path">runtime/model/VisionPreparation.hpp</span><span class="src-path">runtime/model/VisionLoader.cpp</span><span class="src-path">runtime/model/QwenVision.hpp</span><span class="src-path">runtime/model/InklingVision.hpp</span></div>
+  <div class="swe-box"><b>One vision binary image (<code>MDFV0001</code>) for both formats:</b> Qwen safetensors and GGUF <code>mmproj</code> towers compile into an aligned section image decoupled from text weights via <code>ops::VisionLayout</code> &mdash; with zero silent rounding loss!</div>
+  <div class="cols">
+    <div class="col">
+      <div class="panel">
+        <h3>Strict Load-Time Guarantees</h3>
+        <ul>
+          <li><b>Exact BF16 Only:</b> <code>F32</code>/<code>F16</code> vision tensors convert to <code>BF16</code> <em>only</em> if every element equals a exact BF16 value; otherwise loading fails fast.</li>
+          <li><b>Dual Temporal Patch Embed:</b> GGUF patch embeddings pack two temporal frames cleanly for video/image sequences.</li>
+          <li><b>Native Q8_0 Support:</b> Inkling Q8_0 mmproj matrices preserve raw 32-code <code>plane0</code> + F16 <code>meta</code> via <code>Section::q8Planes</code>.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="col">
+      <details class="contract-box" style="margin-top:0" open>
+        <summary>Header Contract: <code>runtime/model/VisionPreparation.hpp</code></summary>
+        <pre>struct Input { std::string name; SourceTensor tensor; };
+struct Section {
+  std::string mlx, gguf;
+  uint32_t rows, columns, storedRows, storedColumns;
+  bool patch = false; <span class="d">// patch embedding rows reordered</span>
+};</pre>
+      </details>
+    </div>
+  </div>
+</section>
+
+<!-- 06 SPARSEROWSTORE SSD TABLES -->
+<section class="slide">
+  <h2>5. <code>SparseRowStore</code>: 26.8 GiB SSD Tables in ~64 MiB RAM</h2>
+  <div class="src-strip"><span class="src-lbl">SSD Table</span><span class="src-path">runtime/model/SparseRowStore.hpp</span><span class="src-path">runtime/model/SparseRowStore.cpp</span><span class="src-path">runtime/model/SsdReaders.cpp</span></div>
+  <div class="swe-box"><b>How Qwen4's 26.8 GiB n-gram embedding fits in RAM:</b> fixed-size native rows stay inside the source file while <code>SparseRowStore</code> caches hot rows in ~64 MiB host RAM and stages each command's unique rows ahead of GPU submission.</div>
+  <div class="cols">
+    <div class="col">
+      <div class="panel">
+        <h3>Zero GPU Wait &amp; Tamper Proofing</h3>
+        <ul>
+          <li><b>Ahead-of-Submission Staging:</b> <code>stage()</code> gathers distinct row IDs into GPU staging before <code>submit()</code>; the calling thread reads too so staging finishes even if <code>SsdReaders</code> are busy.</li>
+          <li><b>Post-Read Source Check:</b> a row enters the host cache only after verifying the file did not change on disk!</li>
+          <li><b>Fail-Closed Poisoning:</b> a short read or modified source file throws <code>SparseRowError</code> and poisons future stages rather than serving corrupt bytes.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="col">
+      <details class="contract-box" style="margin-top:0">
+        <summary>Behavioral Contract: <code>SparseRowStore.hpp</code></summary>
+        <pre><span class="d">// stage() vs prefetch() semantics:</span>
+- stage(): deduplicates row IDs, reads via SsdReaders + caller,
+  blocks until all rows reside in GPU staging; throws SparseRowError
+  on disk mismatch and leaves cache untouched.
+- prefetch(): best-effort hint; drops failed reads silently so stage()
+  re-reads cleanly when needed.</pre>
+      </details>
+    </div>
+  </div>
+</section>
+
+<!-- 07 WEIGHTSOURCE & ZERO-COPY IMAGES -->
+<section class="slide">
+  <h2>6. <code>WeightSource</code>: Immutable File Identity &amp; Zero-Copy Restore</h2>
+  <div class="src-strip"><span class="src-lbl">Weights</span><span class="src-path">runtime/model/WeightSource.hpp</span><span class="src-path">runtime/model/WeightImages.hpp</span><span class="src-path">runtime/model/SafetensorsImage.hpp</span><span class="src-path">runtime/model/GgufImage.hpp</span></div>
+  <div class="cols">
+    <div class="col">
+      <div class="panel">
+        <h3>Safe Release &amp; Restore Under Memory Pressure</h3>
+        <p class="small"><code>WeightSource</code> holds the open weight file descriptor until unload so <code>WeightImages</code> can release optional Metal buffers (<code>releaseMemory</code>) during <code>MemoryPressure::Warning</code> and re-hydrate them later via <code>restoreMemory</code>.</p>
+        <p class="small"><code>identity()</code> pins exact <code>(device, inode, size, mtime_sec, mtime_nsec)</code>; overwriting a model file on disk triggers <code>checkUnchanged()</code> failure cleanly while atomic path replacement leaves open descriptors intact.</p>
+      </div>
+    </div>
+    <div class="col">
+      <details class="contract-box" style="margin-top:0" open>
+        <summary>Class Contract: <code>runtime/model/WeightSource.hpp</code></summary>
+        <pre>class WeightSource final {
+public:
+  explicit WeightSource(const std::filesystem::path &amp;path);
+  [[nodiscard]] int descriptor() const noexcept;
+  [[nodiscard]] uint64_t bytes() const noexcept;
+  [[nodiscard]] std::array&lt;int64_t, 5&gt; identity() const noexcept;
+  void readData(uint64_t offset, std::span&lt;uint8_t&gt; bytes) const;
+};</pre>
+      </details>
+    </div>
+  </div>
+</section>
+
+<!-- 08 LAB 1: VISION PATCH & PAYLOAD LAB -->
+<section class="slide">
+  <h2>Interactive Lab 1 &middot; Vision Patch, Token &amp; <code>SPLH</code> Payload Calculator</h2>
+  <p class="sub">Adjust image resolution, patch stride, spatial merge factor, and multi-image count to inspect vision patch limits and raw <code>SPLH</code> v16 wire bytes.</p>
+  <div class="lab-card">
+    <div class="lab-controls">
+      <label>Image Size:
+        <select id="vis-res">
+          <option value="384x384">384 &times; 384</option>
+          <option value="768x768" selected>768 &times; 768</option>
+          <option value="1024x1024">1024 &times; 1024</option>
+          <option value="1536x1024">1536 &times; 1024</option>
+        </select>
+      </label>
+      <label>Patch Size:
+        <select id="vis-patch">
+          <option value="14">14 px</option>
+          <option value="16" selected>16 px</option>
+        </select>
+      </label>
+      <label>Spatial Merge:
+        <select id="vis-merge">
+          <option value="4" selected>2&times;2 Merge (&divide;4 tokens)</option>
+          <option value="1">None (1&times;)</option>
+        </select>
+      </label>
+      <label>Images in Turn: <input type="range" id="vis-cnt" min="1" max="8" step="1" value="2"> <span class="mono" id="vis-cv">2</span></label>
+    </div>
+    <div class="metric-row">
+      <div class="metric-box"><span class="ml">Patches / Image (Cap 16,384)</span><span class="mv" id="vis-pat">-</span></div>
+      <div class="metric-box"><span class="ml">Injected Vision Tokens</span><span class="mv" id="vis-tok">-</span></div>
+      <div class="metric-box"><span class="ml">SPLH RGB Payload (Cap 256 MiB)</span><span class="mv" id="vis-mib">-</span></div>
+    </div>
+    <div class="lab-output" id="vis-out"></div>
+  </div>
+</section>
+
+<!-- 09 LAB 2: MODEL FAMILY COMPARATOR + QUIZ 1 -->
+<section class="slide">
+  <h2>Interactive Lab 2 &middot; Model Family Architecture Comparator</h2>
+  <p class="sub">Switch model families to compare weight layers vs executed steps, attention/position rules, and MoE/table design inside Splash's unified runtime.</p>
+  <div class="lab-card">
+    <div class="tab-bar" id="mf-tabs" role="tablist" aria-label="Splash model families"></div>
+    <div class="metric-row">
+      <div class="metric-box"><span class="ml">Weights &rarr; Executed Steps</span><span class="mv" id="mf-layers">-</span></div>
+      <div class="metric-box"><span class="ml">Attention &amp; Position Mix</span><span class="mv" id="mf-attn">-</span></div>
+      <div class="metric-box"><span class="ml">FFN / MoE &amp; Special Tables</span><span class="mv" id="mf-moe">-</span></div>
+    </div>
+    <div class="lab-output" id="mf-out"></div>
+  </div>
+  <div class="micro-quiz" data-quiz="mod-q1">
+    <div class="mq-q">Quick Check: In <code>Inkling2Loop</code>, how does Splash execute 48 layer applications from 24 weight layers without corrupting KV or conv history?</div>
+    <div class="mq-opts">
+      <button type="button" class="mq-btn" data-why="Sharing one KV buffer across 3 passes would overwrite Pass 1 keys and break attention causality.">Reuses one KV buffer across all 3 passes</button>
+      <button type="button" class="mq-btn" data-correct="1" data-why="Exact! Each of the 48 executed applications owns its own KV and 4-tap conv state slot while mapping weight matrices onto layers 6..17 across 3 passes.">Each of the 48 applications owns its own KV &amp; 4-tap conv state slot while reusing weight layers 6&ndash;17</button>
+      <button type="button" class="mq-btn" data-why="All 48 applications run inside the unified GPU engine with persistent state slots.">Runs Passes 2&ndash;3 on the CPU without KV cache</button>
+    </div>
+    <div class="mq-fb"></div>
+  </div>
+</section>
+
+<!-- 10 VERIFICATION ORACLES & SUMMARY -->
+<section class="slide">
+  <h2>Verification Oracles &amp; End-to-End Suites</h2>
+  <div class="src-strip"><span class="src-lbl">Tests</span><span class="src-test">dev/tests/engine/vision_preparation_test.cpp</span><span class="src-test">dev/tests/engine/inkling_vision_metal_test.mm</span><span class="src-test">dev/tests/engine/inkling2_target_test.mm</span><span class="src-test">dev/tests/engine/sparse_row_store_test.cpp</span><span class="src-test">dev/tests/engine/safetensors_checkpoint_test.cpp</span></div>
+  <pre>make -C /Users/mymac/splash/qwen4-option27 -j8 build/engine-tests/engine
+/Users/mymac/splash/qwen4-option27/build/engine-tests/engine \
+  --gtest_filter="*Vision*:*Inkling*:*SparseRow*:*Safetensors*"</pre>
+  <div class="swe-box" style="margin-top:12px"><b>All 8 Splash Decks Complete:</b> return to <a href="index.html" style="color:var(--acc)">Interactive Tutorial Hub</a> &middot; <a href="math-foundations-tutorial.html" style="color:var(--acc)">Step 01 (Math)</a> &middot; <a href="serving-and-constraints-tutorial.html" style="color:var(--acc)">Step 07 (Serving)</a> &middot; <a href="kernel-optimizations.html#4" style="color:var(--acc)">Step 02 (Master Stack)</a></div>
+  <div class="micro-quiz" data-quiz="mod-q2">
+    <div class="mq-q">Quick Check: What does <code>SparseRowStore</code> do if the underlying weight file on disk is modified after opening?</div>
+    <div class="mq-opts">
+      <button type="button" class="mq-btn" data-why="Silently reloading new bytes mid-run would mix old and new weights across layers!">Reloads rows silently on next read</button>
+      <button type="button" class="mq-btn" data-correct="1" data-why="Spot on! SparseRowStore verifies file immutability after reads, refuses to cache dirty rows, and poisons future stages with SparseRowError.">Rejects caching those rows and poisons the store with <code>SparseRowError</code> so old and new bytes never mix</button>
+      <button type="button" class="mq-btn" data-why="Fallback to zeroes would silently corrupt every embedding lookup.">Zero-fills missing rows and warns once</button>
+    </div>
+    <div class="mq-fb"></div>
+  </div>
+</section>
+
+</main>
+<div class="bar" id="bar"></div>
+<footer class="navfoot">
+  <div><button type="button" class="btn" id="prev-btn">&larr; Prev</button> <button type="button" class="btn" id="next-btn">Next &rarr;</button></div>
+  <div class="small"><span id="live-status" class="sr-only" aria-live="polite"></span>Slide <strong id="num">1</strong> of <span id="tot"></span></div>
+</footer>
+
+<script>
+(() => {
+  const slides = [...document.querySelectorAll('.slide')];
+  const tot = document.getElementById('tot'), num = document.getElementById('num'), bar = document.getElementById('bar');
+  const prevBtn = document.getElementById('prev-btn'), nextBtn = document.getElementById('next-btn');
+  const tocBtn = document.getElementById('toc-btn'), codeBtn = document.getElementById('code-btn'), modeBtn = document.getElementById('mode-btn'), themeBtn = document.getElementById('theme-btn');
+  const tocDialog = document.getElementById('toc-dialog'), tocList = document.getElementById('toc-list'), tocFilter = document.getElementById('toc-filter');
+  const kbdBtn = document.getElementById('kbd-btn'), kbdDialog = document.getElementById('kbd-dialog');
+  const pill = document.getElementById('chapter-pill'), liveStatus = document.getElementById('live-status');
+  const chapters = [[0,'Model Families & Loop Depth'],[3,'Flint, Qwen3.6 & MDFV0001 Vision'],[5,'SparseRowStore & WeightSource'],[7,'Labs & Model Oracle Tests']];
+  let current = 0;
+
+  function chapterFor(i){ let c = chapters[0][1]; for(const [s,l] of chapters) if(i>=s) c=l; return c; }
+  function titleFor(s,i){ const h = s.querySelector('h1,h2'); return h ? h.textContent.trim() : `Slide ${i+1}`; }
+  slides.forEach((s,i)=>{ s.dataset.slideLabel = `Slide ${i+1} · ${chapterFor(i)}`; s.id = `slide-${i+1}`; });
+  tot.textContent = slides.length;
+
+  function show(n, scroll=false){
+    current = Math.max(0, Math.min(slides.length-1, n));
+    slides.forEach((s,k)=>s.classList.toggle('on', k===current));
+    num.textContent = current+1;
+    bar.style.width = ((current+1)/slides.length*100)+'%';
+    pill.textContent = chapterFor(current);
+    prevBtn.disabled = current===0; nextBtn.disabled = current===slides.length-1;
+    liveStatus.textContent = `Slide ${current+1} of ${slides.length}: ${titleFor(slides[current], current)}`;
+    history.replaceState(null, '', `#${current+1}`);
+    try{
+      const key = 'vision-looped-and-hybrid-models-tutorial.html';
+      const store = JSON.parse(localStorage.getItem('splash-progress-v1') || '{}');
+      const prev = store[key] || { visited: [] };
+      const set = new Set(prev.visited); set.add(current + 1);
+      store[key] = { last: current + 1, total: slides.length, visited: [...set].sort((a,b)=>a-b), updatedAt: Date.now() };
+      localStorage.setItem('splash-progress-v1', JSON.stringify(store));
+    }catch{}
+    if(document.body.classList.contains('reading-mode') && scroll) slides[current].scrollIntoView({behavior:'smooth',block:'start'});
+  }
+  function renderToc(q=''){
+    const needle = q.trim().toLowerCase(); tocList.textContent = '';
+    slides.forEach((s,i)=>{
+      const t = titleFor(s,i);
+      if(needle && !(t + ' ' + s.textContent).toLowerCase().includes(needle)) return;
+      const b = document.createElement('button'); b.type='button'; b.className='toc-link';
+      b.innerHTML = `<span class="mono" style="color:var(--dim)">${String(i+1).padStart(2,'0')}</span><span>${t}</span>`;
+      b.addEventListener('click', ()=>{ show(i,true); if(tocDialog.open) tocDialog.close(); });
+      tocList.appendChild(b);
+    });
+  }
+  function applyTheme(t){
+    const light = t==='light';
+    if(light) document.documentElement.dataset.theme='light'; else document.documentElement.removeAttribute('data-theme');
+    themeBtn.setAttribute('aria-pressed', light?'true':'false');
+    themeBtn.innerHTML = light ? 'Dark <kbd>L</kbd>' : 'Light <kbd>L</kbd>';
+    try{ localStorage.setItem('splash-deck-theme', light?'light':'dark'); }catch{}
+  }
+  function toggleTheme(){ applyTheme(document.documentElement.dataset.theme==='light'?'dark':'light'); }
+  function toggleMode(){
+    const on = document.body.classList.toggle('reading-mode');
+    modeBtn.setAttribute('aria-pressed', on?'true':'false');
+    modeBtn.innerHTML = on ? 'Slide Mode <kbd>M</kbd>' : 'Reading Mode <kbd>M</kbd>';
+    if(on) slides[current].scrollIntoView({behavior:'auto',block:'start'});
+  }
+  function toggleMathOnly(){
+    const on = document.body.classList.toggle('math-only');
+    codeBtn.setAttribute('aria-pressed', on?'true':'false');
+    codeBtn.innerHTML = on ? 'Show Code <kbd>C</kbd>' : 'Hide Code <kbd>C</kbd>';
+  }
+
+  prevBtn.addEventListener('click', ()=>show(current-1,true));
+  nextBtn.addEventListener('click', ()=>show(current+1,true));
+  codeBtn.addEventListener('click', toggleMathOnly);
+  modeBtn.addEventListener('click', toggleMode);
+  themeBtn.addEventListener('click', toggleTheme);
+  tocBtn.addEventListener('click', ()=>{ renderToc(tocFilter.value); tocDialog.showModal(); tocFilter.focus(); });
+  kbdBtn.addEventListener('click', ()=>kbdDialog.showModal());
+  tocFilter.addEventListener('input', ()=>renderToc(tocFilter.value));
+  document.addEventListener('click', e=>{ const b = e.target.closest('[data-jump]'); if(b) show(parseInt(b.dataset.jump,10), true); });
+  addEventListener('keydown', e=>{
+    const tag = (document.activeElement && document.activeElement.tagName)||'';
+    if(tag==='INPUT'||tag==='SELECT'||tocDialog.open||kbdDialog.open) return;
+    if(['ArrowRight','ArrowDown','PageDown',' '].includes(e.key)){ e.preventDefault(); show(current+1,true); }
+    else if(['ArrowLeft','ArrowUp','PageUp'].includes(e.key)){ e.preventDefault(); show(current-1,true); }
+    else if(e.key==='t'||e.key==='T'||e.key==='/'){ e.preventDefault(); renderToc(tocFilter.value); tocDialog.showModal(); tocFilter.focus(); }
+    else if(e.key==='?'){ e.preventDefault(); kbdDialog.showModal(); }
+    else if(e.key==='c'||e.key==='C'){ e.preventDefault(); toggleMathOnly(); }
+    else if(e.key==='m'||e.key==='M'){ e.preventDefault(); toggleMode(); }
+    else if(e.key==='l'||e.key==='L'){ e.preventDefault(); toggleTheme(); }
+  });
+
+  document.querySelectorAll('pre').forEach(pre=>{
+    const wrap = document.createElement('div'); wrap.className='pre-wrap'; pre.parentNode.insertBefore(wrap,pre); wrap.appendChild(pre);
+    const c = document.createElement('button'); c.type='button'; c.className='copy-btn'; c.textContent='Copy';
+    c.addEventListener('click', async ()=>{ try{ await navigator.clipboard.writeText(pre.innerText); }catch{} c.textContent='Copied'; setTimeout(()=>c.textContent='Copy',1200); });
+    wrap.appendChild(c);
+  });
+
+  // Lab 1: Vision Patch, Token & SPLH RGB Payload
+  const vRes = document.getElementById('vis-res'), vPatch = document.getElementById('vis-patch');
+  const vMerge = document.getElementById('vis-merge'), vCnt = document.getElementById('vis-cnt'), vCv = document.getElementById('vis-cv');
+  const vPat = document.getElementById('vis-pat'), vTok = document.getElementById('vis-tok'), vMib = document.getElementById('vis-mib'), vOut = document.getElementById('vis-out');
+  function updateVisLab(){
+    const [w, h] = vRes.value.split('x').map(n=>parseInt(n,10));
+    const p = parseInt(vPatch.value,10), merge = parseInt(vMerge.value,10), cnt = parseInt(vCnt.value,10);
+    vCv.textContent = cnt;
+    const patPerImg = Math.ceil(w / p) * Math.ceil(h / p);
+    const tokTotal = cnt * Math.ceil(patPerImg / merge);
+    const mib = (cnt * w * h * 3) / (1024 * 1024);
+    const okPat = patPerImg <= 16384 && mib <= 256;
+    vPat.textContent = `${patPerImg.toLocaleString()} (${okPat?'OK':'OVER'})`;
+    vPat.style.color = patPerImg <= 16384 ? 'var(--acc2)' : 'var(--warn)';
+    vTok.textContent = `${tokTotal.toLocaleString()} toks`;
+    vMib.textContent = `${mib.toFixed(2)} MiB`;
+    vOut.innerHTML = `<strong class="${okPat?'g':'w'}">Per image: ${Math.ceil(w/p)}&times;${Math.ceil(h/p)} = ${patPerImg.toLocaleString()} patches &rarr; ${Math.ceil(patPerImg/merge).toLocaleString()} merged LLM tokens</strong><br><span class="small">SPLH v16 ships ${cnt} image(s) using ${mib.toFixed(2)} MiB of resized RGB payload inside _IMAGE_SPAN entries (40 B/span), well within <code>MAX_IMAGE_PATCHES=16,384</code> and <code>256 MiB</code> frame limit.</span>`;
+  }
+  [vRes,vPatch,vMerge,vCnt].forEach(el=>{ el.addEventListener('input', updateVisLab); el.addEventListener('change', updateVisLab); });
+  updateVisLab();
+
+  // Lab 2: Model Family Comparator
+  const mfData = [
+    { id:'q4', name:'Qwen4-35B-A3B', layers:'40 Weights -> 40 Steps', attn:'GDN + QSA Sparse + RoPE/YaRN', moe:'256 Experts (8+1) + 26.8 GiB PLE SSD', note:'Uses runtime/model/SparseRowStore.cpp (~64 MiB RAM cache) for its 26.8 GiB per-layer n-gram table alongside ExpertStore streaming and DFlash2 verify.' },
+    { id:'q36', name:'Qwen3.6-35B-A3B', layers:'40 Weights -> 40 Steps', attn:'GDN (16K/32V) + Full Attn (16Q/2KV)', moe:'MoE (QwenHybridLayout) · 262K / 1M ctx', note:'Defined in Qwen3_6Moe.hpp with hidden=2048, vocab=248,320, 262,144 native context (1,010,000 YaRN), and QwenVision tower alignment.' },
+    { id:'flint', name:'Flint (49L)', layers:'49 Weights -> 49 Steps', attn:'35 Sliding(513)+RoPE · 14 NoPE+Sinks', moe:'2 Dense + 47 MoE (6/256 + 2x Shared)', note:'Flint.hpp reuses QwenTarget.cpp with zero GDN layers: plain RMSNorms, per-head attention sinks, 4 turn-end tokens, and a 2x-wide shared expert split into 2 slices.' },
+    { id:'loop', name:'Inkling-2-Mini', layers:'24 Weights -> 48 Apps (6-17 x3)', attn:'4 Full + 20 Slide(1024) · Rank-16 Bias', moe:'128 Experts (top-8, no shared) · Softcap 30', note:'Inkling2Loop.hpp runs passes 1..3 over layers 6..17 while allocating 48 distinct KV + 4-tap conv state slots and a block residual stack at layers 0, 6, 12, 18.' }
+  ];
+  const mfTabs = document.getElementById('mf-tabs'), mfLayers = document.getElementById('mf-layers');
+  const mfAttn = document.getElementById('mf-attn'), mfMoe = document.getElementById('mf-moe'), mfOut = document.getElementById('mf-out');
+  let activeMf = 0;
+  function renderMf(){
+    mfTabs.innerHTML = mfData.map((m,i)=>`<button type="button" class="tab-btn${i===activeMf?' active':''}" data-mf="${i}">${m.name}</button>`).join('');
+    const m = mfData[activeMf];
+    mfLayers.textContent = m.layers; mfAttn.textContent = m.attn; mfMoe.textContent = m.moe;
+    mfOut.innerHTML = `<strong class="g">${m.name} Execution Profile</strong><br><span class="small">${m.note}</span>`;
+  }
+  mfTabs.addEventListener('click', e=>{ const b = e.target.closest('[data-mf]'); if(b){ activeMf = parseInt(b.dataset.mf,10); renderMf(); } });
+  renderMf();
+
+  function initMicroQuizzes(deckKey){
+    let qStore = {};
+    try{ qStore = JSON.parse(localStorage.getItem('splash-quiz-v1') || '{}'); }catch{}
+    const saved = qStore[deckKey] || {};
+    document.querySelectorAll('.micro-quiz[data-quiz]').forEach(box=>{
+      const qid = box.dataset.quiz, fb = box.querySelector('.mq-fb'), btns = [...box.querySelectorAll('.mq-btn')];
+      if(saved[qid]){
+        const okBtn = btns.find(b=>b.dataset.correct==='1');
+        if(okBtn){ okBtn.classList.add('ok'); fb.innerHTML = `<span class="g"><b>Mastered:</b> ${okBtn.dataset.why}</span>`; }
+      }
+      box.addEventListener('click', e=>{
+        const btn = e.target.closest('.mq-btn'); if(!btn) return;
+        btns.forEach(b=>b.classList.remove('ok','bad'));
+        const right = btn.dataset.correct === '1';
+        btn.classList.add(right ? 'ok' : 'bad');
+        fb.innerHTML = `<span class="${right?'g':'w'}">${btn.dataset.why}</span>`;
+        if(right){
+          try{
+            const cur = JSON.parse(localStorage.getItem('splash-quiz-v1') || '{}');
+            cur[deckKey] = cur[deckKey] || {}; cur[deckKey][qid] = true;
+            localStorage.setItem('splash-quiz-v1', JSON.stringify(cur));
+          }catch{}
+        }
+      });
+    });
+  }
+  initMicroQuizzes('vision-looped-and-hybrid-models-tutorial.html');
+
+  try{ if(localStorage.getItem('splash-deck-theme')==='light') applyTheme('light'); }catch{}
+  const h = parseInt(location.hash.slice(1),10); show(Number.isNaN(h)?0:h-1);
+  addEventListener('hashchange', ()=>{ const nh = parseInt(location.hash.slice(1),10); if(!Number.isNaN(nh) && nh-1!==current) show(nh-1); });
+  addEventListener('storage', e=>{ if(e.key==='splash-deck-theme') applyTheme(e.newValue==='light'?'light':'dark'); });
+})();
+</script>
+</body>
+</html>

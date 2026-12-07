@@ -115,6 +115,16 @@
   .slot-chip{padding:4px 8px;border-radius:6px;border:1px solid var(--line);font:12px "SF Mono",Menlo,monospace}
   .slot-hot{background:rgba(63,185,80,.20);border-color:var(--acc2);color:var(--ink)}
   .slot-scan{background:rgba(210,153,34,.20);border-color:var(--warn);color:var(--ink)}
+  .svg-box{margin:10px 0;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+  .svg-box svg{width:100%;height:auto;display:block}
+  .micro-quiz{margin-top:12px;background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--pink);border-radius:10px;padding:10px 14px}
+  .mq-q{font-size:13.5px;font-weight:650;margin-bottom:7px;color:var(--ink)}
+  .mq-opts{display:flex;flex-wrap:wrap;gap:6px}
+  .mq-btn{appearance:none;background:var(--panel);color:var(--code);border:1px solid var(--line);border-radius:8px;padding:6px 11px;font-size:12.5px;font-weight:550;cursor:pointer}
+  .mq-btn:hover{border-color:var(--acc);color:var(--acc)}
+  .mq-btn.ok{border-color:var(--acc2);background:rgba(63,185,80,.16);color:var(--acc2);font-weight:650}
+  .mq-btn.bad{border-color:var(--warn);background:rgba(210,153,34,.16);color:var(--warn)}
+  .mq-fb{margin-top:7px;font-size:12.5px;color:var(--code);min-height:18px}
 
   dialog.toc-dialog{width:min(700px,94vw);max-height:84vh;padding:0;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink)}
   dialog.toc-dialog::backdrop{background:rgba(1,4,9,.72);backdrop-filter:blur(4px)}
@@ -157,8 +167,24 @@
     <button type="button" class="btn" id="code-btn" aria-pressed="false">Hide Code <kbd>C</kbd></button>
     <button type="button" class="btn" id="mode-btn" aria-pressed="false">Reading Mode <kbd>M</kbd></button>
     <button type="button" class="btn" id="theme-btn" aria-pressed="false">Light <kbd>L</kbd></button>
+    <button type="button" class="btn" id="kbd-btn" title="Keyboard shortcuts">?</button>
   </div>
 </header>
+
+<dialog id="kbd-dialog" class="toc-dialog" closedby="any" aria-labelledby="kbd-title">
+  <div class="toc-head"><h2 id="kbd-title" style="margin:0;font-size:18px">Keyboard Shortcuts</h2><form method="dialog"><button type="submit" class="btn">Close <kbd>Esc</kbd></button></form></div>
+  <div class="toc-list">
+    <table>
+      <tr><td><kbd>&rarr;</kbd> <kbd>Space</kbd> <kbd>PgDn</kbd></td><td>Next slide</td></tr>
+      <tr><td><kbd>&larr;</kbd> <kbd>PgUp</kbd></td><td>Previous slide</td></tr>
+      <tr><td><kbd>T</kbd> or <kbd>/</kbd></td><td>Open &amp; search Table of Contents</td></tr>
+      <tr><td><kbd>C</kbd></td><td>Hide / Show code blocks</td></tr>
+      <tr><td><kbd>M</kbd></td><td>Toggle Reading Mode (scroll all slides)</td></tr>
+      <tr><td><kbd>L</kbd></td><td>Toggle Light / Dark theme</td></tr>
+      <tr><td><kbd>?</kbd></td><td>Show this shortcuts dialog</td></tr>
+    </table>
+  </div>
+</dialog>
 
 <dialog id="toc-dialog" class="toc-dialog" closedby="any" aria-labelledby="toc-title">
   <div class="toc-head"><h2 id="toc-title" style="margin:0;font-size:18px">Tutorial Contents</h2><form method="dialog"><button type="submit" class="btn">Close <kbd>Esc</kbd></button></form></div>
@@ -306,6 +332,15 @@ inline uint splash_path_row(uint path, uint depth) {
   <pre>make -C /Users/mymac/splash/qwen4-option27 -j8 \
   build/engine-tests/qwen4-kernels build/engine-tests/engine
 /Users/mymac/splash/qwen4-option27/build/engine-tests/qwen4-kernels</pre>
+  <div class="micro-quiz" data-quiz="spec-q1">
+    <div class="mq-q">Quick Check: Why did capping <code>ExpertStore</code> decode read-ahead to top-12 experts hurt 4-turn coding speed despite faster micro-tests?</div>
+    <div class="mq-opts">
+      <button type="button" class="mq-btn" data-why="ExpertStore reads target Unified DRAM/SSD slots, not 32 KiB GPU threadgroup memory.">Top-12 exceeded 32 KiB TGM</button>
+      <button type="button" class="mq-btn" data-correct="1" data-why="Spot on! Alternative verify branches in the speculative tree routed to experts outside the single-path top-12, stalling on misses.">Alternative branches in the DFlash2 candidate tree needed experts outside the top 12</button>
+      <button type="button" class="mq-btn" data-why="CRC32c integrity is unaffected by read-ahead depth.">It broke CRC32c checks</button>
+    </div>
+    <div class="mq-fb"></div>
+  </div>
 </section>
 
 <!-- 08 PART B: MEMORY & STORAGE ARCHITECTURE -->
@@ -426,6 +461,30 @@ public:
     <div class="col"><div class="panel"><h3><code>SPLASH_QWEN4_MAX_CACHE_DISK=8G</code></h3><p class="small">Expanded from <code>3G &rarr; 8G</code> after freeing 78 GiB disk scratch, retaining multi-session coding prefixes up to 311,234 context without eviction.</p></div></div>
     <div class="col"><div class="panel"><h3><code>WriteBehind</code> IO isolation</h3><p class="small">Prefill reads up to 11.3 GiB of missing experts per 8K chunk; pausing background KV/state SSD writes eliminates read/write NVMe contention.</p></div></div>
   </div>
+  <div class="svg-box">
+    <svg viewBox="0 0 820 132" role="img" aria-label="Tiered KV cache, ARC SlotRecycler, and 8 GiB SSD WriteBehind pipeline">
+      <defs><marker id="arr-kv" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><polygon points="0 0, 7 3.5, 0 7" fill="var(--acc)"></polygon></marker></defs>
+      <rect x="12" y="22" width="166" height="82" rx="10" fill="var(--panel)" stroke="var(--acc)" stroke-width="1.5"></rect>
+      <text x="95" y="47" text-anchor="middle" fill="var(--acc)" font-size="12" font-weight="700">1. Token Hasher</text>
+      <text x="95" y="66" text-anchor="middle" fill="var(--ink)" font-size="11">32-tok normalized</text>
+      <text x="95" y="83" text-anchor="middle" fill="var(--dim)" font-size="10.5">blocks + checkpoints</text>
+      <line x1="178" y1="63" x2="212" y2="63" stroke="var(--acc)" stroke-width="2" marker-end="url(#arr-kv)"></line>
+      <rect x="216" y="22" width="184" height="82" rx="10" fill="var(--panel)" stroke="var(--acc2)" stroke-width="1.5"></rect>
+      <text x="308" y="47" text-anchor="middle" fill="var(--acc2)" font-size="12" font-weight="700">2. Hot Unified RAM</text>
+      <text x="308" y="66" text-anchor="middle" fill="var(--ink)" font-size="11">KvPool + StateCache</text>
+      <text x="308" y="83" text-anchor="middle" fill="var(--dim)" font-size="10.5">ClaimClass::InService</text>
+      <line x1="400" y1="63" x2="434" y2="63" stroke="var(--acc)" stroke-width="2" marker-end="url(#arr-kv)"></line>
+      <rect x="438" y="22" width="176" height="82" rx="10" fill="var(--panel)" stroke="var(--warn)" stroke-width="1.5"></rect>
+      <text x="526" y="47" text-anchor="middle" fill="var(--warn)" font-size="12" font-weight="700">3. SlotRecycler ARC</text>
+      <text x="526" y="66" text-anchor="middle" fill="var(--ink)" font-size="11">T2 Frequent (Decode)</text>
+      <text x="526" y="83" text-anchor="middle" fill="var(--dim)" font-size="10.5">T1 scan_ shield (Prefill)</text>
+      <line x1="614" y1="63" x2="648" y2="63" stroke="var(--acc)" stroke-width="2" marker-end="url(#arr-kv)"></line>
+      <rect x="652" y="22" width="156" height="82" rx="10" fill="var(--panel)" stroke="var(--pink)" stroke-width="1.5"></rect>
+      <text x="730" y="47" text-anchor="middle" fill="var(--pink)" font-size="12" font-weight="700">4. WriteBehind SSD</text>
+      <text x="730" y="66" text-anchor="middle" fill="var(--ink)" font-size="11">8 GiB NVMe Tier</text>
+      <text x="730" y="83" text-anchor="middle" fill="var(--dim)" font-size="10.5">Pauses during prefill IO</text>
+    </svg>
+  </div>
 </section>
 
 <!-- 13 LAB 2: ARC SIMULATOR -->
@@ -463,6 +522,15 @@ public:
 /Users/mymac/splash/qwen4-option27/build/engine-tests/memory-governor
 /Users/mymac/splash/qwen4-option27/build/engine-tests/engine-cache</pre>
   <p class="small" style="margin-top:14px">Explore more: <a href="index.html" style="color:var(--acc)">Tutorial Hub</a> &middot; <a href="kernel-optimizations.html" style="color:var(--acc)">Master 54-Slide Kernel Deck</a> &middot; <a href="quantization-and-roofline-tutorial.html" style="color:var(--acc)">Tutorial 02 (Quantization &amp; Roofline)</a></p>
+  <div class="micro-quiz" data-quiz="spec-q2">
+    <div class="mq-q">Quick Check: What does <code>SlotRecycler::scan_</code> protect during an 8,192-token prefill burst?</div>
+    <div class="mq-opts">
+      <button type="button" class="mq-btn" data-why="Prefill touches almost all 256 experts only once per layer, so pinning them would evict hot decode state.">It pins prefill experts permanently in RAM</button>
+      <button type="button" class="mq-btn" data-correct="1" data-why="Exact! Setting scan_=true marks one-pass prefill loads inside T1 Recent for first eviction, leaving hot T2 decode experts untouched.">It marks one-pass prefill loads for first eviction so hot T2 decode experts survive</button>
+      <button type="button" class="mq-btn" data-why="SSD prefix persistence stays active (WriteBehind only pauses async writes during active prefill expert reads).">It disables SSD prefix caching</button>
+    </div>
+    <div class="mq-fb"></div>
+  </div>
 </section>
 
 </main>
@@ -479,6 +547,7 @@ public:
   const prevBtn = document.getElementById('prev-btn'), nextBtn = document.getElementById('next-btn');
   const tocBtn = document.getElementById('toc-btn'), codeBtn = document.getElementById('code-btn'), modeBtn = document.getElementById('mode-btn'), themeBtn = document.getElementById('theme-btn');
   const tocDialog = document.getElementById('toc-dialog'), tocList = document.getElementById('toc-list'), tocFilter = document.getElementById('toc-filter');
+  const kbdBtn = document.getElementById('kbd-btn'), kbdDialog = document.getElementById('kbd-dialog');
   const pill = document.getElementById('chapter-pill'), liveStatus = document.getElementById('live-status');
   const chapters = [[0,'Part A · DFlash2 Speculative Tree'],[7,'Part B · MemoryGovernor, ARC & SSD Cache']];
   let current = 0;
@@ -545,14 +614,16 @@ public:
   modeBtn.addEventListener('click', toggleMode);
   themeBtn.addEventListener('click', toggleTheme);
   tocBtn.addEventListener('click', ()=>{ renderToc(tocFilter.value); tocDialog.showModal(); tocFilter.focus(); });
+  kbdBtn.addEventListener('click', ()=>kbdDialog.showModal());
   tocFilter.addEventListener('input', ()=>renderToc(tocFilter.value));
   document.addEventListener('click', e=>{ const b = e.target.closest('[data-jump]'); if(b) show(parseInt(b.dataset.jump,10), true); });
   addEventListener('keydown', e=>{
     const tag = (document.activeElement && document.activeElement.tagName)||'';
-    if(tag==='INPUT'||tag==='SELECT'||tocDialog.open) return;
+    if(tag==='INPUT'||tag==='SELECT'||tocDialog.open||kbdDialog.open) return;
     if(['ArrowRight','ArrowDown','PageDown',' '].includes(e.key)){ e.preventDefault(); show(current+1,true); }
     else if(['ArrowLeft','ArrowUp','PageUp'].includes(e.key)){ e.preventDefault(); show(current-1,true); }
     else if(e.key==='t'||e.key==='T'||e.key==='/'){ e.preventDefault(); renderToc(tocFilter.value); tocDialog.showModal(); tocFilter.focus(); }
+    else if(e.key==='?'){ e.preventDefault(); kbdDialog.showModal(); }
     else if(e.key==='c'||e.key==='C'){ e.preventDefault(); toggleMathOnly(); }
     else if(e.key==='m'||e.key==='M'){ e.preventDefault(); toggleMode(); }
     else if(e.key==='l'||e.key==='L'){ e.preventDefault(); toggleTheme(); }
@@ -661,8 +732,38 @@ public:
   arcResetBtn.addEventListener('click', resetArc);
   resetArc();
 
+  function initMicroQuizzes(deckKey){
+    let qStore = {};
+    try{ qStore = JSON.parse(localStorage.getItem('splash-quiz-v1') || '{}'); }catch{}
+    const saved = qStore[deckKey] || {};
+    document.querySelectorAll('.micro-quiz[data-quiz]').forEach(box=>{
+      const qid = box.dataset.quiz, fb = box.querySelector('.mq-fb'), btns = [...box.querySelectorAll('.mq-btn')];
+      if(saved[qid]){
+        const okBtn = btns.find(b=>b.dataset.correct==='1');
+        if(okBtn){ okBtn.classList.add('ok'); fb.innerHTML = `<span class="g"><b>Mastered:</b> ${okBtn.dataset.why}</span>`; }
+      }
+      box.addEventListener('click', e=>{
+        const btn = e.target.closest('.mq-btn'); if(!btn) return;
+        btns.forEach(b=>b.classList.remove('ok','bad'));
+        const right = btn.dataset.correct === '1';
+        btn.classList.add(right ? 'ok' : 'bad');
+        fb.innerHTML = `<span class="${right?'g':'w'}">${btn.dataset.why}</span>`;
+        if(right){
+          try{
+            const cur = JSON.parse(localStorage.getItem('splash-quiz-v1') || '{}');
+            cur[deckKey] = cur[deckKey] || {}; cur[deckKey][qid] = true;
+            localStorage.setItem('splash-quiz-v1', JSON.stringify(cur));
+          }catch{}
+        }
+      });
+    });
+  }
+  initMicroQuizzes('speculative-and-memory-tutorial.html');
+
   try{ if(localStorage.getItem('splash-deck-theme')==='light') applyTheme('light'); }catch{}
   const h = parseInt(location.hash.slice(1),10); show(Number.isNaN(h)?0:h-1);
+  addEventListener('hashchange', ()=>{ const nh = parseInt(location.hash.slice(1),10); if(!Number.isNaN(nh) && nh-1!==current) show(nh-1); });
+  addEventListener('storage', e=>{ if(e.key==='splash-deck-theme') applyTheme(e.newValue==='light'?'light':'dark'); });
 })();
 </script>
 </body>

@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Splash Step 07 - Serving Stack, Native Protocol &amp; Tree Constraints</title>
+<style>
+  :root{
+    --bg:#0d1117; --surface:#0f141c; --panel:#161b22; --ink:#e6edf3; --dim:#8b949e;
+    --acc:#58a6ff; --acc2:#3fb950; --warn:#d29922; --pink:#f778ba; --code:#c9d1d9;
+    --line:#30363d;
+  }
+  html[data-theme="light"]{
+    --bg:#ffffff; --surface:#f6f8fa; --panel:#eaeef2; --ink:#1f2328; --dim:#57606a;
+    --acc:#0969da; --acc2:#1a7f37; --warn:#9a6700; --pink:#bf3989; --code:#24292f;
+    --line:#d0d7de;
+  }
+  *{box-sizing:border-box}
+  .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);overflow:hidden;
+    font:16px/1.5 -apple-system,"SF Pro Text","Segoe UI",Helvetica,Arial,sans-serif}
+
+  .topbar{
+    position:fixed;top:0;left:0;right:0;z-index:20;height:48px;
+    background:rgba(13,17,23,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);
+    display:flex;align-items:center;justify-content:space-between;padding:0 16px;gap:12px;
+  }
+  html[data-theme="light"] .topbar{background:rgba(255,255,255,.94)}
+  html[data-theme="light"] .navfoot{background:rgba(255,255,255,.95)}
+  html[data-theme="light"] .copy-btn{background:rgba(255,255,255,.92)}
+  .brand{display:flex;align-items:center;gap:10px;min-width:0}
+  .brand-title{font-size:14px;font-weight:650;white-space:nowrap}
+  .pill{display:inline-flex;align-items:center;background:var(--panel);border:1px solid var(--line);
+    border-radius:999px;padding:2px 10px;font-size:12px;color:var(--acc);white-space:nowrap}
+  .top-actions{display:flex;align-items:center;gap:6px}
+  .btn{
+    appearance:none;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;
+    padding:5px 10px;font-size:12.5px;font-weight:550;cursor:pointer;display:inline-flex;align-items:center;gap:5px;text-decoration:none
+  }
+  .btn:hover{border-color:var(--acc);color:var(--acc)}
+  .btn:focus-visible,a:focus-visible,button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+  .btn[aria-pressed="true"]{background:rgba(88,166,255,.16);border-color:var(--acc);color:var(--acc)}
+  .btn:disabled{opacity:.38;cursor:default}
+  kbd{background:var(--bg);border:1px solid var(--line);border-radius:4px;padding:1px 5px;font:11px/1.2 "SF Mono",Menlo,monospace;color:var(--dim)}
+
+  .deck{width:100vw;height:100vh}
+  .slide{display:none;width:100%;height:100%;padding:64px 56px 76px;flex-direction:column;justify-content:flex-start;overflow:auto}
+  .slide.on{display:flex}
+  body.reading-mode{height:auto;overflow:auto}
+  body.reading-mode .deck{height:auto;max-width:1120px;margin:0 auto;padding:64px 20px 88px}
+  body.reading-mode .slide{display:flex;height:auto;overflow:visible;background:var(--surface);border:1px solid var(--line);
+    border-radius:14px;padding:32px 38px;margin-bottom:28px;scroll-margin-top:64px}
+  body.reading-mode .slide::before{content:attr(data-slide-label);align-self:flex-start;margin-bottom:10px;font-size:12px;
+    font-weight:600;color:var(--dim);background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:2px 10px}
+
+  h1{font-size:40px;margin:0 0 8px} h2{font-size:29px;margin:0 0 16px;color:var(--acc)} h3{font-size:18px;margin:10px 0 6px}
+  p,li{color:var(--code)} ul,ol{margin:6px 0;padding-left:22px} li{margin:4px 0}
+  .sub{color:var(--dim);font-size:18px;margin-bottom:16px}
+  .cols{display:flex;gap:24px;flex:1;min-height:0} .col{flex:1;min-width:0}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 18px;margin:8px 0}
+  code,pre{font-family:"SF Mono",Menlo,Consolas,monospace;font-size:13px;color:var(--warn)}
+  pre{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 16px;overflow:auto;position:relative;margin:0}
+  .pre-wrap{position:relative;margin:6px 0}
+  .copy-btn{position:absolute;top:8px;right:8px;z-index:2;background:rgba(13,17,23,.85);color:var(--dim);border:1px solid var(--line);
+    border-radius:6px;padding:3px 8px;font-size:11px;cursor:pointer}
+  .copy-btn:hover,.copy-btn.copied{color:var(--acc2);border-color:var(--acc2)}
+  .math-box{background:rgba(247,120,186,.08);border:1px solid rgba(247,120,186,.32);border-left:4px solid var(--pink);
+    border-radius:8px;padding:10px 16px;margin:4px 0 10px;font-size:14.5px;color:var(--ink);line-height:1.55}
+  .math-box b{color:var(--pink);text-transform:uppercase;letter-spacing:.4px;font-size:11.5px}
+  .swe-box{background:rgba(88,166,255,.08);border:1px solid rgba(88,166,255,.32);border-left:4px solid var(--acc);
+    border-radius:8px;padding:9px 15px;margin:6px 0 10px;font-size:13.5px;color:var(--code);line-height:1.5}
+  .swe-box b{color:var(--acc);text-transform:uppercase;letter-spacing:.4px;font-size:11.5px}
+  .eq{font-family:"SF Mono",Menlo,Consolas,monospace;color:var(--ink);font-size:13.5px}
+  .src-strip{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:-8px 0 12px}
+  .src-lbl{font-size:11px;text-transform:uppercase;letter-spacing:.4px;color:var(--dim)}
+  .src-path,.src-test,.src-sym{font-family:"SF Mono",Menlo,monospace;font-size:11.5px;border-radius:6px;padding:2px 8px;border:1px solid var(--line)}
+  .src-path{background:rgba(88,166,255,.10);border-color:rgba(88,166,255,.32);color:var(--acc)}
+  .src-sym{background:rgba(63,185,80,.10);border-color:rgba(63,185,80,.32);color:var(--acc2)}
+  .src-test{background:rgba(210,153,34,.10);border-color:rgba(210,153,34,.32);color:var(--warn)}
+  details.contract-box{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--acc);border-radius:10px;padding:9px 14px;margin:10px 0 0}
+  details.contract-box summary{cursor:pointer;font-weight:600;color:var(--acc);font-size:13.5px}
+  details.contract-box[open] summary{margin-bottom:8px}
+  details.contract-box pre{font-size:12px;background:var(--bg)}
+  body.math-only .pre-wrap,body.math-only pre,body.math-only details.contract-box{display:none}
+  table{border-collapse:collapse;width:100%}
+  th,td{border:1px solid var(--line);padding:6px 10px;text-align:left;font-size:13.5px}
+  th{background:var(--panel);color:var(--acc)}
+  .g{color:var(--acc2)} .w{color:var(--warn)} .k{color:var(--acc)} .p{color:var(--pink)} .d{color:var(--dim)} .mono{font-family:"SF Mono",Menlo,monospace}
+  .small{font-size:13.5px;color:var(--dim)} .center{align-items:center;justify-content:center;text-align:center}
+
+  .roadmap{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;max-width:880px;margin:18px auto 0;text-align:left}
+  .roadmap-item{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px;cursor:pointer;color:var(--ink);text-align:left}
+  .roadmap-item:hover{border-color:var(--acc)}
+  .roadmap-item .rm-k{font-size:11px;text-transform:uppercase;color:var(--acc);display:block}
+  .roadmap-item .rm-t{font-size:14px;font-weight:600;display:block}
+  .roadmap-item .rm-s{font-size:12px;color:var(--dim);display:block}
+
+  .lab-card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin:8px 0}
+  .lab-controls{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:8px 0 12px}
+  .lab-controls label{font-size:13px;color:var(--code);display:flex;align-items:center;gap:6px}
+  .lab-controls select,.lab-controls input{accent-color:var(--acc);background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:4px 8px}
+  .lab-output{background:var(--bg);border:1px solid var(--line);border-left:4px solid var(--acc2);border-radius:8px;padding:10px 14px;font-size:14px}
+  .metric-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:10px 0}
+  .metric-box{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+  .metric-box .ml{display:block;font-size:11px;text-transform:uppercase;color:var(--dim)}
+  .metric-box .mv{display:block;font-size:18px;font-weight:700;color:var(--acc2)}
+  .meter{height:16px;background:var(--bg);border:1px solid var(--line);border-radius:999px;overflow:hidden;margin:8px 0}
+  .meter-fill{height:100%;background:linear-gradient(90deg,var(--acc),var(--acc2));transition:width .2s}
+  .svg-box{margin:10px 0 0;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:7px 10px}
+  .svg-box svg{width:100%;height:auto;display:block}
+  .micro-quiz{margin-top:12px;background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--pink);border-radius:10px;padding:10px 14px}
+  .mq-q{font-size:13.5px;font-weight:650;margin-bottom:7px;color:var(--ink)}
+  .mq-opts{display:flex;flex-wrap:wrap;gap:6px}
+  .mq-btn{appearance:none;background:var(--panel);color:var(--code);border:1px solid var(--line);border-radius:8px;padding:6px 11px;font-size:12.5px;font-weight:550;cursor:pointer}
+  .mq-btn:hover{border-color:var(--acc);color:var(--acc)}
+  .mq-btn.ok{border-color:var(--acc2);background:rgba(63,185,80,.16);color:var(--acc2);font-weight:650}
+  .mq-btn.bad{border-color:var(--warn);background:rgba(210,153,34,.16);color:var(--warn)}
+  .mq-fb{margin-top:7px;font-size:12.5px;color:var(--code);min-height:18px}
+
+  dialog.toc-dialog{width:min(700px,94vw);max-height:84vh;padding:0;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink)}
+  dialog.toc-dialog::backdrop{background:rgba(1,4,9,.72);backdrop-filter:blur(4px)}
+  .toc-head{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid var(--line)}
+  .toc-search{padding:10px 18px;border-bottom:1px solid var(--line);background:var(--panel)}
+  .toc-search input{width:100%;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+  .toc-list{padding:12px 18px;overflow:auto;max-height:60vh}
+  .toc-link{width:100%;text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 10px;color:var(--code);cursor:pointer;margin-bottom:6px;display:flex;gap:8px}
+  .toc-link:hover{border-color:var(--acc)}
+
+  .navfoot{position:fixed;bottom:0;left:0;right:0;z-index:20;background:rgba(13,17,23,.94);backdrop-filter:blur(8px);
+    border-top:1px solid var(--line);padding:8px 20px 10px;display:flex;align-items:center;justify-content:space-between}
+  .bar{position:fixed;bottom:0;left:0;height:3px;background:var(--acc);transition:width .2s;z-index:25}
+  @media (max-width:900px){.slide{padding:20px 18px 82px}.cols{flex-direction:column}.roadmap,.metric-row{grid-template-columns:1fr}.brand-title{display:none}}
+  @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+  @media print{
+    :root,html[data-theme="light"]{--bg:#ffffff;--surface:#ffffff;--panel:#f6f8fa;--ink:#1f2328;--dim:#57606a;--acc:#0969da;--acc2:#1a7f37;--warn:#9a6700;--pink:#bf3989;--code:#24292f;--line:#d0d7de}
+    html,body{height:auto!important;overflow:visible!important;background:#fff!important;color:#1f2328!important}
+    .topbar,.navfoot,.bar,.copy-btn,dialog{display:none!important}
+    .deck{height:auto!important;padding:0!important;max-width:none!important}
+    .slide{display:flex!important;height:auto!important;overflow:visible!important;page-break-after:always;break-after:page;padding:18px 14px!important;border:0!important}
+    pre{white-space:pre-wrap;word-break:break-word}
+  }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-title">Step 07 &middot; Serving Stack, Wire Protocol &amp; Tree Constraints</span>
+    <span class="pill" id="chapter-pill">HTTP Dialects &amp; Wire Protocol</span>
+  </div>
+  <div class="top-actions">
+    <a class="btn" href="index.html">&larr; Hub</a>
+    <button type="button" class="btn" id="toc-btn">Contents <kbd>T</kbd></button>
+    <button type="button" class="btn" id="code-btn" aria-pressed="false">Hide Code <kbd>C</kbd></button>
+    <button type="button" class="btn" id="mode-btn" aria-pressed="false">Reading Mode <kbd>M</kbd></button>
+    <button type="button" class="btn" id="theme-btn" aria-pressed="false">Light <kbd>L</kbd></button>
+    <button type="button" class="btn" id="kbd-btn" title="Keyboard shortcuts">?</button>
+  </div>
+</header>
+
+<dialog id="kbd-dialog" class="toc-dialog" closedby="any" aria-labelledby="kbd-title">
+  <div class="toc-head"><h2 id="kbd-title" style="margin:0;font-size:18px">Keyboard Shortcuts</h2><form method="dialog"><button type="submit" class="btn">Close <kbd>Esc</kbd></button></form></div>
+  <div class="toc-list">
+    <table>
+      <tr><td><kbd>&rarr;</kbd> <kbd>Space</kbd> <kbd>PgDn</kbd></td><td>Next slide</td></tr>
+      <tr><td><kbd>&larr;</kbd> <kbd>PgUp</kbd></td><td>Previous slide</td></tr>
+      <tr><td><kbd>T</kbd> or <kbd>/</kbd></td><td>Open &amp; search Table of Contents</td></tr>
+      <tr><td><kbd>C</kbd></td><td>Hide / Show code blocks</td></tr>
+      <tr><td><kbd>M</kbd></td><td>Toggle Reading Mode (scroll all slides)</td></tr>
+      <tr><td><kbd>L</kbd></td><td>Toggle Light / Dark theme</td></tr>
+      <tr><td><kbd>?</kbd></td><td>Show this shortcuts dialog</td></tr>
+    </table>
+  </div>
+</dialog>
+
+<dialog id="toc-dialog" class="toc-dialog" closedby="any" aria-labelledby="toc-title">
+  <div class="toc-head"><h2 id="toc-title" style="margin:0;font-size:18px">Serving &amp; Constraints Contents</h2><form method="dialog"><button type="submit" class="btn">Close <kbd>Esc</kbd></button></form></div>
+  <div class="toc-search"><search><input type="search" id="toc-filter" placeholder="Filter slides (e.g. SPLH, dialect, TokenConstraint, Fernet, Retry-After)..."></search></div>
+  <nav class="toc-list" id="toc-list" aria-label="Slide list"></nav>
+</dialog>
+
+<main class="deck">
+
+<!-- 01 TITLE -->
+<section class="slide center">
+  <h1>Serving Stack, Native Protocol &amp; Tree Constraints</h1>
+  <p class="sub">Step 07: how Splash turns OpenAI, Anthropic, Responses &amp; Scoring HTTP requests into golden-pinned <code>SPLH</code> v16 binary frames, speculative tree grammar masks, and supervised native runs.</p>
+  <div class="roadmap">
+    <button type="button" class="roadmap-item" data-jump="1"><span class="rm-k">Slides 2&ndash;3</span><span class="rm-t">4 HTTP Dialects &amp; SPLH v16 Binary Wire</span><span class="rm-s">Unified Python frontend &harr; C++ Unix socket structs</span></button>
+    <button type="button" class="roadmap-item" data-jump="3"><span class="rm-k">Slides 4&ndash;5</span><span class="rm-t">Tree Grammars, Thinking &amp; Multimodal Input</span><span class="rm-s">LLGuidance #390 bypass + Fernet keys + RGB spans</span></button>
+    <button type="button" class="roadmap-item" data-jump="5"><span class="rm-k">Slides 6&ndash;7</span><span class="rm-t">Crash Supervision &amp; 11-Stage Latency</span><span class="rm-s">Permanent vs memory failures + Retry-After: 59 cap</span></button>
+    <button type="button" class="roadmap-item" data-jump="7"><span class="rm-k">Slides 8&ndash;10</span><span class="rm-t">Wire Frame Lab, Grammar Budget &amp; Oracles</span><span class="rm-s">Interactive request trace, quizzes &amp; pytest suite</span></button>
+  </div>
+</section>
+
+<!-- 02 FOUR HTTP DIALECTS -->
+<section class="slide">
+  <h2>1. Four HTTP Dialects Over One Native Engine</h2>
+  <div class="src-strip"><span class="src-lbl">Server &amp; Dialects</span><span class="src-path">server/server.py</span><span class="src-path">server/dialects/openai.py</span><span class="src-path">server/dialects/anthropic.py</span><span class="src-path">server/dialects/responses.py</span><span class="src-path">server/dialects/scoring.py</span></div>
+  <div class="swe-box"><b>One engine, four ecosystems:</b> all HTTP routes normalize into the same native engine submission pipeline after dialect-specific request validation, prompt templating, response/conversation storage, and SSE formatting.</div>
+  <div class="cols">
+    <div class="col">
+      <table>
+        <tr><th>Dialect Module</th><th>HTTP Surface</th><th>Key Responsibilities</th></tr>
+        <tr><td><code>openai.py</code></td><td><code>/v1/chat/completions</code>, <code>/v1/completions</code></td><td>Chat + legacy completions, tool call deltas, usage/timings SSE chunks</td></tr>
+        <tr><td><code>anthropic.py</code></td><td><code>/v1/messages</code>, <code>count_tokens</code></td><td>Translates thinking budgets, tool blocks &amp; signed thinking round-trips</td></tr>
+        <tr><td><code>responses.py</code></td><td><code>/v1/responses/{resp_id}</code></td><td>Stateful <code>ResponseStore</code> chaining conversation items across turns</td></tr>
+        <tr><td><code>scoring.py</code></td><td>Judgments (<code>direct-options-v1</code>)</td><td>Sends <code>2..255</code> single option IDs; returns raw final logits (0 decode steps!)</td></tr>
+      </table>
+    </div>
+  </div>
+  <div class="svg-box">
+    <svg viewBox="0 0 820 112" role="img" aria-label="Four-stage HTTP to Native Engine to SSE request pipeline">
+      <defs><marker id="arr-srv-flow" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><polygon points="0 0, 6 3, 0 6" fill="var(--acc)"></polygon></marker></defs>
+      <rect x="12" y="16" width="174" height="78" rx="9" fill="var(--panel)" stroke="var(--acc)" stroke-width="1.5"></rect>
+      <text x="99" y="40" text-anchor="middle" fill="var(--acc)" font-size="11.5" font-weight="700">1. HTTP Dialect Parser</text>
+      <text x="99" y="59" text-anchor="middle" fill="var(--ink)" font-size="10.5">OpenAI / Anthropic</text>
+      <text x="99" y="76" text-anchor="middle" fill="var(--dim)" font-size="10">Responses / Scoring</text>
+      <line x1="186" y1="55" x2="216" y2="55" stroke="var(--acc)" stroke-width="2" marker-end="url(#arr-srv-flow)"></line>
+      <rect x="220" y="16" width="176" height="78" rx="9" fill="var(--panel)" stroke="var(--pink)" stroke-width="1.5"></rect>
+      <text x="308" y="40" text-anchor="middle" fill="var(--pink)" font-size="11.5" font-weight="700">2. Prep &amp; Constraints</text>
+      <text x="308" y="59" text-anchor="middle" fill="var(--ink)" font-size="10.5">Chat template + BPE</text>
+      <text x="308" y="76" text-anchor="middle" fill="var(--dim)" font-size="10">LLGuidance + RGB resize</text>
+      <line x1="396" y1="55" x2="426" y2="55" stroke="var(--acc)" stroke-width="2" marker-end="url(#arr-srv-flow)"></line>
+      <rect x="430" y="16" width="176" height="78" rx="9" fill="var(--panel)" stroke="var(--warn)" stroke-width="1.5"></rect>
+      <text x="518" y="40" text-anchor="middle" fill="var(--warn)" font-size="11.5" font-weight="700">3. SPLH v16 Socket</text>
+      <text x="518" y="59" text-anchor="middle" fill="var(--ink)" font-size="10.5">16 B header &lt;4sHHQ</text>
+      <text x="518" y="76" text-anchor="middle" fill="var(--dim)" font-size="10">MaskReq &harr; MaskResp</text>
+      <line x1="606" y1="55" x2="636" y2="55" stroke="var(--acc)" stroke-width="2" marker-end="url(#arr-srv-flow)"></line>
+      <rect x="640" y="16" width="168" height="78" rx="9" fill="var(--panel)" stroke="var(--acc2)" stroke-width="1.5"></rect>
+      <text x="724" y="40" text-anchor="middle" fill="var(--acc2)" font-size="11.5" font-weight="700">4. Native &rarr; SSE</text>
+      <text x="724" y="59" text-anchor="middle" fill="var(--ink)" font-size="10.5">Metal + ANE execute</text>
+      <text x="724" y="76" text-anchor="middle" fill="var(--dim)" font-size="10">Delta stream / JSON</text>
+    </svg>
+  </div>
+</section>
+
+<!-- 03 SPLH v16 WIRE PROTOCOL -->
+<section class="slide">
+  <h2>2. Binary Wire Protocol (<code>SPLH</code> v16) &amp; Unix Domain Sockets</h2>
+  <div class="src-strip"><span class="src-lbl">Wire Contract</span><span class="src-path">server/protocol.py</span><span class="src-path">server/unix_socket.py</span><span class="src-path">runtime/main.mm</span><span class="src-test">dev/tests/engine/protocol_golden.txt</span></div>
+  <div class="swe-box"><b>Zero JSON in the hot loop:</b> Python and the native Obj-C++ process communicate over an isolated Unix domain socket (<code>server/unix_socket.py</code>) using packed little-endian C structs verified byte-for-byte against <code>dev/tests/engine/protocol_golden.txt</code>.</div>
+  <div class="cols">
+    <div class="col">
+      <div class="panel">
+        <h3>Key Frame Limits &amp; Sizing</h3>
+        <ul>
+          <li><b>16-byte Frame Header:</b> <code>_HEADER = "&lt;4sHHQ"</code> (magic <code>SPLH</code>, <code>PROTOCOL_VERSION = 16</code>, frame type, payload length).</li>
+          <li><b>Fixed Control Structs:</b> <code>_REQUEST</code> = 118 B, <code>_READY</code> = 21 B, <code>_START</code> = 22 B, <code>_DONE</code> = 62 B, <code>_ERROR</code> = 22 B.</li>
+          <li><b>Large Multimodal Frames:</b> <code>MAX_FRAME_PAYLOAD_BYTES = 256 MiB</code> lets multi-image turns carry raw resized RGB pixel spans inside one frame.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="col">
+      <details class="contract-box" style="margin-top:0" open>
+        <summary>Protocol Contract: <code>server/protocol.py</code> (verbatim assertions)</summary>
+        <pre>PROTOCOL_VERSION = 16
+FRAME_HEADER_BYTES = 16
+MAX_FRAME_PAYLOAD_BYTES = 256 * 1024 * 1024
+MAX_PROMPT_TOKENS = 1 &lt;&lt; 20
+MAX_SIMULATION_TOKENS = 32
+NO_PARENT = 0xFFFFFFFF
+
+_HEADER = struct.Struct("&lt;4sHHQ")
+assert _HEADER.size == FRAME_HEADER_BYTES
+assert _REQUEST.size == 118
+assert _IMAGE_SPAN.size == 40
+assert _READY.size == 21 and _START.size == 22
+assert _DONE.size == 62 and _ERROR.size == 22</pre>
+      </details>
+    </div>
+  </div>
+</section>
+
+<!-- 04 TREE-AWARE STRUCTURED CONSTRAINTS -->
+<section class="slide">
+  <h2>3. Tree-Aware Structured Constraints (<code>TokenConstraint</code>)</h2>
+  <div class="src-strip"><span class="src-lbl">Grammar</span><span class="src-path">server/constraints.py</span><span class="src-path">server/tool_schema.py</span><span class="src-path">server/schema_validation.py</span></div>
+  <div class="math-box"><b>Why speculative trees complicate JSON grammars:</b> a verify batch tests up to <code>K<sub>tree</sub></code> candidate tokens in parallel along parent pointers <code>parents[r]</code>. Every branch needs an exact bitmask row, <em>plus</em> forced fast-forward tokens when a schema fixes the next syntax!</div>
+  <div class="cols">
+    <div class="col">
+      <div class="panel">
+        <h3>Two Hard-Won Engineering Guards</h3>
+        <ul>
+          <li><b>Forward-Only <code>deep_copy()</code> Walk:</b> <code>TokenConstraint.masks()</code> walks the tree depth-first and clones its matcher for sibling branches because LLGuidance 1.8.0's rollback cache (<code>llguidance #390</code>) serves stale masks across branches after rollback.</li>
+          <li><b>Forced-Token Clamp (<code>[: self.rows - 1]</code>):</b> a named tool call can have 13 forced JSON opening tokens. Sending &gt; <code>rows - 1</code> forced pairs overruns an 8-token frame, so Splash strictly slices <code>compute_ff_tokens()[: self.rows - 1]</code>!</li>
+        </ul>
+      </div>
+    </div>
+    <div class="col">
+      <details class="contract-box" style="margin-top:0">
+        <summary>Code Contract: <code>server/constraints.py</code> (<code>masks</code> &amp; <code>_reach</code>)</summary>
+        <pre>follows = [0 if parent == NO_PARENT else parent + 1 for parent in parents]
+...
+self._reach(self.matcher, 0, reached, forced)
+if simulation_tokens:
+    walker = self.matcher.deep_copy()
+    self._walk(walker, 0, simulation_tokens, children, reached, forced)
+for row in range(1, rows):
+    if not reached[row]:
+        self.bitmask[row] = self.bitmask[follows[row - 1]]
+...
+forced[row] = tuple(matcher.compute_ff_tokens()[: self.rows - 1])</pre>
+      </details>
+    </div>
+  </div>
+</section>
+
+<!-- 05 THINKING CODEC & MULTIMODAL -->
+<section class="slide">
+  <h2>4. Thinking Signatures &amp; Multimodal Image/PDF Ingestion</h2>
+  <div class="src-strip"><span class="src-lbl">Codecs &amp; Media</span><span class="src-path">server/thinking.py</span><span class="src-path">server/images.py</span><span class="src-path">server/documents.py</span><span class="src-path">server/document_worker.py</span></div>
+  <div class="cols">
+    <div class="col">
+      <div class="panel">
+        <h3>Signed Hidden Thinking (<code>ThinkingCodec</code>)</h3>
+        <ul>
+          <li><b>Atomic Key Publication:</b> <code>load_thinking_key()</code> generates a Fernet symmetric key with <code>0o600</code> permissions in a temp file and publishes via <code>os.link</code> so concurrent launches never overwrite an existing key.</li>
+          <li><b>Signature Envelope:</b> hidden thinking blocks are authenticated-encrypted up to <code>MAX_SIGNATURE_BYTES = 16 MiB</code>; replaying a stale signature fails cleanly with HTTP <code>400 invalid_thinking_signature</code>.</li>
+        </ul>
+      </div>
+      <div class="panel">
+        <h3>Isolated PDF &amp; Image Sizing</h3>
+        <p class="small"><code>document_worker.py</code> isolates PDF rendering in a worker process; <code>images.py</code> packs up to <code>MAX_IMAGE_SPANS = 64</code> spans and <code>MAX_IMAGE_PATCHES = 16,384</code> patches into the native binary request.</p>
+      </div>
+    </div>
+    <div class="col">
+      <details class="contract-box" style="margin-top:0" open>
+        <summary>Class Contract: <code>server/thinking.py</code></summary>
+        <pre>class ThinkingCodec:
+  MAX_SIGNATURE_BYTES = 16 * 1024 * 1024
+
+  def encode(self, text):
+    payload = text.encode("utf-8")
+    encoded_size = 4 * ((57 + 16 * (len(payload) // 16 + 1) + 2) // 3)
+    if encoded_size &gt; self.MAX_SIGNATURE_BYTES:
+      raise APIError(500, "thinking exceeds...", "thinking_too_large")
+    return self.cipher.encrypt(payload).decode("ascii")</pre>
+      </details>
+    </div>
+  </div>
+</section>
+
+<!-- 06 SUPERVISION & RETRY-AFTER -->
+<section class="slide">
+  <h2>5. Crash Supervision, Failure Quarantine &amp; <code>Retry-After</code> Cap</h2>
+  <div class="src-strip"><span class="src-lbl">Supervision</span><span class="src-path">server/supervision.py</span><span class="src-path">server/crash_trace.py</span><span class="src-path">runtime/Supervision.hpp</span></div>
+  <div class="swe-box"><b>Shared Python &harr; C++ Budgets:</b> <code>THRESHOLDS = Thresholds.of(wire.SUPERVISION)</code> derives Python health-check, write-stall, and watchdog timeouts directly from C++ <code>runtime/Supervision.hpp</code> so the server never prematurely kills a slow legitimate GPU step.</div>
+  <div class="cols">
+    <div class="col">
+      <div class="panel">
+        <h3>Start Failure Classification</h3>
+        <ul>
+          <li><b><code>PERMANENT_START_FAILURES</code>:</b> <code>CONFIGURATION</code>, <code>DEVICE</code>, <code>MODEL</code>, <code>COMMAND_MEMORY</code> &rarr; fail immediately (retrying won't fix bad weights or hardware limits).</li>
+          <li><b><code>MEMORY_START_FAILURES</code>:</b> <code>HOST_MEMORY</code>, <code>DRIVER_ALLOCATION</code>, <code>MEMORY_BUDGET</code>, <code>CONTEXT_BUDGET</code> &rarr; retry with exponential backoff from <code>5.0s</code> while waiting for RAM to clear.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="col">
+      <div class="panel">
+        <h3>Why <code>RETRY_AFTER_LIMIT_SECONDS = 59</code>?</h3>
+        <p class="small">OpenAI &amp; Anthropic <b>JavaScript SDKs ignore automatic retries when <code>Retry-After &ge; 60s</code></b> (while Python SDKs wait up to a minute). Capping at <code>59s</code> keeps browser and Node agent clients auto-recovering cleanly during engine restarts.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 07 LATENCY HISTOGRAMS & METRICS -->
+<section class="slide">
+  <h2>6. 11-Stage Latency Histograms &amp; Prometheus Telemetry</h2>
+  <div class="src-strip"><span class="src-lbl">Observability</span><span class="src-path">server/latency.py</span><span class="src-path">server/metrics.py</span><span class="src-path">server/diagnostics.py</span></div>
+  <div class="swe-box"><b>End-to-end breakdown beyond GPU kernels:</b> <code>LatencyMetrics</code> maintains thread-safe cumulative histogram buckets (<code>1 ms</code> to <code>1800 s</code>) across 11 ordered stages so bottlenecks in HTTP upload, tokenization, grammar compilation, or native queuing show up immediately.</div>
+  <table>
+    <tr><th>Phase</th><th>Tracked Histogram Stages (<code>server/latency.py</code>)</th><th>What It Pinpoints</th></tr>
+    <tr><td><b>HTTP &amp; Validation</b></td><td><code>http_request</code>, <code>upload</code>, <code>preparation_queue</code></td><td>Body parsing backlog &amp; worker saturation before prep</td></tr>
+    <tr><td><b>Python Prep</b></td><td><code>preparation</code>, <code>template</code>, <code>tokenization</code>, <code>grammar</code>, <code>images</code></td><td>Jinja chat templating, BPE speed, JSON grammar JIT &amp; RGB resize</td></tr>
+    <tr><td><b>Native Execution</b></td><td><code>native_queue</code>, <code>http_ttft</code>, <code>output_interval</code></td><td>Unix socket wait, Time-To-First-Token, and per-token ITL</td></tr>
+  </table>
+  <div class="panel"><code>prometheus_latency(snapshot)</code> &amp; <code>metrics.py</code> export these cumulative buckets on <code>/metrics</code> alongside <code>diagnostics.py</code> live engine residency/cache status for <code>decode-profile</code> triage.</div>
+</section>
+
+<!-- 08 LAB 1: API DIALECT & WIRE INSPECTOR -->
+<section class="slide">
+  <h2>Interactive Lab 1 &middot; API Dialect &amp; <code>SPLH</code> v16 Wire Frame Inspector</h2>
+  <p class="sub">Pick an HTTP API dialect and request options to trace exact Python normalization, binary <code>SPLH</code> frames, and response encoding.</p>
+  <div class="lab-card">
+    <div class="lab-controls">
+      <label>HTTP Dialect:
+        <select id="srv-dialect">
+          <option value="openai">OpenAI (/v1/chat/completions)</option>
+          <option value="anthropic">Anthropic (/v1/messages)</option>
+          <option value="responses">OpenAI Responses (/v1/responses)</option>
+          <option value="scoring">Scoring (direct-options-v1)</option>
+        </select>
+      </label>
+      <label><input type="checkbox" id="srv-stream" checked> Streaming SSE</label>
+      <label><input type="checkbox" id="srv-grammar" checked> JSON / Tool Constraint</label>
+      <label><input type="checkbox" id="srv-vision"> Attached Image / PDF</label>
+    </div>
+    <div class="metric-row">
+      <div class="metric-box"><span class="ml">HTTP Route &amp; Adapter</span><span class="mv" id="srv-route" style="font-size:15px">-</span></div>
+      <div class="metric-box"><span class="ml">Socket Request Mode</span><span class="mv" id="srv-wire" style="font-size:15px">-</span></div>
+      <div class="metric-box"><span class="ml">Special Handler</span><span class="mv" id="srv-extra" style="font-size:15px">-</span></div>
+    </div>
+    <div class="lab-output" id="srv-out"></div>
+  </div>
+</section>
+
+<!-- 09 LAB 2: TREE GRAMMAR & FORCED TOKEN BUDGET -->
+<section class="slide">
+  <h2>Interactive Lab 2 &middot; Speculative Tree Grammar &amp; Forced-Token Lab</h2>
+  <p class="sub">Tune verify rows, forced JSON fast-forward run length, and tree fanout to inspect bitmask memory and the <code>[: rows - 1]</code> frame guard.</p>
+  <div class="lab-card">
+    <div class="lab-controls">
+      <label>Verify Mask Rows: <input type="range" id="gr-rows" min="4" max="32" step="1" value="8"> <span class="mono" id="gr-rv">8</span></label>
+      <label>Forced JSON Tokens: <input type="range" id="gr-ff" min="1" max="20" step="1" value="13"> <span class="mono" id="gr-fv">13</span></label>
+      <label>Tree Branches: <input type="range" id="gr-br" min="1" max="4" step="1" value="3"> <span class="mono" id="gr-bv">3</span></label>
+      <label>Vocab Size:
+        <select id="gr-vocab">
+          <option value="32768">32,768</option>
+          <option value="151936">151,936 (Qwen3)</option>
+          <option value="248320" selected>248,320 (Qwen4)</option>
+        </select>
+      </label>
+    </div>
+    <div class="metric-row">
+      <div class="metric-box"><span class="ml">Mask Bitmask Footprint</span><span class="mv" id="gr-mem">-</span></div>
+      <div class="metric-box"><span class="ml">Matcher deep_copy() Clones</span><span class="mv" id="gr-clones">-</span></div>
+      <div class="metric-box"><span class="ml">Forced Tokens Sent</span><span class="mv" id="gr-sent">-</span></div>
+    </div>
+    <div class="lab-output" id="gr-out"></div>
+  </div>
+  <div class="micro-quiz" data-quiz="srv-q1">
+    <div class="mq-q">Quick Check: Why does <code>TokenConstraint.masks()</code> clone the grammar matcher with <code>deep_copy()</code> instead of rolling back between speculative branches?</div>
+    <div class="mq-opts">
+      <button type="button" class="mq-btn" data-why="Python dictionaries don't affect the native Rust LLGuidance matcher state.">Python sets don't support undo</button>
+      <button type="button" class="mq-btn" data-correct="1" data-why="Exact! Because LLGuidance 1.8.0 caches masks by lexer + parser row index (#390), rolling back and entering another subtree would return stale masks from the abandoned branch.">LLGuidance 1.8.0 caches masks by lexer/parser index and returns stale masks after rollback (#390)</button>
+      <button type="button" class="mq-btn" data-why="All bitmask computations still execute synchronously inside Python before writing MaskResponse."><code>deep_copy()</code> pushes work to the GPU</button>
+    </div>
+    <div class="mq-fb"></div>
+  </div>
+</section>
+
+<!-- 10 SUMMARY & VERIFICATION -->
+<section class="slide">
+  <h2>Verification Oracles &amp; End-to-End Test Suites</h2>
+  <div class="src-strip"><span class="src-lbl">Tests</span><span class="src-test">dev/tests/server/test_protocol_python.py</span><span class="src-test">dev/tests/server/test_token_constraint.py</span><span class="src-test">dev/tests/server/test_thinking_key.py</span><span class="src-test">dev/tests/server/test_server_recovery.py</span><span class="src-test">dev/tests/engine/protocol_test.cpp</span></div>
+  <pre>pytest /Users/mymac/splash/qwen4-option27/dev/tests/server
+make -C /Users/mymac/splash/qwen4-option27 -j8 build/engine-tests/engine
+/Users/mymac/splash/qwen4-option27/build/engine-tests/engine \
+  --gtest_filter="*Protocol*"</pre>
+  <div class="swe-box" style="margin-top:12px"><b>Full Stack Complete (HTTP &rarr; Metal &rarr; ANE &rarr; Token):</b> return to <a href="index.html" style="color:var(--acc)">Interactive Tutorial Hub</a> &middot; <a href="math-foundations-tutorial.html" style="color:var(--acc)">Step 01 (Math)</a> &middot; <a href="kernel-optimizations.html#4" style="color:var(--acc)">Step 02 (Master Stack)</a> &middot; <a href="speculative-and-memory-tutorial.html" style="color:var(--acc)">Step 05 (DFlash2 &amp; ARC)</a></div>
+  <div class="micro-quiz" data-quiz="srv-q2">
+    <div class="mq-q">Quick Check: Why does <code>server/supervision.py</code> cap <code>RETRY_AFTER_LIMIT_SECONDS</code> at <code>59</code> instead of <code>60</code> or <code>120</code>?</div>
+    <div class="mq-opts">
+      <button type="button" class="mq-btn" data-why="TCP sockets and uvicorn keep-alive timeouts are independent of HTTP Retry-After headers.">Unix socket timeouts are 60s</button>
+      <button type="button" class="mq-btn" data-correct="1" data-why="Right! Both the OpenAI and Anthropic JavaScript SDKs refuse automatic retries when Retry-After is 60 seconds or higher.">OpenAI and Anthropic JavaScript SDKs only honor <code>Retry-After</code> strictly under 60 seconds</button>
+      <button type="button" class="mq-btn" data-why="Bitmask alignment uses 32-bit uint words and is unrelated to HTTP retry delays.">To fit 6-bit integer wire packing</button>
+    </div>
+    <div class="mq-fb"></div>
+  </div>
+</section>
+
+</main>
+<div class="bar" id="bar"></div>
+<footer class="navfoot">
+  <div><button type="button" class="btn" id="prev-btn">&larr; Prev</button> <button type="button" class="btn" id="next-btn">Next &rarr;</button></div>
+  <div class="small"><span id="live-status" class="sr-only" aria-live="polite"></span>Slide <strong id="num">1</strong> of <span id="tot"></span></div>
+</footer>
+
+<script>
+(() => {
+  const slides = [...document.querySelectorAll('.slide')];
+  const tot = document.getElementById('tot'), num = document.getElementById('num'), bar = document.getElementById('bar');
+  const prevBtn = document.getElementById('prev-btn'), nextBtn = document.getElementById('next-btn');
+  const tocBtn = document.getElementById('toc-btn'), codeBtn = document.getElementById('code-btn'), modeBtn = document.getElementById('mode-btn'), themeBtn = document.getElementById('theme-btn');
+  const tocDialog = document.getElementById('toc-dialog'), tocList = document.getElementById('toc-list'), tocFilter = document.getElementById('toc-filter');
+  const kbdBtn = document.getElementById('kbd-btn'), kbdDialog = document.getElementById('kbd-dialog');
+  const pill = document.getElementById('chapter-pill'), liveStatus = document.getElementById('live-status');
+  const chapters = [[0,'HTTP Dialects & Wire Protocol'],[3,'Tree Constraints, Thinking & Media'],[5,'Supervision & 11-Stage Latency'],[7,'Labs & Server Oracle Tests']];
+  let current = 0;
+
+  function chapterFor(i){ let c = chapters[0][1]; for(const [s,l] of chapters) if(i>=s) c=l; return c; }
+  function titleFor(s,i){ const h = s.querySelector('h1,h2'); return h ? h.textContent.trim() : `Slide ${i+1}`; }
+  slides.forEach((s,i)=>{ s.dataset.slideLabel = `Slide ${i+1} · ${chapterFor(i)}`; s.id = `slide-${i+1}`; });
+  tot.textContent = slides.length;
+
+  function show(n, scroll=false){
+    current = Math.max(0, Math.min(slides.length-1, n));
+    slides.forEach((s,k)=>s.classList.toggle('on', k===current));
+    num.textContent = current+1;
+    bar.style.width = ((current+1)/slides.length*100)+'%';
+    pill.textContent = chapterFor(current);
+    prevBtn.disabled = current===0; nextBtn.disabled = current===slides.length-1;
+    liveStatus.textContent = `Slide ${current+1} of ${slides.length}: ${titleFor(slides[current], current)}`;
+    history.replaceState(null, '', `#${current+1}`);
+    try{
+      const key = 'serving-and-constraints-tutorial.html';
+      const store = JSON.parse(localStorage.getItem('splash-progress-v1') || '{}');
+      const prev = store[key] || { visited: [] };
+      const set = new Set(prev.visited); set.add(current + 1);
+      store[key] = { last: current + 1, total: slides.length, visited: [...set].sort((a,b)=>a-b) };
+      localStorage.setItem('splash-progress-v1', JSON.stringify(store));
+    }catch{}
+    if(document.body.classList.contains('reading-mode') && scroll) slides[current].scrollIntoView({behavior:'smooth',block:'start'});
+  }
+  function renderToc(q=''){
+    const needle = q.trim().toLowerCase(); tocList.textContent = '';
+    slides.forEach((s,i)=>{
+      const t = titleFor(s,i);
+      if(needle && !(t + ' ' + s.textContent).toLowerCase().includes(needle)) return;
+      const b = document.createElement('button'); b.type='button'; b.className='toc-link';
+      b.innerHTML = `<span class="mono" style="color:var(--dim)">${String(i+1).padStart(2,'0')}</span><span>${t}</span>`;
+      b.addEventListener('click', ()=>{ show(i,true); if(tocDialog.open) tocDialog.close(); });
+      tocList.appendChild(b);
+    });
+  }
+  function applyTheme(t){
+    const light = t==='light';
+    if(light) document.documentElement.dataset.theme='light'; else document.documentElement.removeAttribute('data-theme');
+    themeBtn.setAttribute('aria-pressed', light?'true':'false');
+    themeBtn.innerHTML = light ? 'Dark <kbd>L</kbd>' : 'Light <kbd>L</kbd>';
+    try{ localStorage.setItem('splash-deck-theme', light?'light':'dark'); }catch{}
+  }
+  function toggleTheme(){ applyTheme(document.documentElement.dataset.theme==='light'?'dark':'light'); }
+  function toggleMode(){
+    const on = document.body.classList.toggle('reading-mode');
+    modeBtn.setAttribute('aria-pressed', on?'true':'false');
+    modeBtn.innerHTML = on ? 'Slide Mode <kbd>M</kbd>' : 'Reading Mode <kbd>M</kbd>';
+    if(on) slides[current].scrollIntoView({behavior:'auto',block:'start'});
+  }
+  function toggleMathOnly(){
+    const on = document.body.classList.toggle('math-only');
+    codeBtn.setAttribute('aria-pressed', on?'true':'false');
+    codeBtn.innerHTML = on ? 'Show Code <kbd>C</kbd>' : 'Hide Code <kbd>C</kbd>';
+  }
+
+  prevBtn.addEventListener('click', ()=>show(current-1,true));
+  nextBtn.addEventListener('click', ()=>show(current+1,true));
+  codeBtn.addEventListener('click', toggleMathOnly);
+  modeBtn.addEventListener('click', toggleMode);
+  themeBtn.addEventListener('click', toggleTheme);
+  tocBtn.addEventListener('click', ()=>{ renderToc(tocFilter.value); tocDialog.showModal(); tocFilter.focus(); });
+  kbdBtn.addEventListener('click', ()=>kbdDialog.showModal());
+  tocFilter.addEventListener('input', ()=>renderToc(tocFilter.value));
+  document.addEventListener('click', e=>{ const b = e.target.closest('[data-jump]'); if(b) show(parseInt(b.dataset.jump,10), true); });
+  addEventListener('keydown', e=>{
+    const tag = (document.activeElement && document.activeElement.tagName)||'';
+    if(tag==='INPUT'||tag==='SELECT'||tocDialog.open||kbdDialog.open) return;
+    if(['ArrowRight','ArrowDown','PageDown',' '].includes(e.key)){ e.preventDefault(); show(current+1,true); }
+    else if(['ArrowLeft','ArrowUp','PageUp'].includes(e.key)){ e.preventDefault(); show(current-1,true); }
+    else if(e.key==='t'||e.key==='T'||e.key==='/'){ e.preventDefault(); renderToc(tocFilter.value); tocDialog.showModal(); tocFilter.focus(); }
+    else if(e.key==='?'){ e.preventDefault(); kbdDialog.showModal(); }
+    else if(e.key==='c'||e.key==='C'){ e.preventDefault(); toggleMathOnly(); }
+    else if(e.key==='m'||e.key==='M'){ e.preventDefault(); toggleMode(); }
+    else if(e.key==='l'||e.key==='L'){ e.preventDefault(); toggleTheme(); }
+  });
+
+  document.querySelectorAll('pre').forEach(pre=>{
+    const wrap = document.createElement('div'); wrap.className='pre-wrap'; pre.parentNode.insertBefore(wrap,pre); wrap.appendChild(pre);
+    const c = document.createElement('button'); c.type='button'; c.className='copy-btn'; c.textContent='Copy';
+    c.addEventListener('click', async ()=>{ try{ await navigator.clipboard.writeText(pre.innerText); }catch{} c.textContent='Copied'; setTimeout(()=>c.textContent='Copy',1200); });
+    wrap.appendChild(c);
+  });
+
+  // Lab 1: API Dialect & SPLH v16 Wire Inspector
+  const sDialect = document.getElementById('srv-dialect'), sStream = document.getElementById('srv-stream');
+  const sGrammar = document.getElementById('srv-grammar'), sVision = document.getElementById('srv-vision');
+  const sRoute = document.getElementById('srv-route'), sWire = document.getElementById('srv-wire'), sExtra = document.getElementById('srv-extra'), sOut = document.getElementById('srv-out');
+  function updateSrvLab(){
+    const d = sDialect.value, stream = sStream.checked, gram = sGrammar.checked && d !== 'scoring', vis = sVision.checked && d !== 'scoring';
+    const meta = {
+      openai: { r:'/v1/chat/completions (openai.py)', ex:'SSE choice/tool deltas' },
+      anthropic: { r:'/v1/messages (anthropic.py)', ex:'ThinkingCodec Fernet sign' },
+      responses: { r:'/v1/responses (responses.py)', ex:'ResponseStore history' },
+      scoring: { r:'direct-options-v1 (scoring.py)', ex:'Raw final logits (no decode)' }
+    }[d];
+    sRoute.textContent = meta.r;
+    sWire.textContent = d === 'scoring' ? 'Request(score 2..255) -> Done' : (gram ? 'Request -> MaskReq/Resp -> Tokens' : 'Request(118B) -> Tokens -> Done');
+    sExtra.textContent = meta.ex;
+    const imgNote = vis ? ' + _IMAGE_SPAN (40B/span) carrying resized RGB patches up to 256 MiB frame limit' : '';
+    const gNote = gram ? ' Native speculative verifier pauses only on MaskRequestEvent; TokenConstraint replies with packed bitmask + clamped forced tokens.' : '';
+    const modeNote = d === 'scoring'
+      ? 'Scoring ignores streaming/grammar and computes 2..255 final-position option logprobs in one prefill pass.'
+      : `${stream ? 'SSE chunks stream incremental token/tool deltas via RequestLatency.tokens().' : 'Buffers full completion until DoneEvent (62B).'}${imgNote}${gNote}`;
+    sOut.innerHTML = `<strong class="g">SPLH v16 Active Pipeline: <code>${meta.r}</code></strong><br><span class="small">${modeNote}</span>`;
+  }
+  [sDialect,sStream,sGrammar,sVision].forEach(el=>{ el.addEventListener('input', updateSrvLab); el.addEventListener('change', updateSrvLab); });
+  updateSrvLab();
+
+  // Lab 2: Tree Grammar & Forced-Token Budget
+  const gRows = document.getElementById('gr-rows'), gRv = document.getElementById('gr-rv');
+  const gFf = document.getElementById('gr-ff'), gFv = document.getElementById('gr-fv');
+  const gBr = document.getElementById('gr-br'), gBv = document.getElementById('gr-bv');
+  const gVocab = document.getElementById('gr-vocab');
+  const gMem = document.getElementById('gr-mem'), gClones = document.getElementById('gr-clones'), gSent = document.getElementById('gr-sent'), gOut = document.getElementById('gr-out');
+  function updateGrammarLab(){
+    const rows = parseInt(gRows.value,10), ff = parseInt(gFf.value,10), br = parseInt(gBr.value,10), vocab = parseInt(gVocab.value,10);
+    gRv.textContent = rows; gFv.textContent = ff; gBv.textContent = br;
+    const wordsPerRow = Math.ceil(vocab / 32);
+    const kib = (rows * wordsPerRow * 4) / 1024;
+    const sentFf = Math.min(ff, rows - 1), clamped = ff > rows - 1;
+    gMem.textContent = `${kib.toFixed(1)} KiB`;
+    gClones.textContent = `${br} deep_copy()`;
+    gSent.textContent = clamped ? `${sentFf} / ${ff} (clamped!)` : `${sentFf} tokens`;
+    gSent.style.color = clamped ? 'var(--warn)' : 'var(--acc2)';
+    gOut.innerHTML = `<strong class="${clamped?'w':'g'}">${clamped ? `Guard triggered: sliced ${ff} forced tokens to [: ${rows - 1}]` : `Clean fit: ${ff} forced tokens &le; ${rows - 1} limit`}</strong><br><span class="small">Bitmask transfers ${rows} rows &times; ${wordsPerRow} uint32 words (${kib.toFixed(1)} KiB). Keeping forced pairs within <code>self.rows - 1</code> prevents MaskResponseFrame overflow from closing the Unix socket.</span>`;
+  }
+  [gRows,gFf,gBr,gVocab].forEach(el=>{ el.addEventListener('input', updateGrammarLab); el.addEventListener('change', updateGrammarLab); });
+  updateGrammarLab();
+
+  function initMicroQuizzes(deckKey){
+    let qStore = {};
+    try{ qStore = JSON.parse(localStorage.getItem('splash-quiz-v1') || '{}'); }catch{}
+    const saved = qStore[deckKey] || {};
+    document.querySelectorAll('.micro-quiz[data-quiz]').forEach(box=>{
+      const qid = box.dataset.quiz, fb = box.querySelector('.mq-fb'), btns = [...box.querySelectorAll('.mq-btn')];
+      if(saved[qid]){
+        const okBtn = btns.find(b=>b.dataset.correct==='1');
+        if(okBtn){ okBtn.classList.add('ok'); fb.innerHTML = `<span class="g"><b>Mastered:</b> ${okBtn.dataset.why}</span>`; }
+      }
+      box.addEventListener('click', e=>{
+        const btn = e.target.closest('.mq-btn'); if(!btn) return;
+        btns.forEach(b=>b.classList.remove('ok','bad'));
+        const right = btn.dataset.correct === '1';
+        btn.classList.add(right ? 'ok' : 'bad');
+        fb.innerHTML = `<span class="${right?'g':'w'}">${btn.dataset.why}</span>`;
+        if(right){
+          try{
+            const cur = JSON.parse(localStorage.getItem('splash-quiz-v1') || '{}');
+            cur[deckKey] = cur[deckKey] || {}; cur[deckKey][qid] = true;
+            localStorage.setItem('splash-quiz-v1', JSON.stringify(cur));
+          }catch{}
+        }
+      });
+    });
+  }
+  initMicroQuizzes('serving-and-constraints-tutorial.html');
+
+  try{ if(localStorage.getItem('splash-deck-theme')==='light') applyTheme('light'); }catch{}
+  const h = parseInt(location.hash.slice(1),10); show(Number.isNaN(h)?0:h-1);
+  addEventListener('hashchange', ()=>{ const nh = parseInt(location.hash.slice(1),10); if(!Number.isNaN(nh) && nh-1!==current) show(nh-1); });
+  addEventListener('storage', e=>{ if(e.key==='splash-deck-theme') applyTheme(e.newValue==='light'?'light':'dark'); });
+})();
+</script>
+</body>
+</html>

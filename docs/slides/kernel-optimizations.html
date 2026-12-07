@@ -27,6 +27,16 @@
   html[data-theme="light"] svg text[fill="#3fb950"]{fill:#1a7f37}
   html[data-theme="light"] svg text[fill="#d29922"]{fill:#9a6700}
   html[data-theme="light"] svg text[fill="#f778ba"]{fill:#bf3989}
+  html[data-theme="light"] svg [stroke="#30363d"]{stroke:#d0d7de}
+  html[data-theme="light"] svg [stroke="#8b949e"]{stroke:#57606a}
+  html[data-theme="light"] svg [stroke="#58a6ff"]{stroke:#0969da}
+  html[data-theme="light"] svg [stroke="#3fb950"]{stroke:#1a7f37}
+  html[data-theme="light"] svg [stroke="#d29922"]{stroke:#9a6700}
+  html[data-theme="light"] svg [stroke="#f778ba"]{stroke:#bf3989}
+  html[data-theme="light"] svg polygon[fill="#58a6ff"]{fill:#0969da}
+  html[data-theme="light"] svg polygon[fill="#8b949e"]{fill:#57606a}
+  html[data-theme="light"] svg circle[fill="#0d1117"],
+  html[data-theme="light"] svg circle[fill="#161b22"]{fill:#ffffff}
 
   /* Guided reading paths on Slide 1 */
   .paths{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;max-width:960px;margin:14px auto 0;text-align:left}
@@ -92,7 +102,7 @@
   .sub{color:var(--dim);font-size:19px;margin-bottom:22px}
   .tag{display:inline-block;background:var(--panel);border:1px solid var(--line);
     border-radius:999px;padding:2px 12px;font-size:13px;color:var(--dim);margin:3px 6px 3px 0}
-  .cols{display:flex;gap:32px;flex:1;min-height:0}
+  .cols{display:flex;gap:32px;flex:0 0 auto}
   .col{flex:1;min-width:0}
   .panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;
     padding:14px 18px;margin:10px 0}
@@ -251,7 +261,11 @@
   @media (prefers-reduced-motion:reduce){
     *{transition:none!important;animation:none!important;scroll-behavior:auto!important}
   }
-  body.math-only .pre-wrap,body.math-only pre{display:none}
+  body.math-only .pre-wrap,body.math-only pre,body.math-only details.contract-box{display:none}
+  details.contract-box{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--acc);border-radius:10px;padding:9px 14px;margin:10px 0 0;flex-shrink:0}
+  details.contract-box summary{cursor:pointer;font-weight:600;color:var(--acc);font-size:13.5px}
+  details.contract-box[open] summary{margin-bottom:8px}
+  details.contract-box pre{font-size:12px;background:var(--bg)}
   @media print{
     :root,html[data-theme="light"]{--bg:#fff;--surface:#ffffff;--panel:#f6f8fa;--ink:#1f2328;--dim:#57606a;--acc:#0969da;--acc2:#1a7f37;--warn:#9a6700;--pink:#bf3989;--code:#24292f;--line:#d0d7de}
     html,body{height:auto!important;overflow:visible!important;background:#fff!important;color:#1f2328!important}
@@ -550,6 +564,18 @@
       <li><b>Graph emission (<code>Qwen4Steps.cpp</code>):</b> operators in <code>runtime/ops/</code> select golden-table tiles (<code>KernelSelection.cpp</code>) and append pre-sized dispatches onto <code>CommandGraph</code>.</li>
       <li><b>Asynchronous overlap:</b> while Metal computes layer <em>L</em>, <code>SsdReaders</code> stream predicted misses for layer <em>L+1</em> from NVMe into pooled staging buffers.</li>
     </ol></div>
+  <details class="contract-box">
+    <summary>Header Contract: <code>runtime/metal/MetalBackend.hpp</code></summary>
+    <pre><span class="d">// runtime/metal/MetalBackend.hpp (verbatim resource &amp; submit interface)</span>
+class MetalBackend final {
+  [[nodiscard]] MetalBuffer allocateBuffer(uint64_t bytes, BufferStorage storage,
+                                           std::string_view label, BufferReach reach = BufferReach::Bound);
+  [[nodiscard]] MetalBuffer wrapSharedMemory(void *address, uint64_t bytes,
+                                             std::shared_ptr&lt;void&gt; owner, std::string_view label);
+  [[nodiscard]] CommandTiming submit(const ComputeDispatch &amp;dispatch);
+  [[nodiscard]] CommandTicket submitCommandAsync(const Command &amp;command, CommandCompletion = {});
+};</pre>
+  </details>
 </section>
 
 <!-- ====== 02C ARCHITECTURE II: REQUEST LIFECYCLE ====== -->
@@ -1840,6 +1866,19 @@ out  = fma(code, s, m);  <span class="d">// affine</span></pre>
       </div>
     </div>
   </div>
+  <details class="contract-box">
+    <summary>Header Contract: <code>runtime/metal/CommandGraph.hpp</code></summary>
+    <pre><span class="d">// runtime/metal/CommandGraph.hpp (verbatim dispatch recording API)</span>
+class CommandGraph final {
+public:
+  static constexpr uint32_t kDefaultThreads = 256;
+  CommandGraph(const CommandGraph &amp;) = delete;
+  template &lt;class Params&gt;
+  void add(std::string pipeline, std::vector&lt;MetalBuffer&gt; buffers,
+           const Params &amp;params, DispatchSize groups,
+           DispatchSize threads = {kDefaultThreads, 1, 1});
+};</pre>
+  </details>
 </section>
 
 <!-- ====== 16 TREE VERIFY ====== -->
@@ -2113,6 +2152,13 @@ out  = fma(code, s, m);  <span class="d">// affine</span></pre>
       </div>
     </div>
   </div>
+  <details class="contract-box">
+    <summary>ABI Contract: <code>runtime/metal/abi/PagedAttention.h</code></summary>
+    <pre><span class="d">// runtime/metal/abi/PagedAttention.h (verbatim tile-part split macro)</span>
+static_assert(SPLASH_ATTENTION_TILE_ROWS == 8, "a tile's parts divide its eight rows");
+#define SPLASH_ATTENTION_TILE_PARTS(group) \
+  ((group) &lt;= 8u ? 1u : (group) &lt;= 16u ? 2u : (group) &lt;= 32u ? 4u : 8u)</pre>
+  </details>
 </section>
 
 <!-- ====== 19 ATTENTION VARIANTS ====== -->
@@ -2368,6 +2414,17 @@ out  = fma(code, s, m);  <span class="d">// affine</span></pre>
       </div>
     </div>
   </div>
+  <details class="contract-box">
+    <summary>ABI Contract: <code>runtime/metal/abi/MoE.h</code></summary>
+    <pre><span class="d">// runtime/metal/abi/MoE.h (verbatim router limits &amp; parameter ABI)</span>
+#define SPLASH_MOE_EXPERT_SLOTS 256u
+#define SPLASH_MOE_WIDE_EXPERT_SLOTS 512u
+struct MoeRouteParams {
+  uint32_t rows, input_size, experts, top_k;
+};
+static_assert(sizeof(MoeRouteParams) == 16,
+              "MoE routing parameters are 16 bytes on both sides");</pre>
+  </details>
 </section>
 <!-- ====== 22 INT8 MOE ====== -->
 <section class="slide">
@@ -4999,6 +5056,11 @@ rg -F '[PERF]' ~/.local/state/llama-server/splash-latest.log | tail -n 10</pre>
 
   let quizIdx = 0;
   const quizSolved = new Map();
+  try {
+    const qStore = JSON.parse(localStorage.getItem('splash-quiz-v1') || '{}');
+    const saved = qStore['kernel-optimizations.html'] || {};
+    quizCases.forEach((c, idx) => { if (saved[`case-${idx}`]) quizSolved.set(idx, c.ans); });
+  } catch {}
 
   function renderQuiz() {
     if (!quizLogEl) return;
@@ -5019,6 +5081,14 @@ rg -F '[PERF]' ~/.local/state/llama-server/splash-latest.log | tail -n 10</pre>
       }
       btn.addEventListener('click', () => {
         quizSolved.set(quizIdx, i);
+        if (i === item.ans) {
+          try {
+            const cur = JSON.parse(localStorage.getItem('splash-quiz-v1') || '{}');
+            cur['kernel-optimizations.html'] = cur['kernel-optimizations.html'] || {};
+            cur['kernel-optimizations.html'][`case-${quizIdx}`] = true;
+            localStorage.setItem('splash-quiz-v1', JSON.stringify(cur));
+          } catch {}
+        }
         renderQuiz();
       });
       quizOptsEl.appendChild(btn);
@@ -5126,6 +5196,8 @@ rg -F '[PERF]' ~/.local/state/llama-server/splash-latest.log | tail -n 10</pre>
 
   const h = parseInt(location.hash.slice(1), 10);
   show(Number.isNaN(h) ? 0 : h - 1);
+  addEventListener('hashchange', () => { const nh = parseInt(location.hash.slice(1), 10); if (!Number.isNaN(nh) && nh - 1 !== current) show(nh - 1); });
+  addEventListener('storage', e => { if (e.key === 'splash-deck-theme') applyTheme(e.newValue === 'light' ? 'light' : 'dark'); });
 })();
 </script>
 </body></html>

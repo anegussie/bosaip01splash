@@ -20,11 +20,8 @@ These documents run from using Splash to working on it:
   estimates with prefill and generation TPS, and how they were derived.
 - [Qwen4 launcher option 27](qwen4-option27.md): setup on a 16 GiB Mac, the
   expert and KV memory split, Pi and OpenCode defaults, and performance logs.
-- [Interactive Tutorials Hub](slides/index.html): math-first self-contained
-  browser course with cross-deck search across all 118 slides (6 decks), automatic
-  resume progress tracking, interactive **Trace One Prompt** request call stack,
-  role-based playlists, uniform `Hide Code (C)` + print-to-PDF support, and an
-  offline verifier (`python3 docs/slides/check_slides.py --update-index`):
+- [All-in-One Course Reader](slides/all.html) &amp; [Interactive Tutorials Hub](slides/index.html):
+  open **every deck (9 decks, 148 slides), interactive lab, and `docs/*.md` guide from a single page** (`slides/all.html`), or browse the Hub (`slides/index.html`) with a complete 148-slide sitemap, aggregate Course Mastery &amp; Continue bar, searchable 36-term engineering glossary, automatic slide &amp; micro-quiz progress tracking, interactive 9-hop **Trace One Prompt** call stack, 6 role-based playlists, uniform `Hide Code (C)` + `?` shortcuts + print-to-PDF support, and an offline verifier (`python3 docs/slides/check_slides.py --update-index`):
   - [Math Behind Splash: SWE Primer, Proofs &amp; Eq &harr; Code](slides/math-foundations-tutorial.html):
     16-slide math-first starting point for software engineers: symbol-to-array
     primer, Qwen4 tensor-shape ledger, per-topic systems analogies &amp; failure modes,
@@ -52,6 +49,22 @@ These documents run from using Splash to working on it:
     10-slide deep dive into Walsh-Hadamard `H(Dx)` outlier dispersion, zero-copy
     `IOSurface` packing, `SharedEvent` handoffs, and `coherent(system)` CPU host
     steps + 2 interactive labs.
+  - [Serving Stack, Native Protocol &amp; Tree Constraints](slides/serving-and-constraints-tutorial.html):
+    10-slide walkthrough of Splash's 4 HTTP dialects (`openai`, `anthropic`,
+    `responses`, `scoring`), `SPLH` v16 binary Unix-socket wire framing, forward-only
+    `TokenConstraint` tree grammar masks, `ThinkingCodec` Fernet signatures, crash
+    supervision, and 11-stage telemetry + 2 interactive labs.
+  - [Beyond Dense Transformers: Vision, Looped &amp; Hybrid Models](slides/vision-looped-and-hybrid-models-tutorial.html):
+    10-slide walkthrough of Splash's shared engine across `Inkling2Loop` looped
+    depth (`24L -> 48x`), `Flint` sliding/NoPE windows &amp; sinks, `Qwen3_6Moe`,
+    `MDFV0001` vision repacking, `SparseRowStore` SSD tables, and immutable
+    `WeightSource` identity + 2 interactive labs.
+  - [Software Engineer's Implementation Playbook](slides/swe-implementation-playbook.html):
+    10-slide practical engineering guide covering `check_architecture.py` CI
+    guardrails (`AwakeClock`, `setTableReach`, `PageStorage`), process/thread
+    ownership, `FdTransport`/`NativeRuntime`, `ReclaimClass`/`MemoryLedger`,
+    `CommandWatchdog`, C++ move-only/lifetime idioms, an interactive Call-Flow
+    Stepper, and "How Do I Change X?" PR recipes.
 
 Building from source needs Apple Silicon with macOS 26.4+, Xcode 26 or newer,
 Python 3.12–3.14, and a Metal 4 compiler with `uint4b_format` tensor support.

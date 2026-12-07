@@ -110,6 +110,16 @@
   .bitseg{border-radius:6px;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font:12px "SF Mono",Menlo,monospace;padding:0 6px}
   .meter{height:18px;background:var(--bg);border:1px solid var(--line);border-radius:999px;overflow:hidden;margin:8px 0}
   .meter-fill{height:100%;background:linear-gradient(90deg,var(--acc),var(--acc2));transition:width .2s}
+  .svg-box{margin:8px 0;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:6px 10px}
+  .svg-box svg{width:100%;height:auto;display:block}
+  .micro-quiz{margin-top:10px;background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--pink);border-radius:10px;padding:10px 14px}
+  .mq-q{font-size:13.5px;font-weight:650;margin-bottom:7px;color:var(--ink)}
+  .mq-opts{display:flex;flex-wrap:wrap;gap:6px}
+  .mq-btn{appearance:none;background:var(--panel);color:var(--code);border:1px solid var(--line);border-radius:8px;padding:6px 11px;font-size:12.5px;font-weight:550;cursor:pointer}
+  .mq-btn:hover{border-color:var(--acc);color:var(--acc)}
+  .mq-btn.ok{border-color:var(--acc2);background:rgba(63,185,80,.16);color:var(--acc2);font-weight:650}
+  .mq-btn.bad{border-color:var(--warn);background:rgba(210,153,34,.16);color:var(--warn)}
+  .mq-fb{margin-top:7px;font-size:12.5px;color:var(--code);min-height:18px}
 
   details.tut{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 16px;margin:10px 0}
   details.tut summary{cursor:pointer;font-weight:600;color:var(--acc);font-size:14px}
@@ -154,8 +164,24 @@
     <button type="button" class="btn" id="code-btn" aria-pressed="false">Hide Code <kbd>C</kbd></button>
     <button type="button" class="btn" id="mode-btn" aria-pressed="false">Reading Mode <kbd>M</kbd></button>
     <button type="button" class="btn" id="theme-btn" aria-pressed="false">Light <kbd>L</kbd></button>
+    <button type="button" class="btn" id="kbd-btn" title="Keyboard shortcuts">?</button>
   </div>
 </header>
+
+<dialog id="kbd-dialog" class="toc-dialog" closedby="any" aria-labelledby="kbd-title">
+  <div class="toc-head"><h2 id="kbd-title" style="margin:0;font-size:18px">Keyboard Shortcuts</h2><form method="dialog"><button type="submit" class="btn">Close <kbd>Esc</kbd></button></form></div>
+  <div class="toc-list">
+    <table>
+      <tr><td><kbd>&rarr;</kbd> <kbd>Space</kbd> <kbd>PgDn</kbd></td><td>Next slide</td></tr>
+      <tr><td><kbd>&larr;</kbd> <kbd>PgUp</kbd></td><td>Previous slide</td></tr>
+      <tr><td><kbd>T</kbd> or <kbd>/</kbd></td><td>Open &amp; search Table of Contents</td></tr>
+      <tr><td><kbd>C</kbd></td><td>Hide / Show code blocks</td></tr>
+      <tr><td><kbd>M</kbd></td><td>Toggle Reading Mode (scroll all slides)</td></tr>
+      <tr><td><kbd>L</kbd></td><td>Toggle Light / Dark theme</td></tr>
+      <tr><td><kbd>?</kbd></td><td>Show this shortcuts dialog</td></tr>
+    </table>
+  </div>
+</dialog>
 
 <dialog id="toc-dialog" class="toc-dialog" closedby="any" aria-labelledby="toc-title">
   <div class="toc-head"><h2 id="toc-title" style="margin:0;font-size:18px">Tutorial Contents</h2><form method="dialog"><button type="submit" class="btn">Close <kbd>Esc</kbd></button></form></div>
@@ -396,6 +422,15 @@ struct SafetensorsSource { const SourceTensor *codes = nullptr, *scales = nullpt
     </div>
     <div class="lab-output" id="b-out"></div>
   </div>
+  <div class="micro-quiz" data-quiz="quant-q1">
+    <div class="mq-q">Quick Check: Why does <code>MDGG0001</code> repack GGUF weights into <code>plane0</code>, <code>plane1</code>, and <code>meta</code> at model load?</div>
+    <div class="mq-opts">
+      <button type="button" class="mq-btn" data-why="Widening to fp16 in DRAM would destroy the 4&ndash;5&times; bandwidth compression ratio.">To widen weights to fp16 in DRAM</button>
+      <button type="button" class="mq-btn" data-correct="1" data-why="Right! Splitting packed grid nibbles, sign planes, and half scales lets each GPU SIMD lane fetch contiguous uint4 vectors and decode in registers.">For coalesced GPU vector loads + zero-materialization in-register dequant</button>
+      <button type="button" class="mq-btn" data-why="MDGG0001 is specifically laid out for Apple GPU SIMD loads and matmul2d tiles.">To enable CPU-only inference</button>
+    </div>
+    <div class="mq-fb"></div>
+  </div>
 </section>
 
 <!-- 09 LAB 2: BANDWIDTH ROOFLINE -->
@@ -440,6 +475,26 @@ struct SafetensorsSource { const SourceTensor *codes = nullptr, *scales = nullpt
       <div class="metric-box"><span class="ml">Scale / Meta Overhead</span><span class="mv" id="r-meta">-</span></div>
       <div class="metric-box"><span class="ml">16 GB Unified RAM Verdict</span><span class="mv" id="r-fit">-</span></div>
     </div>
+    <div class="svg-box" style="margin:6px 0;padding:4px 8px">
+      <svg id="roof-svg" viewBox="0 0 640 104" role="img" aria-label="Interactive Apple Silicon log-log bandwidth roofline plot">
+        <line x1="56" y1="12" x2="56" y2="84" stroke="var(--line)" stroke-width="1.5"></line>
+        <line x1="56" y1="84" x2="620" y2="84" stroke="var(--line)" stroke-width="1.5"></line>
+        <line x1="180" y1="12" x2="180" y2="84" stroke="var(--line)" stroke-dasharray="3,3"></line>
+        <line x1="340" y1="12" x2="340" y2="84" stroke="var(--line)" stroke-dasharray="3,3"></line>
+        <line x1="500" y1="12" x2="500" y2="84" stroke="var(--line)" stroke-dasharray="3,3"></line>
+        <path id="roof-line" d="M 60 82 L 430 22 L 615 22" fill="none" stroke="var(--acc)" stroke-width="2.5"></path>
+        <line id="roof-ridge" x1="430" y1="22" x2="430" y2="84" stroke="var(--pink)" stroke-dasharray="4,3"></line>
+        <text x="64" y="98" fill="var(--dim)" font-size="10">I = 0.5</text>
+        <text x="172" y="98" fill="var(--dim)" font-size="10">I = 2</text>
+        <text x="332" y="98" fill="var(--dim)" font-size="10">I = 8</text>
+        <text x="488" y="98" fill="var(--dim)" font-size="10">I = 32+ (Compute)</text>
+        <text x="8" y="54" fill="var(--dim)" font-size="10">TFLOP/s</text>
+        <text id="roof-ridge-lbl" x="434" y="14" fill="var(--pink)" font-size="10.5" font-weight="600">Ridge I*</text>
+        <circle id="roof-pt-raw" cx="150" cy="68" r="5" fill="var(--warn)"></circle>
+        <circle id="roof-pt-eff" cx="240" cy="54" r="6" fill="var(--acc2)"></circle>
+        <text id="roof-pt-lbl" x="230" y="50" text-anchor="end" fill="var(--acc2)" font-size="10.5" font-weight="bold">Decode Point</text>
+      </svg>
+    </div>
     <div class="meter"><div class="meter-fill" id="r-meter" style="width:40%"></div></div>
     <div class="lab-output" id="r-out"></div>
   </div>
@@ -469,6 +524,15 @@ struct SafetensorsSource { const SourceTensor *codes = nullptr, *scales = nullpt
       <p class="small" style="margin-top:12px">Next: open <a href="speculative-and-memory-tutorial.html" style="color:var(--acc)">Tutorial 03 &amp; 04 (DFlash2 Tree &amp; ARC Memory) &rarr;</a> or return to <a href="index.html" style="color:var(--acc)">Tutorial Hub</a>.</p>
     </div>
   </div>
+  <div class="micro-quiz" data-quiz="quant-q2">
+    <div class="mq-q">Quick Check: On a 16 GB M5 Air running Qwen4-35B, why is real decode ~30 tok/s instead of the ~70+ tok/s DRAM roofline?</div>
+    <div class="mq-opts">
+      <button type="button" class="mq-btn" data-why="Decode batch=1 GEMV has tiny AI (&lt; 6 FLOPs/B), well left of the Apple GPU ridge point.">GPU compute is saturated</button>
+      <button type="button" class="mq-btn" data-correct="1" data-why="Correct! Because full 35B weights exceed the 9 GiB cap, ~79% of cold MoE experts stream from NVMe SSD via ExpertStore (~30 tok/s vs 65&ndash;85 resident).">Only ~21% of experts fit in RAM; NVMe SSD streaming latency caps decode</button>
+      <button type="button" class="mq-btn" data-why="DFlash2 keeps bf16/fp32 math intact and boosts accepted tokens per verify step.">DFlash2 disables bf16</button>
+    </div>
+    <div class="mq-fb"></div>
+  </div>
 </section>
 
 </main>
@@ -485,6 +549,7 @@ struct SafetensorsSource { const SourceTensor *codes = nullptr, *scales = nullpt
   const prevBtn = document.getElementById('prev-btn'), nextBtn = document.getElementById('next-btn');
   const tocBtn = document.getElementById('toc-btn'), codeBtn = document.getElementById('code-btn'), modeBtn = document.getElementById('mode-btn'), themeBtn = document.getElementById('theme-btn');
   const tocDialog = document.getElementById('toc-dialog'), tocList = document.getElementById('toc-list'), tocFilter = document.getElementById('toc-filter');
+  const kbdBtn = document.getElementById('kbd-btn'), kbdDialog = document.getElementById('kbd-dialog');
   const pill = document.getElementById('chapter-pill'), liveStatus = document.getElementById('live-status');
   const chapters = [[0,'Overview & Roofline'],[3,'Bit Anatomy & Tile Fusion'],[7,'Labs & Oracle Tests']];
   let current = 0;
@@ -551,14 +616,16 @@ struct SafetensorsSource { const SourceTensor *codes = nullptr, *scales = nullpt
   modeBtn.addEventListener('click', toggleMode);
   themeBtn.addEventListener('click', toggleTheme);
   tocBtn.addEventListener('click', ()=>{ renderToc(tocFilter.value); tocDialog.showModal(); tocFilter.focus(); });
+  kbdBtn.addEventListener('click', ()=>kbdDialog.showModal());
   tocFilter.addEventListener('input', ()=>renderToc(tocFilter.value));
   document.addEventListener('click', e=>{ const b = e.target.closest('[data-jump]'); if(b) show(parseInt(b.dataset.jump,10), true); });
   addEventListener('keydown', e=>{
     const tag = (document.activeElement && document.activeElement.tagName)||'';
-    if(tag==='INPUT'||tag==='SELECT'||tocDialog.open) return;
+    if(tag==='INPUT'||tag==='SELECT'||tocDialog.open||kbdDialog.open) return;
     if(['ArrowRight','ArrowDown','PageDown',' '].includes(e.key)){ e.preventDefault(); show(current+1,true); }
     else if(['ArrowLeft','ArrowUp','PageUp'].includes(e.key)){ e.preventDefault(); show(current-1,true); }
     else if(e.key==='t'||e.key==='T'||e.key==='/'){ e.preventDefault(); renderToc(tocFilter.value); tocDialog.showModal(); tocFilter.focus(); }
+    else if(e.key==='?'){ e.preventDefault(); kbdDialog.showModal(); }
     else if(e.key==='c'||e.key==='C'){ e.preventDefault(); toggleMathOnly(); }
     else if(e.key==='m'||e.key==='M'){ e.preventDefault(); toggleMode(); }
     else if(e.key==='l'||e.key==='L'){ e.preventDefault(); toggleTheme(); }
@@ -634,6 +701,7 @@ struct SafetensorsSource { const SourceTensor *codes = nullptr, *scales = nullpt
   const rAcc = document.getElementById('r-acc'), rAccV = document.getElementById('r-acc-v');
   const rBytes = document.getElementById('r-bytes'), rRaw = document.getElementById('r-raw'), rEff = document.getElementById('r-eff'), rMeter = document.getElementById('r-meter'), rOut = document.getElementById('r-out');
   const rWt = document.getElementById('r-wt'), rMeta = document.getElementById('r-meta'), rFit = document.getElementById('r-fit');
+  const rPtRaw = document.getElementById('roof-pt-raw'), rPtEff = document.getElementById('roof-pt-eff'), rPtLbl = document.getElementById('roof-pt-lbl'), rRidgeLbl = document.getElementById('roof-ridge-lbl');
   function updateRoof(){
     const bw = parseFloat(rChip.value);
     const activeB = rModel.value==='moe35' ? 3.1 : rModel.value==='d27' ? 27.0 : 70.0;
@@ -655,13 +723,56 @@ struct SafetensorsSource { const SourceTensor *codes = nullptr, *scales = nullpt
     rFit.textContent = fits16 ? 'Fits RAM (Resident)' : (rModel.value==='moe35' && fullGb <= 19 ? 'Streams via ExpertStore' : 'Needs 32+ GB');
     rFit.style.color = fits16 ? 'var(--acc2)' : 'var(--warn)';
     rMeter.style.width = Math.min(100, (specTps / 180) * 100) + '%';
+    const rawAi = 2.0 / (bpw / 8), effAi = rawAi * acc;
+    const mapX = ai => Math.max(66, Math.min(605, 60 + ((Math.log2(Math.max(0.5, ai)) + 1) / 7) * 530));
+    const mapY = ai => Math.max(22, 82 - Math.min(1.0, Math.log2(Math.max(0.5, ai) * 2) / 6.2) * 60);
+    const rx = mapX(rawAi), ry = mapY(rawAi), ex = mapX(effAi), ey = mapY(effAi);
+    rPtRaw.setAttribute('cx', rx.toFixed(1)); rPtRaw.setAttribute('cy', ry.toFixed(1));
+    rPtEff.setAttribute('cx', ex.toFixed(1)); rPtEff.setAttribute('cy', ey.toFixed(1));
+    const alignLeft = ex > 240;
+    rPtLbl.setAttribute('text-anchor', 'start');
+    rPtLbl.setAttribute('x', '64');
+    rPtLbl.setAttribute('y', '20');
+    rPtLbl.textContent = `1-tok (amber) I=${rawAi.toFixed(1)} -> Spec (green) I=${effAi.toFixed(1)} F/B`;
+    const ridgeI = bw >= 500 ? 60 : bw >= 300 ? 52 : 45;
+    rRidgeLbl.textContent = `Ridge I*~${ridgeI} (${bw} GB/s)`;
     rOut.innerHTML = `<strong class="k">Theoretical @72% DRAM utilization: ${specTps.toFixed(1)} tok/s (${fullGb.toFixed(1)} GiB repacked weights)</strong><br><span class="small">Why it differs on 16 GB: if experts spill to SSD (~21.1% resident on Qwen4), NVMe latency caps actual decode at ~30 tok/s; at 32 GB+ (100% resident), this DRAM roofline governs real speed (65&ndash;85 M5 Air, 120&ndash;160 M5 Pro).</span>`;
   }
   [rChip,rModel,rFmt,rAcc].forEach(el=>{ el.addEventListener('input', updateRoof); el.addEventListener('change', updateRoof); });
   updateRoof();
 
+  function initMicroQuizzes(deckKey){
+    let qStore = {};
+    try{ qStore = JSON.parse(localStorage.getItem('splash-quiz-v1') || '{}'); }catch{}
+    const saved = qStore[deckKey] || {};
+    document.querySelectorAll('.micro-quiz[data-quiz]').forEach(box=>{
+      const qid = box.dataset.quiz, fb = box.querySelector('.mq-fb'), btns = [...box.querySelectorAll('.mq-btn')];
+      if(saved[qid]){
+        const okBtn = btns.find(b=>b.dataset.correct==='1');
+        if(okBtn){ okBtn.classList.add('ok'); fb.innerHTML = `<span class="g"><b>Mastered:</b> ${okBtn.dataset.why}</span>`; }
+      }
+      box.addEventListener('click', e=>{
+        const btn = e.target.closest('.mq-btn'); if(!btn) return;
+        btns.forEach(b=>b.classList.remove('ok','bad'));
+        const right = btn.dataset.correct === '1';
+        btn.classList.add(right ? 'ok' : 'bad');
+        fb.innerHTML = `<span class="${right?'g':'w'}">${btn.dataset.why}</span>`;
+        if(right){
+          try{
+            const cur = JSON.parse(localStorage.getItem('splash-quiz-v1') || '{}');
+            cur[deckKey] = cur[deckKey] || {}; cur[deckKey][qid] = true;
+            localStorage.setItem('splash-quiz-v1', JSON.stringify(cur));
+          }catch{}
+        }
+      });
+    });
+  }
+  initMicroQuizzes('quantization-and-roofline-tutorial.html');
+
   try{ if(localStorage.getItem('splash-deck-theme')==='light') applyTheme('light'); }catch{}
   const h = parseInt(location.hash.slice(1),10); show(Number.isNaN(h)?0:h-1);
+  addEventListener('hashchange', ()=>{ const nh = parseInt(location.hash.slice(1),10); if(!Number.isNaN(nh) && nh-1!==current) show(nh-1); });
+  addEventListener('storage', e=>{ if(e.key==='splash-deck-theme') applyTheme(e.newValue==='light'?'light':'dark'); });
 })();
 </script>
 </body>

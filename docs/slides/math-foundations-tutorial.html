@@ -120,6 +120,16 @@
   .metric-box .mv{display:block;font-size:18px;font-weight:700;color:var(--acc2)}
   .meter{height:16px;background:var(--bg);border:1px solid var(--line);border-radius:999px;overflow:hidden;margin:8px 0}
   .meter-fill{height:100%;background:linear-gradient(90deg,var(--acc),var(--pink));transition:width .2s}
+  .svg-box{margin:6px 0;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:6px 10px}
+  .svg-box svg{width:100%;height:auto;display:block}
+  .micro-quiz{margin-top:12px;background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--pink);border-radius:10px;padding:10px 14px}
+  .mq-q{font-size:13.5px;font-weight:650;margin-bottom:7px;color:var(--ink)}
+  .mq-opts{display:flex;flex-wrap:wrap;gap:6px}
+  .mq-btn{appearance:none;background:var(--panel);color:var(--code);border:1px solid var(--line);border-radius:8px;padding:6px 11px;font-size:12.5px;font-weight:550;cursor:pointer}
+  .mq-btn:hover{border-color:var(--acc);color:var(--acc)}
+  .mq-btn.ok{border-color:var(--acc2);background:rgba(63,185,80,.16);color:var(--acc2);font-weight:650}
+  .mq-btn.bad{border-color:var(--warn);background:rgba(210,153,34,.16);color:var(--warn)}
+  .mq-fb{margin-top:7px;font-size:12.5px;color:var(--code);min-height:18px}
 
   dialog.toc-dialog{width:min(700px,94vw);max-height:84vh;padding:0;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink)}
   dialog.toc-dialog::backdrop{background:rgba(1,4,9,.72);backdrop-filter:blur(4px)}
@@ -157,8 +167,24 @@
     <button type="button" class="btn" id="code-btn" aria-pressed="false">Hide Code <kbd>C</kbd></button>
     <button type="button" class="btn" id="mode-btn" aria-pressed="false">Reading Mode <kbd>M</kbd></button>
     <button type="button" class="btn" id="theme-btn" aria-pressed="false">Light <kbd>L</kbd></button>
+    <button type="button" class="btn" id="kbd-btn" title="Keyboard shortcuts">?</button>
   </div>
 </header>
+
+<dialog id="kbd-dialog" class="toc-dialog" closedby="any" aria-labelledby="kbd-title">
+  <div class="toc-head"><h2 id="kbd-title" style="margin:0;font-size:18px">Keyboard Shortcuts</h2><form method="dialog"><button type="submit" class="btn">Close <kbd>Esc</kbd></button></form></div>
+  <div class="toc-list">
+    <table>
+      <tr><td><kbd>&rarr;</kbd> <kbd>Space</kbd> <kbd>PgDn</kbd></td><td>Next slide</td></tr>
+      <tr><td><kbd>&larr;</kbd> <kbd>PgUp</kbd></td><td>Previous slide</td></tr>
+      <tr><td><kbd>T</kbd> or <kbd>/</kbd></td><td>Open &amp; search Table of Contents</td></tr>
+      <tr><td><kbd>C</kbd></td><td>Hide / Show code blocks</td></tr>
+      <tr><td><kbd>M</kbd></td><td>Toggle Reading Mode (scroll all slides)</td></tr>
+      <tr><td><kbd>L</kbd></td><td>Toggle Light / Dark theme</td></tr>
+      <tr><td><kbd>?</kbd></td><td>Show this shortcuts dialog</td></tr>
+    </table>
+  </div>
+</dialog>
 
 <dialog id="toc-dialog" class="toc-dialog" closedby="any" aria-labelledby="toc-title">
   <div class="toc-head"><h2 id="toc-title" style="margin:0;font-size:18px">Mathematical Foundations Contents</h2><form method="dialog"><button type="submit" class="btn">Close <kbd>Esc</kbd></button></form></div>
@@ -246,6 +272,30 @@
       <li><b>Spectral Stability Condition:</b> after RMS-normalizing <span class="eq">&Vert;k<sub>t</sub>&Vert;<sub>2</sub> = 1</span>, matrix <span class="eq">(I &minus; &beta;<sub>t</sub> k<sub>t</sub> k<sub>t</sub><sup>T</sup>)</span> has eigenvalue <span class="eq">1&minus;&beta;<sub>t</sub></span> along <span class="eq">k<sub>t</sub></span> and <span class="eq">1</span> orthogonal to <span class="eq">k<sub>t</sub></span>. Choosing <span class="eq">&beta;<sub>t</sub> = &sigma;(&middot;) &isin; (0,1)</span> and <span class="eq">d<sub>t</sub> &isin; (0,1]</span> keeps spectral radius <span class="eq">&rho; &le; 1</span> so recurrent fp32 state never explodes over 60K+ tokens, in <b>O(d<sup>2</sup>)</b> memory!</li>
     </ol>
   </div>
+  <div class="svg-box" style="margin:4px 0;padding:4px 8px">
+    <svg viewBox="0 0 820 74" role="img" aria-label="GDN register-resident rank-1 delta recurrence dataflow">
+      <defs><marker id="arr-gdn-flow" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><polygon points="0 0, 6 3, 0 6" fill="var(--pink)"></polygon></marker></defs>
+      <rect x="8" y="9" width="132" height="54" rx="8" fill="var(--panel)" stroke="var(--acc)" stroke-width="1.4"></rect>
+      <text x="74" y="31" text-anchor="middle" fill="var(--acc)" font-size="11.5" font-weight="700">1. State S_{t-1}</text>
+      <text x="74" y="49" text-anchor="middle" fill="var(--dim)" font-size="10">state0/1 regs (fp32)</text>
+      <line x1="140" y1="36" x2="168" y2="36" stroke="var(--pink)" stroke-width="1.8" marker-end="url(#arr-gdn-flow)"></line>
+      <rect x="172" y="9" width="136" height="54" rx="8" fill="var(--panel)" stroke="var(--pink)" stroke-width="1.4"></rect>
+      <text x="240" y="31" text-anchor="middle" fill="var(--pink)" font-size="11.5" font-weight="700">2. Decay x d_t</text>
+      <text x="240" y="49" text-anchor="middle" fill="var(--dim)" font-size="10">S_t^- = d_t * S_{t-1}</text>
+      <line x1="308" y1="36" x2="336" y2="36" stroke="var(--pink)" stroke-width="1.8" marker-end="url(#arr-gdn-flow)"></line>
+      <rect x="340" y="9" width="144" height="54" rx="8" fill="var(--panel)" stroke="var(--warn)" stroke-width="1.4"></rect>
+      <text x="412" y="31" text-anchor="middle" fill="var(--warn)" font-size="11.5" font-weight="700">3. Recall m_t</text>
+      <text x="412" y="49" text-anchor="middle" fill="var(--dim)" font-size="10">XOR(1/2/4) dot k_t</text>
+      <line x1="484" y1="36" x2="512" y2="36" stroke="var(--pink)" stroke-width="1.8" marker-end="url(#arr-gdn-flow)"></line>
+      <rect x="516" y="9" width="150" height="54" rx="8" fill="var(--panel)" stroke="var(--acc2)" stroke-width="1.4"></rect>
+      <text x="591" y="31" text-anchor="middle" fill="var(--acc2)" font-size="11.5" font-weight="700">4. Rank-1 FMA</text>
+      <text x="591" y="49" text-anchor="middle" fill="var(--dim)" font-size="10">S_t += b(v_t-m_t)k_t^T</text>
+      <line x1="666" y1="36" x2="694" y2="36" stroke="var(--pink)" stroke-width="1.8" marker-end="url(#arr-gdn-flow)"></line>
+      <rect x="698" y="9" width="114" height="54" rx="8" fill="var(--panel)" stroke="var(--acc)" stroke-width="1.4"></rect>
+      <text x="755" y="31" text-anchor="middle" fill="var(--acc)" font-size="11.5" font-weight="700">5. Output o_t</text>
+      <text x="755" y="49" text-anchor="middle" fill="var(--dim)" font-size="10">S_t * q_t -&gt; res</text>
+    </svg>
+  </div>
   <div class="swe-box"><b>SWE Analogy &amp; What Breaks:</b> treat <span class="eq">S<sub>t</sub></span> as a fixed-size 128&times;128 &ldquo;fuzzy hash map&rdquo; cached in registers: every token runs <em>decay stale entries &rarr; lookup prediction &rarr; write back residual patch</em> in constant RAM regardless of context length. <span class="swe-warn">What breaks:</span> dropping <span class="eq">&Vert;k<sub>t</sub>&Vert;<sub>2</sub>=1</span> normalization or allowing <span class="eq">&beta;<sub>t</sub> &gt; 2</span> flips eigenvalues outside <span class="eq">[&minus;1, 1]</span>, triggering exponential <code>NaN/Inf</code> blowup.</div>
 </section>
 
@@ -259,6 +309,25 @@
   Since <span class="eq">R(m)<sup>T</sup> R(n) = R(n &minus; m)</span> (exact orthogonality <span class="eq">cos A cos B + sin A sin B = cos(A&minus;B)</span>), the attention dot product depends <i>strictly</i> on relative offset <span class="eq">n &minus; m</span>:<br>
   <span class="eq">&langle;R(m)q, R(n)k&rangle; = q<sup>T</sup> R(m)<sup>T</sup> R(n) k = q<sup>T</sup> R(n &minus; m) k</span>.<br>
   <b>Why Splash stores tables &amp; applies YaRN <code>target_scale</code>:</b> long contexts (60K&ndash;262K) inflate softmax entropy; scaling rotated query/key components by attention temperature factor <span class="eq">&radic;t<sub>attn</sub> = target_scale</span> preserves entropy across extrapolation without touching unrotated dimensions, while multimodal models generalize <span class="eq">m</span> cleanly across 3D coordinates <span class="eq">(t, h, w)</span>.
+  </div>
+  <div class="svg-box">
+    <svg viewBox="0 0 820 92" role="img" aria-label="RoPE 2D orthogonal rotation plane proving relative shift invariance">
+      <circle cx="96" cy="46" r="36" fill="none" stroke="var(--line)" stroke-width="1.5"></circle>
+      <line x1="54" y1="46" x2="138" y2="46" stroke="var(--line)" stroke-dasharray="2,2"></line>
+      <line x1="96" y1="6" x2="96" y2="86" stroke="var(--line)" stroke-dasharray="2,2"></line>
+      <line x1="96" y1="46" x2="127" y2="27" stroke="var(--acc)" stroke-width="2"></line>
+      <line x1="96" y1="46" x2="108" y2="12" stroke="var(--pink)" stroke-width="2"></line>
+      <path d="M 113 36 A 20 20 0 0 0 102 27" fill="none" stroke="var(--acc2)" stroke-width="2.2"></path>
+      <text x="133" y="25" fill="var(--acc)" font-size="10.5" font-weight="600">R(m&theta;)q</text>
+      <text x="112" y="13" fill="var(--pink)" font-size="10.5" font-weight="600">R(n&theta;)k</text>
+      <text x="136" y="42" fill="var(--acc2)" font-size="10" font-weight="600">&Delta;=(n&minus;m)&theta;</text>
+      <rect x="236" y="14" width="276" height="64" rx="8" fill="var(--panel)" stroke="var(--acc2)" stroke-width="1.3"></rect>
+      <text x="374" y="38" text-anchor="middle" fill="var(--acc2)" font-size="12" font-weight="700">Relative Shift Invariance</text>
+      <text x="374" y="57" text-anchor="middle" fill="var(--ink)" font-size="11" font-family="SF Mono,Menlo,monospace">&lt;R(m)q, R(n)k&gt; = q^T R(n-m) k</text>
+      <rect x="530" y="14" width="278" height="64" rx="8" fill="var(--panel)" stroke="var(--warn)" stroke-width="1.3"></rect>
+      <text x="669" y="38" text-anchor="middle" fill="var(--warn)" font-size="12" font-weight="700">YaRN target_scale (60K-262K)</text>
+      <text x="669" y="57" text-anchor="middle" fill="var(--ink)" font-size="11">Scales q,k temp; preserves 3D (t,h,w)</text>
+    </svg>
   </div>
   <div class="swe-box"><b>SWE Analogy &amp; What Breaks:</b> think of every 2D feature pair as an analog clock hand rotating at frequency <span class="eq">&theta;<sub>j</sub></span> per token index &mdash; dot products only measure the relative angle <span class="eq">(n&minus;m)&theta;<sub>j</sub></span> with zero learned positional embedding weights! <span class="swe-warn">What breaks:</span> stretching contexts past training length without YaRN's <span class="eq">target_scale</span> flattens attention softmax weights into near-uniform noise.</div>
 </section>
@@ -493,6 +562,15 @@
       </div>
     </div>
   </div>
+  <div class="micro-quiz" data-quiz="math-q1">
+    <div class="mq-q">Quick Check: If GDN sets <code>d<sub>t</sub> = 0.95</code> and step <code>&beta;<sub>t</sub> = 2.2</code>, what happens to the recurrent state norm?</div>
+    <div class="mq-opts">
+      <button type="button" class="mq-btn" data-why="Check the key eigenvalue: d_t(1 - &beta;_t) = 0.95 &times; (1 - 2.2) = -1.14, whose magnitude exceeds 1!">Stays bounded (&rho; &le; 1)</button>
+      <button type="button" class="mq-btn" data-correct="1" data-why="Exact! &lambda;<sub>&parallel;k</sub> = 0.95 &times; (1 &minus; 2.2) = &minus;1.14, so |&lambda;| = 1.14 &gt; 1 amplifies components along k<sub>t</sub> exponentially each token.">Diverges exponentially (|0.95 &times; &minus;1.2| = 1.14 &gt; 1)</button>
+      <button type="button" class="mq-btn" data-why="It only collapses when d<sub>t</sub> &rarr; 0 or &beta;<sub>t</sub> = 1; overshoot past &beta;<sub>t</sub> &gt; 2 flips and grows the state.">Collapses immediately to 0</button>
+    </div>
+    <div class="mq-fb"></div>
+  </div>
 </section>
 
 <!-- 14 ORACLES & SUMMARY -->
@@ -504,6 +582,15 @@
   --gtest_filter="*Gdn*:*Rope*:*Flash*:*Qwen4*"</pre>
   <p class="small" style="margin-top:14px">Back to <a href="index.html" style="color:var(--acc)">Interactive Tutorial Hub</a> &middot; <a href="kernel-optimizations.html" style="color:var(--acc)">Master 54-Slide Deck</a> &middot; <a href="metal-kernel-workshop.html" style="color:var(--acc)">Workshop 01 (Write a Metal Kernel)</a></p>
   <div class="swe-box" style="margin-top:12px"><b>Ready for the Code? Recommended SWE Handoff:</b> open <a href="metal-kernel-workshop.html" style="color:var(--acc)">Workshop 01 (Write Your First Metal Kernel)</a> next to see how dual-side ABI structs, <code>CommandGraph::add</code> bounds checks, and fp64 oracles enforce these math invariants &mdash; or browse <a href="kernel-optimizations.html#4" style="color:var(--acc)">Slides 4&ndash;7 of the Master Deck</a> for the 5-layer engine architecture.</div>
+  <div class="micro-quiz" data-quiz="math-q2">
+    <div class="mq-q">Quick Check: Why does Splash put <code>#pragma clang fp reassociate(off)</code> on router &amp; reduction loops?</div>
+    <div class="mq-opts">
+      <button type="button" class="mq-btn" data-why="Reassociation allows the compiler to reorder FP adds, which doesn't speed up SIMD loads &mdash; it breaks rounding stability.">To speed up SIMD loads</button>
+      <button type="button" class="mq-btn" data-correct="1" data-why="Spot on! Parallelizing/reordering fp adds changes borderline bf16 rounding, flipping ~12&ndash;15% of MoE routing choices between CPU oracle and GPU.">To prevent FMA tree reassociation from flipping borderline bf16 MoE routes</button>
+      <button type="button" class="mq-btn" data-why="Splash actively accumulates inside fp32 registers; reassociate(off) preserves strict left-to-right IEEE addition order.">To disable fp32 registers</button>
+    </div>
+    <div class="mq-fb"></div>
+  </div>
 </section>
 
 </main>
@@ -520,6 +607,7 @@
   const prevBtn = document.getElementById('prev-btn'), nextBtn = document.getElementById('next-btn');
   const tocBtn = document.getElementById('toc-btn'), codeBtn = document.getElementById('code-btn'), modeBtn = document.getElementById('mode-btn'), themeBtn = document.getElementById('theme-btn');
   const tocDialog = document.getElementById('toc-dialog'), tocList = document.getElementById('toc-list'), tocFilter = document.getElementById('toc-filter');
+  const kbdBtn = document.getElementById('kbd-btn'), kbdDialog = document.getElementById('kbd-dialog');
   const pill = document.getElementById('chapter-pill'), liveStatus = document.getElementById('live-status');
   const chapters = [[0,'SWE Math Primer & Shapes'],[3,'Roofline, GDN & RoPE'],[6,'Softmax & Quantization Math'],[8,'Probability & Scheduling Laws'],[11,'Worked Numbers & Eq↔Code'],[13,'Roofline, Softmax & Oracles']];
   let current = 0;
@@ -585,14 +673,16 @@
   modeBtn.addEventListener('click', toggleMode);
   themeBtn.addEventListener('click', toggleTheme);
   tocBtn.addEventListener('click', ()=>{ renderToc(tocFilter.value); tocDialog.showModal(); tocFilter.focus(); });
+  kbdBtn.addEventListener('click', ()=>kbdDialog.showModal());
   tocFilter.addEventListener('input', ()=>renderToc(tocFilter.value));
   document.addEventListener('click', e=>{ const b = e.target.closest('[data-jump]'); if(b) show(parseInt(b.dataset.jump,10), true); });
   addEventListener('keydown', e=>{
     const tag = (document.activeElement && document.activeElement.tagName)||'';
-    if(tag==='INPUT'||tag==='SELECT'||tocDialog.open) return;
+    if(tag==='INPUT'||tag==='SELECT'||tocDialog.open||kbdDialog.open) return;
     if(['ArrowRight','ArrowDown','PageDown',' '].includes(e.key)){ e.preventDefault(); show(current+1,true); }
     else if(['ArrowLeft','ArrowUp','PageUp'].includes(e.key)){ e.preventDefault(); show(current-1,true); }
     else if(e.key==='t'||e.key==='T'||e.key==='/'){ e.preventDefault(); renderToc(tocFilter.value); tocDialog.showModal(); tocFilter.focus(); }
+    else if(e.key==='?'){ e.preventDefault(); kbdDialog.showModal(); }
     else if(e.key==='c'||e.key==='C'){ e.preventDefault(); toggleMathOnly(); }
     else if(e.key==='m'||e.key==='M'){ e.preventDefault(); toggleMode(); }
     else if(e.key==='l'||e.key==='L'){ e.preventDefault(); toggleTheme(); }
@@ -1029,8 +1119,38 @@
   [gD,gB].forEach(el=>el.addEventListener('input', updateGdnStab));
   updateGdnStab();
 
+  function initMicroQuizzes(deckKey){
+    let qStore = {};
+    try{ qStore = JSON.parse(localStorage.getItem('splash-quiz-v1') || '{}'); }catch{}
+    const saved = qStore[deckKey] || {};
+    document.querySelectorAll('.micro-quiz[data-quiz]').forEach(box=>{
+      const qid = box.dataset.quiz, fb = box.querySelector('.mq-fb'), btns = [...box.querySelectorAll('.mq-btn')];
+      if(saved[qid]){
+        const okBtn = btns.find(b=>b.dataset.correct==='1');
+        if(okBtn){ okBtn.classList.add('ok'); fb.innerHTML = `<span class="g"><b>Mastered:</b> ${okBtn.dataset.why}</span>`; }
+      }
+      box.addEventListener('click', e=>{
+        const btn = e.target.closest('.mq-btn'); if(!btn) return;
+        btns.forEach(b=>b.classList.remove('ok','bad'));
+        const right = btn.dataset.correct === '1';
+        btn.classList.add(right ? 'ok' : 'bad');
+        fb.innerHTML = `<span class="${right?'g':'w'}">${btn.dataset.why}</span>`;
+        if(right){
+          try{
+            const cur = JSON.parse(localStorage.getItem('splash-quiz-v1') || '{}');
+            cur[deckKey] = cur[deckKey] || {}; cur[deckKey][qid] = true;
+            localStorage.setItem('splash-quiz-v1', JSON.stringify(cur));
+          }catch{}
+        }
+      });
+    });
+  }
+  initMicroQuizzes('math-foundations-tutorial.html');
+
   try{ if(localStorage.getItem('splash-deck-theme')==='light') applyTheme('light'); }catch{}
   const h = parseInt(location.hash.slice(1),10); show(Number.isNaN(h)?0:h-1);
+  addEventListener('hashchange', ()=>{ const nh = parseInt(location.hash.slice(1),10); if(!Number.isNaN(nh) && nh-1!==current) show(nh-1); });
+  addEventListener('storage', e=>{ if(e.key==='splash-deck-theme') applyTheme(e.newValue==='light'?'light':'dark'); });
 })();
 </script>
 </body>
