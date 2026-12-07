@@ -1571,6 +1571,53 @@ the one prefill command (`metal::EventStep`); each signal ends a Metal command
 buffer, so the queue holds 512. MoE targets, the mixers and decode stay on the
 GPU.
 
+### Qwen4 (`Qwen4ExpTarget`) forward-pass steps & ANE boundary
+
+Qwen4 (`Qwen4ExpTarget`, e.g., Qwen4-35B-A3B / Qwen3.8-Flash-Next) uses a Sparse MoE FFN on every layer, so `aneFfnLayers()` returns empty (`0%` ANE): the entire forward pass runs on the Metal GPU (including M5 GPU `matmul2d` Neural Accelerators) plus NVMe streaming. The highlighted FFN zone below shows where ANE activates only for all-dense SwiGLU targets (`M >= 512`).
+
+```mermaid
+flowchart TD
+    IN["Input Token Embeddings\n(GPU: Embedding gather)"] --> INIT["addPrefillBegin\nHyperConnection::addInit\n(1 stream -> 4 FP32 streams)"]
+
+    subgraph LAYER["Per-Layer Loop (40 / 48 Layers in Qwen4ExpTarget — GPU + NVMe)"]
+        direction TB
+        PLE{"Layer has PLE?\n(Layer 1 only)"}
+        PLE -->|Yes| PLE_RUN["PLE N-Gram Path (GPU + optional NVMe)\n1. addPleGather (RAM or SparseRowStore staging)\n2. Key/Value projections\n3. NgramEmbedding::addGate\n4. Dilated short convolution + history capture"]
+        PLE -->|No| MIX_HC
+        PLE_RUN --> MIX_HC
+
+        MIX_HC["Mixer Hyper-Connection: addMix (GPU)\nNorm -> Low-rank Down -> Up -> Stream Mix"] --> MIXER{"Layer Mixer Type?"}
+
+        MIXER -->|GDN Layer| GDN["Gated DeltaNet Mixer (GPU)\nQKV/gate proj + Conv1d + GDN Recurrence\n(M5 GPU Neural Accelerator: 3-bf16 alpha/beta)"]
+        MIXER -->|Attention Layer| QSA["QSA Block Indexer + Sparse Attention (GPU)\n1. Indexer Q/K fp32 projections + RoPE\n2. Block pool (32-tok blocks) + Top-K select\n3. Block lists -> PagedAttention"]
+
+        GDN --> MIX_COMB["HyperConnection::addCombine (GPU)\nMerge mixer branch into 4 FP32 streams"]
+        QSA --> MIX_COMB
+
+        MIX_COMB --> FFN_HC["FFN Hyper-Connection: addMix (GPU)\nNorm -> Low-rank Down -> Up -> Stream Mix"]
+
+        subgraph FFN_ZONE["FFN Stage — Only Place Splash Can Ever Use ANE"]
+            direction LR
+            QWEN4_MOE["Qwen4 Path: Sparse MoE FFN\n(ANE = NOT USED)\n1. MoE::addRouting (M5 GPU Neural Accel, 3-bf16 router)\n2. ExpertStore::addLoad (NVMe async + host_step_wait)\n3. MoE::addResident / addLoadedPass + Combine\n(100% Metal GPU + NVMe)"]
+            DENSE_ANE["Dense Qwen Only (e.g. Qwen3.8-27B, M >= 512)\nANE CHANNEL-SPLIT USED HERE\n- GPU: leading FFN channels + Hadamard rotate/pack\n- M5 ANE (W8A8 MIL, MTLSharedEvent):\n  2560-ch gate/up -> tanh fp16 SwiGLU ->\n  1x1 conv Hadamard + int8 -> partial down\n- GPU: ane_ffn_join (fp32 rescale + sum)"]
+        end
+
+        FFN_HC -->|"Qwen4 always takes MoE"| QWEN4_MOE
+        FFN_HC -.->|"Dense targets only\n(never Qwen4)"| DENSE_ANE
+
+        QWEN4_MOE --> FFN_COMB["HyperConnection::addCombine (GPU)\nMerge FFN branch into 4 FP32 streams\n+ optional draft stream capture"]
+    end
+
+    INIT --> PLE
+    FFN_COMB -->|"Next layer (0..L-1)"| PLE
+    FFN_COMB -->|"After last layer"| END_MIX["addPrefillEnd (GPU)\nfinalHyper addMix -> finalHidden"]
+    END_MIX --> HEAD["LM Head + Sampling / State Commit (GPU)\n(Decode: vocab projection + PLE/QSA commit)"]
+
+    style QWEN4_MOE fill:#1f2937,stroke:#58a6ff,stroke-width:2px,color:#e6edf3
+    style DENSE_ANE fill:#3b2600,stroke:#f59e0b,stroke-width:3px,stroke-dasharray: 6 4,color:#fef3c7
+    style FFN_ZONE fill:#161b22,stroke:#f59e0b,stroke-width:2px,color:#f59e0b
+```
+
 A command of 1,024 rows or more runs as two steps, its rows' halves
 (`AneFfn::firstStepRows`, each at least one step's least 512 rows), so that the Neural
 Engine runs one step's FFN while the GPU runs the other step's mixer: a step's

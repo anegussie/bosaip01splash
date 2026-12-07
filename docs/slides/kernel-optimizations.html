@@ -2697,27 +2697,30 @@ static_assert(sizeof(MoeRouteParams) == 16,
   <h2>Beyond the GPU: Neural Engine split + pipeline economics</h2>
   <div class="src-strip"><span class="src-lbl">Code</span><span class="src-path">runtime/ane/Handoff.mm</span><span class="src-path">runtime/ane/Program.mm</span><span class="src-path">runtime/metal/kernels/prefill/ane_ffn.metal</span><span class="src-path">runtime/ops/AneFfn.cpp</span><span class="src-path">runtime/ops/AneFfnCalibration.cpp</span><span class="src-sym">ane_ffn_rotate / pack / join</span><span class="src-test">dev/tests/engine/ane_ffn_test.mm</span></div>
   <div class="why"><b>Why offload at all:</b> the Neural Engine is a separate,
-  far more power-efficient matrix engine. Offloading the projections it suits
-  frees the GPU for the rest and cuts energy per token - but only if the handoff
-  is cheap, which is what the pipeline-economics half of this slide is about.
-  <b>How:</b> the scheduler routes the projections the ANE handles well to it,
-  with GPU and ANE interleaved in one command and host steps bridging the
-  handoff - the pipeline panel shows when that handoff is worth the energy
-  saved, and on some shapes it is not.</div>
-  <div class="plain"><b>W8A8, and why a handoff can still win:</b> the Neural Engine multiplies
-  int8 weights against int8 activations very efficiently and draws far less power than the GPU, but
-  the exchange costs buffers, host steps and a program compile. The split is therefore only taken when
-  calibration shows it is no more than 2% slower than the GPU alone, and the mix is re-measured under
-  load rather than trusted from a previous session.</div>
+  far more power-efficient matrix engine. Offloading a <b>channel-split
+  slice of the dense SwiGLU FFN during large prefill chunks (&ge; 512 rows)</b>
+  frees the GPU for the remaining FFN channels and (with two-step pipelining)
+  the other half's mixer &mdash; synchronized inside one command via
+  <code>MTLSharedEvent</code> (not host steps).</div>
+  <div class="plain"><b>W8A8, and why calibration gates it:</b> the Neural Engine multiplies
+  int8 weights against int8 activations very efficiently, but the handoff costs
+  staging buffers, Hadamard rotation, and a program compile. Calibration therefore
+  chooses a split only when the fitted model predicts at least <b>5% speedup
+  (<code>kMinimumGain = 0.05</code>)</b> at a full chunk, sets <code>minimumRows</code>
+  where each split function stays within <b>2% chunk noise (<code>kChunkNoise = 0.02</code>)</b>,
+  and caches the record per Mac/model/build unless taken on a busier Mac (&gt; 10%
+  mixer drift) or refused.</div>
   <div class="how"><b>How the ANE split is decided</b>
     <ol>
-      <li>The model loads, then a calibration probe times the GPU alone against
-        candidate mixes of attention, projections, dense MLP and GDN blocks running
-        on the ANE's int8 variants.</li>
-      <li>The best mix is re-checked under load, so a configuration that looks fast
-        in isolation but loses once the GPU and ANE share bandwidth is rejected.</li>
-      <li>The split is kept only if it is no more than 2% slower than the GPU alone;
-        otherwise everything stays on the GPU.</li>
+      <li>Startup times only the <b>dense SwiGLU FFN intermediate-channel split</b> at
+        <code>0.4</code> and <code>0.8</code> shares (plus half-chunk <code>highHalf</code> for
+        two-step pipelining) against GPU-alone.</li>
+      <li>It fits <code>T(s) = max(A(s), G(s) + u A(s))</code> (and
+        <code>max(H(s), M + G(s) + u H(s))</code> for two steps) and refits bandwidth
+        contention <code>u</code> under concurrent GPU+ANE load.</li>
+      <li>The split is kept only if it predicts <b>&ge; 5%</b> gain (<code>kMinimumGain = 0.05</code>)
+        and splits chunks down to <code>minimumRows</code> (&ge; 512) within <b>2%</b> chunk noise
+        (<code>kChunkNoise = 0.02</code>); otherwise everything stays on the GPU.</li>
     </ol></div>
   <div class="cols">
     <div class="col">
@@ -2725,12 +2728,17 @@ static_assert(sizeof(MoeRouteParams) == 16,
         <h3>Neural Engine prefill split</h3>
         <ul>
           <li><span class="mono">runtime/ane/</span>: a client over the
-          private AppleNeuralEngine API. Whole prefill chunks' FFN rounds
-          run on the ANE as <b>W8A8</b>; the GPU keeps attention, norms and
-          read rows.</li>
-          <li>fp32 values that must stay exact (router, GDN alpha/beta)
-          decompose into <b>three bf16 parts per weight that sum exactly</b>
-          to the fp32 value - only fp32 accumulation rounds.</li>
+          private AppleNeuralEngine API. Runs only a <b>channel slice</b> of
+          dense prefill SwiGLU FFN as <b>W8A8</b>: 2,560-ch segmented gate/up
+          (whole on M5 Apple10; 1,024-ch blocked on M6 Apple11+),
+          <code>tanh</code>-based fp16 SwiGLU, grouped <code>1&times;1</code>
+          conv Hadamard rotation + per-token <code>int8</code> quant, and
+          segmented partial <code>down</code>.</li>
+          <li>The GPU keeps the leading FFN channels, attention/GDN mixers,
+          norms, decode, MoE models, short prefill chunks (&lt; 512 rows), and
+          the last layer. Unlike the separate ANE co-processor, <b>M5 GPU
+          <code>matmul2d</code> Neural Accelerators</b> handle GPU matmuls,
+          mixers, MoE, and 3-bf16-part fp32 router/alpha/beta.</li>
           <li class="small">Takes 10 of 34 units on a 27B, 20-core M5 Pro;
           the GPU's read-row work (~2% of prefill) stays bitwise the GPU's
           own.</li>
@@ -2750,12 +2758,13 @@ static_assert(sizeof(MoeRouteParams) == 16,
       <div class="panel">
         <h3>Split calibration and verification</h3>
         <ul>
-          <li>The start times the GPU's FFN at 512 and 2048 rows, then the
-          split layer of every one-step function, and splits chunks from the
-          least rows where the split never costs &gt;2% over the GPU alone.
-          Timings repeat within <b>0.7%</b> across starts, so the share is
-          remembered instead of re-timed (re-timing costs 3-8 s and each new
-          share compiles a program - half a minute on an M6).</li>
+          <li>The start times the GPU's FFN at 512 and 2048 rows, chooses shares
+          requiring <b>&ge; 5%</b> full-chunk speedup (<code>kMinimumGain</code>),
+          then picks <code>minimumRows</code> where each split function stays
+          within <b>2%</b> (<code>kChunkNoise</code>) of GPU-alone. Timings
+          repeat within <b>0.7%</b> across starts, so the share is remembered
+          instead of re-timed (re-timing costs 3-8 s and each new share compiles a
+          program - half a minute on an M6).</li>
           <li>Every program function is <b>verified against the GPU alone</b>
           (<span class="mono">AneFfn::verify</span>): ANE output NaN-filled
           first, outputs finite, within 10% of what the ANE adds over the
