@@ -159,7 +159,7 @@
     <button type="button" class="btn" id="toc-btn">Contents <kbd>T</kbd></button>
     <button type="button" class="btn" id="code-btn" aria-pressed="false">Hide Code <kbd>C</kbd></button>
     <button type="button" class="btn" id="mode-btn" aria-pressed="false">Reading Mode <kbd>M</kbd></button>
-    <button type="button" class="btn" id="theme-btn" aria-pressed="false">Light <kbd>L</kbd></button>
+    <button type="button" class="btn" id="theme-btn" aria-label="Switch to light theme">Light <kbd>L</kbd></button>
     <button type="button" class="btn" id="kbd-btn" title="Keyboard shortcuts">?</button>
   </div>
 </header>
@@ -301,8 +301,8 @@ uint4 packed_codes = plane0[tile_offset + lane]; // full cache-line burst</pre>
   <div class="src-strip">
     <span class="src-lbl">Splash Headers:</span>
     <span class="src-path">runtime/metal/kernels/common/gguf_tile.h</span>
-    <span class="src-path">runtime/metal/kernels/common/rms_norm_epilogue.h</span>
-    <span class="src-path">runtime/metal/kernels/common/dense_epilogue.h</span>
+    <span class="src-path">runtime/metal/kernels/common/rms_inverse.h</span>
+    <span class="src-path">runtime/metal/kernels/common/gguf_segments.h</span>
   </div>
   <div class="cols">
     <div class="col">
@@ -730,7 +730,9 @@ dot(x, w) = (s_a * s_w) * sum(q_a * q_w)  +  z_w * s_a * sum(q_a)
       const t = titleFor(s,i);
       if(needle && !(t + ' ' + s.textContent).toLowerCase().includes(needle)) return;
       const b = document.createElement('button'); b.type='button'; b.className='toc-link';
-      b.innerHTML = `<span class="mono" style="color:var(--dim)">${String(i+1).padStart(2,'0')}</span><span>${t}</span>`;
+      const n = document.createElement('span'); n.className='mono'; n.style.color='var(--dim)'; n.textContent=String(i+1).padStart(2,'0');
+      const lbl = document.createElement('span'); lbl.textContent=t;
+      b.append(n, lbl);
       b.addEventListener('click', ()=>{ show(i,true); if(tocDialog.open) tocDialog.close(); });
       tocList.appendChild(b);
     });
@@ -738,7 +740,7 @@ dot(x, w) = (s_a * s_w) * sum(q_a * q_w)  +  z_w * s_a * sum(q_a)
   function applyTheme(t){
     const light = t==='light';
     if(light) document.documentElement.dataset.theme='light'; else document.documentElement.removeAttribute('data-theme');
-    themeBtn.setAttribute('aria-pressed', light?'true':'false');
+    themeBtn.setAttribute('aria-label', light?'Switch to dark theme':'Switch to light theme');
     themeBtn.innerHTML = light ? 'Dark <kbd>L</kbd>' : 'Light <kbd>L</kbd>';
     try{ localStorage.setItem('splash-deck-theme', light?'light':'dark'); }catch{}
   }
@@ -789,7 +791,7 @@ dot(x, w) = (s_a * s_w) * sum(q_a * q_w)  +  z_w * s_a * sum(q_a)
   const advWork = document.getElementById('adv-work'), advSym = document.getElementById('adv-sym'), advOut = document.getElementById('adv-out');
   const ADVICE = {
     'decode:bw': { top:['#1 SoA Plane Splitting + Vector Loads','#2 In-Register Dequantization + Epilogue Fusion','#8 Golden-Ratio Tile Walk Spread'], files:'gguf_column_tile.h, quant_formats.h, gguf_tile.h', trap:'Never stage weights to TGM for M=1 GEMV; pure register column tiles win.' },
-    'decode:lat': { top:['#10 Load Hoisting + Quarter Threadgroups','#2 Epilogue Fusion (Save 0.045 ms/pass)','#6 Zero-Barrier simd_shuffle_xor'], files:'hyper_connection.metal, rms_norm_epilogue.h', trap:'Splitting loads across too many barriers stalls tiny-row decode kernels.' },
+    'decode:lat': { top:['#10 Load Hoisting + Quarter Threadgroups','#2 Epilogue Fusion (Save 0.045 ms/pass)','#6 Zero-Barrier simd_shuffle_xor'], files:'hyper_connection.metal, gguf_tile.h, rms_inverse.h', trap:'Splitting loads across too many barriers stalls tiny-row decode kernels.' },
     'decode:occ': { top:['#9 Split-K / Tile Sizing for Core Saturation','#4 Register Promotion (Steel Pattern)','#11 Template Specialization'], files:'KernelSelection.cpp, sgmatrix.h, linear_gguf_sgmatrix.metal', trap:'Too much Split-K adds atomic/reduce overhead exceeding the extra wave gain.' },
     'prefill:bw': { top:['#3 Double-Buffered TGM Staging','#1 Coalesced uint4/float2 Transfers','#2 Fuse Gate+Up / Residual Epilogue'], files:'gguf_staged_tile.h, gguf_linear.metal', trap:'Duplicating loop bodies for non-wrap fast paths slowed INT8 prefill by 27% on M5 Max.' },
     'prefill:lat': { top:['#7 Cooperative matmul2d + INT8 2x Activation Path','#3 Overlap Next-K Load Behind MMA','#8 Golden-Ratio Walk Spread'], files:'gguf_prefill_int8.metal, int8_activations.h', trap:'INT8 activations slightly shift logits; verify quality (disabled on Qwen4-35B).' },
@@ -797,7 +799,7 @@ dot(x, w) = (s_a * s_w) * sum(q_a * q_w)  +  z_w * s_a * sum(q_a)
     'attn:bw': { top:['#9 Split-KV History Parallelism','#1 Paged KV Vector Loads + Whole-Page Loops','#2 Online Softmax Fused Rescaling'], files:'paged_attention_tile.h, split_reduce.h', trap:'Splitting ultra-short sequences increases partial reduction traffic.' },
     'attn:lat': { top:['#6 3-Step simd_shuffle_xor Butterfly Over State','#10 Load Hoisting Inside GDN 2-Row Scan','#2 Prepare + Reduce Split Overlap'], files:'prefill/gdn.metal, relative_attention.metal', trap:'Serializing warp reductions through TGM barriers destroys recurrence throughput.' },
     'attn:occ': { top:['#9 Adaptive Split Count per KV Head','#4 Keep GDN State S[128] Strictly in Registers','#5 Half/Bf16 TGM Query Staging'], files:'gdn.metal, paged_attention_tile.h', trap:'Storing S matrix in DRAM or TGM instead of register slices kills GDN bandwidth.' },
-    'norm:bw': { top:['#1 Vectorized float2 / bfloat4 Memory Pairs','#2 Fuse RMSNorm Directly Into Next GEMM Input','#10 Hoist Input Pass Ahead of Squares/Dot'], files:'rms_norm_epilogue.h, block_residual_mix.metal', trap:'Doing 2 DRAM passes when norm + dot can share 1 pass doubles memory traffic.' },
+    'norm:bw': { top:['#1 Vectorized float2 / bfloat4 Memory Pairs','#2 Fuse RMSNorm Directly Into Next GEMM Input','#10 Hoist Input Pass Ahead of Squares/Dot'], files:'rms_inverse.h, block_residual_mix.metal', trap:'Doing 2 DRAM passes when norm + dot can share 1 pass doubles memory traffic.' },
     'norm:lat': { top:['#6 Replace TGM Tree Barriers With simd_sum','#4 Outline Reduction Phases (noinline)','#1 Single-Pass Squares + Query Dot'], files:'block_residual_mix.metal, hyper_connection.metal', trap:'Holding per-thread arrays across barriers causes silent register spills.' },
     'norm:occ': { top:['#5 Add +1 Bank-Conflict Padding on Transpose Tiles','#5 Shrink TGM Staging to <= 16 KiB/TG','#6 Use 1 Slot/Simdgroup Final Finish'], files:'ane_ffn.metal, block_residual_mix.metal', trap:'Unpadded 32x32 half/float tiles serialize 32-way on bank 0.' }
   };

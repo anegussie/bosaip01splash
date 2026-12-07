@@ -166,7 +166,7 @@
     <button type="button" class="btn" id="toc-btn">Contents <kbd>T</kbd></button>
     <button type="button" class="btn" id="code-btn" aria-pressed="false">Hide Code <kbd>C</kbd></button>
     <button type="button" class="btn" id="mode-btn" aria-pressed="false">Reading Mode <kbd>M</kbd></button>
-    <button type="button" class="btn" id="theme-btn" aria-pressed="false">Light <kbd>L</kbd></button>
+    <button type="button" class="btn" id="theme-btn" aria-label="Switch to light theme">Light <kbd>L</kbd></button>
     <button type="button" class="btn" id="kbd-btn" title="Keyboard shortcuts">?</button>
   </div>
 </header>
@@ -642,7 +642,9 @@
       const t = titleFor(s,i);
       if(needle && !(t + ' ' + s.textContent).toLowerCase().includes(needle)) return;
       const b = document.createElement('button'); b.type='button'; b.className='toc-link';
-      b.innerHTML = `<span class="mono" style="color:var(--dim)">${String(i+1).padStart(2,'0')}</span><span>${t}</span>`;
+      const n = document.createElement('span'); n.className='mono'; n.style.color='var(--dim)'; n.textContent=String(i+1).padStart(2,'0');
+      const lbl = document.createElement('span'); lbl.textContent=t;
+      b.append(n, lbl);
       b.addEventListener('click', ()=>{ show(i,true); if(tocDialog.open) tocDialog.close(); });
       tocList.appendChild(b);
     });
@@ -650,7 +652,7 @@
   function applyTheme(t){
     const light = t==='light';
     if(light) document.documentElement.dataset.theme='light'; else document.documentElement.removeAttribute('data-theme');
-    themeBtn.setAttribute('aria-pressed', light?'true':'false');
+    themeBtn.setAttribute('aria-label', light?'Switch to dark theme':'Switch to light theme');
     themeBtn.innerHTML = light ? 'Dark <kbd>L</kbd>' : 'Light <kbd>L</kbd>';
     try{ localStorage.setItem('splash-deck-theme', light?'light':'dark'); }catch{}
   }

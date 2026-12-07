@@ -289,7 +289,7 @@
     <button type="button" class="btn" id="toc-btn">Contents <kbd>T</kbd></button>
     <button type="button" class="btn" id="code-btn" aria-pressed="false">Hide Code <kbd>C</kbd></button>
     <button type="button" class="btn" id="mode-btn" aria-pressed="false">Reading Mode <kbd>M</kbd></button>
-    <button type="button" class="btn" id="theme-btn" aria-pressed="false">Light <kbd>L</kbd></button>
+    <button type="button" class="btn" id="theme-btn" aria-label="Switch to light theme">Light <kbd>L</kbd></button>
     <button type="button" class="btn" popovertarget="keys-popover">Keys <kbd>?</kbd></button>
   </div>
 </header>
@@ -1189,7 +1189,7 @@ out  = fma(code, s, m);  <span class="d">// affine</span></pre>
 <!-- ====== 08 SCHEDULING ====== -->
 <section class="slide">
   <h2>Scheduling is optimization: walk order and grid shape</h2>
-  <div class="src-strip"><span class="src-lbl">Code</span><span class="src-path">runtime/metal/kernels/common/gguf_tile.h</span><span class="src-path">runtime/metal/kernels/common/gguf_matrix_tile.h</span><span class="src-path">runtime/ops/KernelSelection.cpp</span></div>
+  <div class="src-strip"><span class="src-lbl">Code</span><span class="src-path">runtime/metal/kernels/common/gguf_tile.h</span><span class="src-path">runtime/metal/kernels/common/gguf_sgmatrix.h</span><span class="src-path">runtime/ops/KernelSelection.cpp</span></div>
   <div class="why"><b>Why order matters:</b> the same arithmetic runs at
   very different speeds depending on the order memory is touched. A walk that
   misses DRAM row locality or breaks coalescing measured <b>29% slower</b>;
@@ -1626,7 +1626,7 @@ out  = fma(code, s, m);  <span class="d">// affine</span></pre>
 <!-- ====== 13 FUSION ====== -->
 <section class="slide">
   <h2>Fusion: fewer dispatches, fewer round-trips</h2>
-  <div class="src-strip"><span class="src-lbl">Code</span><span class="src-path">runtime/metal/kernels/common/gguf_segments.h</span><span class="src-path">runtime/metal/kernels/common/rms_norm_epilogue.h</span><span class="src-path">runtime/metal/kernels/common/dense_epilogue.h</span><span class="src-sym">gguf_column_fused / gate_up</span></div>
+  <div class="src-strip"><span class="src-lbl">Code</span><span class="src-path">runtime/metal/kernels/common/gguf_segments.h</span><span class="src-path">runtime/metal/kernels/common/rms_inverse.h</span><span class="src-path">runtime/metal/kernels/common/gguf_tile.h</span><span class="src-sym">gguf_column_fused / gate_up</span></div>
   <div class="why"><b>Why fuse:</b> every dispatch carries fixed overhead
   and every intermediate written to DRAM is bandwidth spent twice (write,
   then read back). Fusing a producer into its consumer's pass - gate/up,
@@ -3137,7 +3137,7 @@ void addProjection(metal::CommandGraph &amp;, metal::MetalBuffer input, const Pr
 <!-- ====== 27B CODE BEFORE/AFTER II ====== -->
 <section class="slide">
   <h2>Before / after II: what happens inside the tile walk</h2>
-  <div class="src-strip"><span class="src-lbl">Code</span><span class="src-path">runtime/metal/kernels/common/gguf_matrix_tile.h</span><span class="src-path">runtime/ops/KernelSelection.cpp</span><span class="src-path">runtime/ops/LinearGguf.cpp</span><span class="src-test">dev/tests/engine/kernel_selection_golden.txt</span></div>
+  <div class="src-strip"><span class="src-lbl">Code</span><span class="src-path">runtime/metal/kernels/common/gguf_sgmatrix.h</span><span class="src-path">runtime/ops/KernelSelection.cpp</span><span class="src-path">runtime/ops/LinearGguf.cpp</span><span class="src-test">dev/tests/engine/kernel_selection_golden.txt</span></div>
   <p class="sub">Two changes that are invisible in the operator graph and visible in the
   timings.</p>
   <div class="math-box"><b>Linear Algebra (Blocked Matmul + Split-K Reduction):</b> <span class="eq">Y<sub>R,C</sub> = &Sigma;<sub>p=0..P&minus;1</sub> (&Sigma;<sub>k &isin; K<sub>p</sub></sub> X<sub>R,k</sub> &middot; W<sub>C,k</sub><sup>T</sup>)</span>; wrapping the inner sum across circular shifted steps preserves identical sums when reduced in partition order <span class="eq">p</span>.</div>
@@ -4810,7 +4810,7 @@ rg -F '[PERF]' ~/.local/state/llama-server/splash-latest.log | tail -n 10</pre>
       why = 'At <= 2 rows there is zero cross-row weight reuse. One lane owns one column in registers, avoiding TGM staging and padding (18.4 us vs 28 us staged on [2048x6144] af4g64).';
     } else if (rows <= 32 && !gateUp && fmt !== 'q80') {
       tile = 'Register matrix tile (small M in regs)';
-      file = 'runtime/metal/kernels/decode/linear_gguf_matrix.metal + common/gguf_matrix_tile.h';
+      file = 'runtime/metal/kernels/decode/linear_gguf_sgmatrix.metal + common/gguf_sgmatrix.h';
       why = 'Small row count stays in registers with higher per-column thread parallelism (128 threads/col vs 64 staged) until staged reuse overtakes it above ~32 rows.';
     } else if (rows <= stagedCap || (!isApple10 && !isPrefill)) {
       tile = 'Staged tile (TGM half stage + matmul2d)';
@@ -5126,11 +5126,11 @@ rg -F '[PERF]' ~/.local/state/llama-server/splash-latest.log | tail -n 10</pre>
     ['Architecture: 16 GB / 9 GiB memory budget', 'runtime/engine/MemoryGovernor.cpp, MemoryPlan.cpp, StreamedMemoryPlan.cpp, ThermalState.mm, runtime/model/RuntimeArenas.hpp', 'ClaimClass::InService, ExpertStore, KvPool, StateCache', 'dev/tests/engine/memory_governor_test.cpp, engine_memory_plan_test.cpp', 6],
     ['Format-native dequant', 'runtime/metal/kernels/common/quant_formats.h, runtime/metal/abi/QuantFormat.h, QuantTables.h', 'IQ3_XXS / af4g64 / Q8_0 in-register decode', 'dev/tests/engine/gguf_dequant_test.mm', 7],
     ['Tile ladder & calibration', 'runtime/ops/KernelSelection.cpp, runtime/ops/KernelCalibration.hpp, runtime/ops/LinearGguf.cpp', 'selectLinearTile, CalibrationTable', 'dev/tests/engine/kernel_selection_test.cc, kernel_selection_golden.txt', 8],
-    ['Column & register matrix tiles', 'runtime/metal/kernels/common/gguf_column_tile.h, decode/linear_gguf_column.metal, decode/linear_gguf_matrix.metal', 'gguf_column_r, gguf_column_gate_up, gguf_column_fused', 'dev/tests/engine/gguf_projection_test.mm', 9],
+    ['Column & register matrix tiles', 'runtime/metal/kernels/common/gguf_column_tile.h, decode/linear_gguf_column.metal, decode/linear_gguf_sgmatrix.metal', 'gguf_column_r, gguf_column_gate_up, gguf_column_fused', 'dev/tests/engine/gguf_projection_test.mm', 9],
     ['Staged TGM tiles & wave law', 'runtime/metal/kernels/common/gguf_staged.h, gguf_staged_tile.h, runtime/metal/kernels/shared/gguf_linear.metal', 'gguf_decode, gguf_decode_gate_up, ExecutionGeometry.h', 'dev/tests/engine/linear_plan_test.mm', 10],
     ['INT8-activation prefill tiles', 'runtime/metal/kernels/prefill/gguf_prefill_int8.metal, common/gguf_prefill_int8_tile.h, common/int8_activations.h', 'gguf_prefill_int8_quantize, 16-down-col walk', 'dev/tests/engine/q8_chunked_prefill_metal_test.mm', 11],
     ['Pipeline warmup & execution plans', 'runtime/engine/Bootstrap.mm, runtime/ops/ExecutionPlans.hpp, runtime/metal/MetalBackend.mm', 'ServingRuntime::requireWarmup, ExecutionPlans', 'dev/tests/engine/model_execution_plan_test.cpp', 15],
-    ['Segment & norm epilogue fusion', 'runtime/metal/kernels/common/gguf_segments.h, rms_norm_epilogue.h, dense_epilogue.h', 'gguf_column_fused, rms_norm_epilogue', 'dev/tests/engine/gguf_projection_test.mm', 17],
+    ['Segment & norm epilogue fusion', 'runtime/metal/kernels/common/gguf_segments.h, rms_inverse.h, gguf_tile.h', 'gguf_column_fused, gguf_epilogue', 'dev/tests/engine/gguf_projection_test.mm', 17],
     ['Family fused kernels', 'runtime/metal/kernels/shared/normalization.metal, block_residual_mix.metal, short_convolution.metal, logit_finish.metal', 'block_residual_mix, short_convolution, logit_finish', 'dev/tests/engine/convolution_mix_kernels_test.mm, family_values_test.cpp', 18],
     ['Dispatch & command graph budget', 'runtime/metal/CommandGraph.hpp, runtime/metal/MetalBackend.mm, runtime/model/StepCosts.cpp', 'CommandGraph, StepCosts', 'dev/tests/engine/command_limits_test.cpp', 19],
     ['Speculative DFlash2 tree verify', 'runtime/metal/kernels/decode/draft.metal, common/verify_tree.h, abi/VerifyTree.h, runtime/model/DFlashDraft.cpp', 'VerifyTreeParams, DFlashDraft', 'dev/tests/engine/dflash_batch_control_metal_test.mm', 20],
@@ -5183,7 +5183,7 @@ rg -F '[PERF]' ~/.local/state/llama-server/splash-latest.log | tail -n 10</pre>
     if (isLight) document.documentElement.dataset.theme = 'light';
     else document.documentElement.removeAttribute('data-theme');
     if (themeBtn) {
-      themeBtn.setAttribute('aria-pressed', isLight ? 'true' : 'false');
+      themeBtn.setAttribute('aria-label', isLight ? 'Switch to dark theme' : 'Switch to light theme');
       themeBtn.innerHTML = isLight ? 'Dark <kbd>L</kbd>' : 'Light <kbd>L</kbd>';
     }
     try { localStorage.setItem('splash-deck-theme', isLight ? 'light' : 'dark'); } catch {}

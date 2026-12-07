@@ -156,18 +156,25 @@ def check_js_blocks(raw: str, filename: str, node_bin: str | None) -> str:
 
 
 def check_cross_deck_links(slides_dir: Path, raw_by_file: dict[str, str], hrefs_by_file: dict[str, list[str]]) -> int:
-    """Validate all local HTML links and #N / #slide-N fragments across decks."""
+    """Validate all local HTML/Markdown links and #N / #slide-N fragments across decks."""
     checked = 0
     broken: list[str] = []
     for filename, raw in raw_by_file.items():
         targets = list(hrefs_by_file[filename])
-        if filename == "index.html":
+        if filename in ("index.html", "all.html"):
             for m in re.findall(r"""['"]([A-Za-z0-9_-]+\.html(?:#(?:slide-)?\d+)?)['"]""", raw):
+                targets.append(m)
+            for m in re.findall(r"""['"](\.\./[A-Za-z0-9_./-]+\.md)['"]""", raw):
                 targets.append(m)
         for href in targets:
             if href.startswith(("http://", "https://", "mailto:", "javascript:", "#")):
                 continue
             target_file, _, frag = href.partition("#")
+            if target_file.endswith(".md"):
+                checked += 1
+                if not (slides_dir / target_file).resolve().is_file():
+                    broken.append(f"{filename} -> {href} (missing markdown file)")
+                continue
             if not target_file.endswith(".html"):
                 continue
             checked += 1
@@ -195,6 +202,23 @@ def check_cross_deck_links(slides_dir: Path, raw_by_file: dict[str, str], hrefs_
                     broken.append(f"{filename} -> {href} (out of range 1..{max_slides})")
     if broken:
         raise AssertionError(f"Broken cross-deck links: {broken}")
+    return checked
+
+
+def check_keydown_guards(raw_by_file: dict[str, str]) -> int:
+    """Ensure every global keydown shortcut handler ignores Meta/Ctrl/Alt browser combos."""
+    checked = 0
+    missing: list[str] = []
+    for filename, raw in raw_by_file.items():
+        m = re.search(r"(?:window\.)?addEventListener\('keydown',[\s\S]{0,600}", raw)
+        if not m:
+            continue
+        checked += 1
+        snippet = m.group(0)
+        if not ("metaKey" in snippet and "ctrlKey" in snippet and "altKey" in snippet):
+            missing.append(filename)
+    if missing:
+        raise AssertionError(f"Keydown handlers missing meta/ctrl/alt modifier guard: {missing}")
     return checked
 
 
@@ -226,6 +250,7 @@ def check_render_chrome(slides_dir: Path) -> None:
         "model-math-architecture-tutorial.html#11",
         "kernel-optimization-techniques-tutorial.html#6",
         "kernel-optimization-techniques-tutorial.html#11",
+        "kernel-optimization-techniques-tutorial.html#13",
     ]
     with tempfile.TemporaryDirectory() as td:
         for t in targets:
@@ -253,9 +278,7 @@ def check_render_chrome(slides_dir: Path) -> None:
 
 def main() -> int:
     slides_dir = Path(__file__).resolve().parent
-    default_repo = Path("/Users/mymac/splash/qwen4-option27")
-    if not default_repo.exists():
-        default_repo = slides_dir.parent.parent
+    default_repo = slides_dir.parent.parent
 
     parser = argparse.ArgumentParser(description="Verify Splash interactive tutorial HTML decks.")
     parser.add_argument("--repo", type=Path, default=default_repo, help="Source repo root for verifying file paths.")
@@ -310,6 +333,8 @@ def main() -> int:
 
     checked_links = check_cross_deck_links(slides_dir, raw_by_file, hrefs_by_file)
     print(f"Cross-deck links: {checked_links} links verified, broken=[]")
+    guarded = check_keydown_guards(raw_by_file)
+    print(f"Keydown modifier guards: {guarded}/{len(raw_by_file)} verified")
 
     expected_total = sum(EXPECTED_SLIDES.values())
     for idx_file in ("index.html", "all.html"):

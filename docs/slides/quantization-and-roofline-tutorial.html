@@ -163,7 +163,7 @@
     <button type="button" class="btn" id="toc-btn">Contents <kbd>T</kbd></button>
     <button type="button" class="btn" id="code-btn" aria-pressed="false">Hide Code <kbd>C</kbd></button>
     <button type="button" class="btn" id="mode-btn" aria-pressed="false">Reading Mode <kbd>M</kbd></button>
-    <button type="button" class="btn" id="theme-btn" aria-pressed="false">Light <kbd>L</kbd></button>
+    <button type="button" class="btn" id="theme-btn" aria-label="Switch to light theme">Light <kbd>L</kbd></button>
     <button type="button" class="btn" id="kbd-btn" title="Keyboard shortcuts">?</button>
   </div>
 </header>
@@ -374,12 +374,12 @@ inline half2 quant_e4m3_pair(uint pair) {
 <!-- 07 TILE FUSION -->
 <section class="slide">
   <h2>Zero-materialization rule: how decode fuses into tiles</h2>
-  <div class="src-strip"><span class="src-lbl">Code</span><span class="src-path">runtime/metal/kernels/common/gguf_column_tile.h</span><span class="src-path">runtime/metal/kernels/common/gguf_staged_tile.h</span><span class="src-path">runtime/metal/kernels/decode/linear_gguf_matrix.metal</span></div>
+  <div class="src-strip"><span class="src-lbl">Code</span><span class="src-path">runtime/metal/kernels/common/gguf_column_tile.h</span><span class="src-path">runtime/metal/kernels/common/gguf_staged_tile.h</span><span class="src-path">runtime/metal/kernels/decode/linear_gguf_sgmatrix.metal</span></div>
   <div class="why"><b>Never write dequantized weights back to DRAM:</b> once fetched as compressed uint vectors, decoded weights either flow straight into thread registers (Column/Matrix tiles for 1&ndash;32 rows) or land briefly in on-chip <b>threadgroup memory</b> (Staged/Prefill tiles for 32&ndash;2048 rows) to feed Apple10 <code>matmul2d</code>.</div>
   <table>
     <tr><th>Row Regime</th><th>Where Dequant Lives</th><th>Why This Wins</th><th>Kernel Path</th></tr>
     <tr><td><b>M = 1&ndash;2 (Decode GEMV)</b></td><td>ALU registers only</td><td>Zero cross-row reuse; avoids TGM barrier &amp; padding</td><td><code>common/gguf_column_tile.h</code></td></tr>
-    <tr><td><b>M = 3&ndash;32 (Tree Verify)</b></td><td>Registers &rarr; <code>matmul2d</code></td><td>128 threads/col beats 64-thread staged wave</td><td><code>decode/linear_gguf_matrix.metal</code></td></tr>
+    <tr><td><b>M = 3&ndash;32 (Tree Verify)</b></td><td>Registers &rarr; <code>matmul2d</code></td><td>128 threads/col beats 64-thread staged wave</td><td><code>decode/linear_gguf_sgmatrix.metal</code></td></tr>
     <tr><td><b>M = 33&ndash;128 (Large Verify / Chunk)</b></td><td>TGM <code>half</code> buffer &rarr; <code>matmul2d</code></td><td>Each dequantized block reused across 64&ndash;128 rows</td><td><code>common/gguf_staged.h</code></td></tr>
     <tr><td><b>M &gt; 64 Prefill (AF4/Q8)</b></td><td>TGM stage + int8 activations</td><td>2&times; neural accelerator rate on Apple10/11</td><td><code>prefill/gguf_prefill_int8.metal</code></td></tr>
   </table>
@@ -584,7 +584,9 @@ struct SafetensorsSource { const SourceTensor *codes = nullptr, *scales = nullpt
       const t = titleFor(s,i);
       if(needle && !(t + ' ' + s.textContent).toLowerCase().includes(needle)) return;
       const b = document.createElement('button'); b.type='button'; b.className='toc-link';
-      b.innerHTML = `<span class="mono" style="color:var(--dim)">${String(i+1).padStart(2,'0')}</span><span>${t}</span>`;
+      const n = document.createElement('span'); n.className='mono'; n.style.color='var(--dim)'; n.textContent=String(i+1).padStart(2,'0');
+      const lbl = document.createElement('span'); lbl.textContent=t;
+      b.append(n, lbl);
       b.addEventListener('click', ()=>{ show(i,true); if(tocDialog.open) tocDialog.close(); });
       tocList.appendChild(b);
     });
@@ -592,7 +594,7 @@ struct SafetensorsSource { const SourceTensor *codes = nullptr, *scales = nullpt
   function applyTheme(t){
     const light = t==='light';
     if(light) document.documentElement.dataset.theme='light'; else document.documentElement.removeAttribute('data-theme');
-    themeBtn.setAttribute('aria-pressed', light?'true':'false');
+    themeBtn.setAttribute('aria-label', light?'Switch to dark theme':'Switch to light theme');
     themeBtn.innerHTML = light ? 'Dark <kbd>L</kbd>' : 'Light <kbd>L</kbd>';
     try{ localStorage.setItem('splash-deck-theme', light?'light':'dark'); }catch{}
   }
