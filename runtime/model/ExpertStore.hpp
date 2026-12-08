@@ -152,6 +152,10 @@ struct ExpertStoreOptions final {
   // size needs larger ones to fit the expert kernels' table
   // (streamedExpertChunkLayout).
   uint64_t elasticChunkBytes = kExpertElasticChunkBytes;
+  // Override for the decode cycle rows staged in one round (0 = cycleRows()).
+  // Single-request mode (lanes == 1) needs at most 16 rows (128 places),
+  // halving staging memory and returning ~174 MiB to resident expert slots.
+  uint32_t stagingCycleRows = 0;
 };
 
 class ExpertStore final : public ops::MoeExpertStream, public WeightMemory {
@@ -175,6 +179,7 @@ public:
   // The most rows a decode step routes in one round of loads: a step of more
   // rows stages its experts in a second round.
   [[nodiscard]] static uint32_t cycleRows() noexcept;
+  [[nodiscard]] uint32_t configuredCycleRows() const noexcept;
 
   // Block `block`'s routed segments (the format and size of its size's
   // slots), chunks and slot table, which `weights` reads them through, and,
@@ -224,12 +229,14 @@ public:
   [[nodiscard]] metal::AllocationResult growTowardCap(const metal::AllocationAdmission &admit);
   // The bytes a store of these blocks allocates besides its chunks: its
   // staging, slot tables, jobs and a cycle's load's prediction buffers.
-  [[nodiscard]] static uint64_t fixedBytes(const StreamedBlocks &blocks, ops::MoeShape shape);
+  [[nodiscard]] static uint64_t fixedBytes(const StreamedBlocks &blocks, ops::MoeShape shape,
+                                           uint32_t stagingCycleRows = 0);
   // The smallest store of these blocks (ExpertStoreOptions::memoryBytes and
   // floorBytes), which the constructor refuses a byte less than: its fixed
   // bytes, a block's experts of each streamed size and every expert of a
   // size of one block.
-  [[nodiscard]] static uint64_t minimumBytes(const StreamedBlocks &blocks, ops::MoeShape shape);
+  [[nodiscard]] static uint64_t minimumBytes(const StreamedBlocks &blocks, ops::MoeShape shape,
+                                             uint32_t stagingCycleRows = 0);
 
 private:
   struct Impl;
