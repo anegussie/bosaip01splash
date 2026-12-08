@@ -204,8 +204,10 @@ Geometry geometryOf(const StreamedBlocks &streamed, ops::MoeShape shape) {
   }
   if (g.layouts.size() > kMaxSlabBuckets) {
     // Mixed-quant models with many distinct (gate, up, down) layouts fragment
-    // per-layout pools and pin 1-block layouts at 100% residency. Partition
-    // blocks into kMaxSlabBuckets contiguous slab-size buckets instead.
+    // per-layout pools. Pin the smallest layers (<= 80% of median slab size,
+    // up to 20% of blocks) 100% resident in their exact layout to eliminate
+    // their GPU<->Host syncs and maximize total resident slots, then partition
+    // the remaining layers into kMaxSlabBuckets contiguous slab-size buckets.
     const size_t n = g.blockLayouts.size();
     std::vector<uint64_t> slabBytes(n);
     std::vector<uint32_t> order(n);
@@ -215,14 +217,20 @@ Geometry geometryOf(const StreamedBlocks &streamed, ops::MoeShape shape) {
     }
     std::ranges::stable_sort(order, {}, [&](uint32_t b) { return slabBytes[b]; });
     const size_t kBuckets = kMaxSlabBuckets;
-    const size_t minBucket = n >= 2 * kBuckets ? 2 : 1;
+    const uint64_t medianSlab = slabBytes[order[n / 2]];
+    const uint64_t pinThreshold = medianSlab * 4 / 5;
+    size_t pinned = 0;
+    const size_t maxPinned = n >= 2 * kBuckets ? std::min(n / 5, n - 2 * kBuckets) : 0;
+    while (pinned < maxPinned && slabBytes[order[pinned]] <= pinThreshold) ++pinned;
+    const size_t rem = n - pinned;
+    const size_t minBucket = rem >= 2 * kBuckets ? 2 : 1;
     constexpr uint64_t kInf = std::numeric_limits<uint64_t>::max() / 4;
-    std::vector<std::vector<uint64_t>> dp(kBuckets + 1, std::vector<uint64_t>(n + 1, kInf));
-    std::vector<std::vector<size_t>> prev(kBuckets + 1, std::vector<size_t>(n + 1, 0));
+    std::vector<std::vector<uint64_t>> dp(kBuckets + 1, std::vector<uint64_t>(rem + 1, kInf));
+    std::vector<std::vector<size_t>> prev(kBuckets + 1, std::vector<size_t>(rem + 1, 0));
     dp[0][0] = 0;
     for (size_t k = 1; k <= kBuckets; ++k) {
-      for (size_t i = k * minBucket; i <= n; ++i) {
-        const uint64_t hi = slabBytes[order[i - 1]];
+      for (size_t i = k * minBucket; i <= rem; ++i) {
+        const uint64_t hi = slabBytes[order[pinned + i - 1]];
         for (size_t j = (k - 1) * minBucket; j + minBucket <= i; ++j) {
           if (dp[k - 1][j] >= kInf) continue;
           const uint64_t cost = dp[k - 1][j] + uint64_t{i - j} * hi;
@@ -234,9 +242,9 @@ Geometry geometryOf(const StreamedBlocks &streamed, ops::MoeShape shape) {
       }
     }
     std::vector<std::pair<size_t, size_t>> ranges;
-    for (size_t k = kBuckets, cur = n; k > 0; --k) {
+    for (size_t k = kBuckets, cur = rem; k > 0; --k) {
       const size_t j = prev[k][cur];
-      ranges.push_back({j, cur});
+      ranges.push_back({pinned + j, pinned + cur});
       cur = j;
     }
     std::ranges::reverse(ranges);
@@ -244,13 +252,21 @@ Geometry geometryOf(const StreamedBlocks &streamed, ops::MoeShape shape) {
     g.blocks.clear();
     g.slotStrides.clear();
     g.layoutOf.assign(n, 0);
-    for (size_t s = 0; s < ranges.size(); ++s) {
-      const auto [lo, hi] = ranges[s];
+    for (size_t p = 0; p < pinned; ++p) {
+      const uint32_t blk = order[p];
+      const uint32_t s = static_cast<uint32_t>(g.layouts.size());
+      g.layouts.push_back(g.blockLayouts[blk]);
+      g.slotStrides.push_back(0);
+      g.blocks.push_back(1);
+      g.layoutOf[blk] = s;
+    }
+    for (const auto &[lo, hi] : ranges) {
       const uint32_t rep = order[hi - 1];
+      const uint32_t s = static_cast<uint32_t>(g.layouts.size());
       g.layouts.push_back(g.blockLayouts[rep]);
       g.slotStrides.push_back(static_cast<uint32_t>(slabBytes[rep]));
       g.blocks.push_back(static_cast<uint32_t>(hi - lo));
-      for (size_t m = lo; m < hi; ++m) g.layoutOf[order[m]] = static_cast<uint32_t>(s);
+      for (size_t m = lo; m < hi; ++m) g.layoutOf[order[m]] = s;
     }
   } else {
     g.slotStrides.assign(g.layouts.size(), 0);
