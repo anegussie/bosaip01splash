@@ -585,8 +585,11 @@ struct ExpertStore::Impl {
   std::vector<std::pair<uint32_t, uint32_t>> pending, staged;
   std::vector<uint8_t> waiting;
   uint32_t pendingBlock = kNoSlot;
-  // A round's reads.
+  // A round's reads and reusable scratch vectors to avoid per-layer heap allocs.
   Reads now;
+  std::vector<std::pair<size_t, size_t>> inFlightScratch;
+  std::vector<uint32_t> planScratch;
+  std::vector<uint32_t> liveScratch;
   // The tiles of the load being routed, one span per step it serves.
   std::vector<std::span<const MoeTileDescriptor>> partTiles;
   // The load that last routed each expert of the block being loaded.
@@ -752,7 +755,8 @@ void ExpertStore::Impl::stage(uint32_t index, uint32_t capacity, bool lastRound,
   const std::vector<Piece> &aheadPieces = ahead.reads.pieces;
   const SsdReaders::Batch *batch = ahead.batch.get();
   const auto reading = [&](size_t piece) { return piece < batch->taken() && !batch->ended(piece); };
-  std::vector<std::pair<size_t, size_t>> inFlight;
+  inFlightScratch.clear();
+  auto &inFlight = inFlightScratch;
   for (size_t piece = 0, end = 0; batch && piece < aheadPieces.size(); piece = end) {
     const uint32_t at = aheadPieces[piece].group;
     const Group &group = ahead.reads.groups[at];
@@ -891,7 +895,10 @@ void ExpertStore::Impl::planAhead(uint32_t index, std::span<const uint32_t> expe
 // the next load reports.
 void ExpertStore::Impl::startAhead() {
   std::lock_guard lock(mutex);
-  if (plan.block == kNoSlot) return;
+  if (plan.block == kNoSlot) {
+    publish();
+    return;
+  }
   try {
     retireAhead();
     const bool isPrefill = plan.use == &counters.uses[static_cast<size_t>(LoadUse::Prefill)];
@@ -913,7 +920,10 @@ void ExpertStore::Impl::startAhead() {
       i += count;
     }
     const uint32_t block = std::exchange(plan.block, kNoSlot);
-    if (ahead.reads.groups.empty()) return;
+    if (ahead.reads.groups.empty()) {
+      publish();
+      return;
+    }
     ahead.block = block;
     ahead.use = plan.use;
     ahead.counted.assign(ahead.reads.groups.size(), 0);
@@ -925,6 +935,7 @@ void ExpertStore::Impl::startAhead() {
           readPiece(ahead.reads.groups[piece.group], piece);
         },
         aheadReaders);
+    publish();
   } catch (const std::exception &error) {
     plan.block = kNoSlot;
     if (failure.empty()) failure = std::string("reading experts ahead failed: ") + error.what();
@@ -1206,10 +1217,10 @@ void ExpertStore::Impl::publish() {
   // them back: their sizes differ (the last of a size is the rest of it).
   counters.releaseUnits.clear();
   if (shrinking != kNoSlot) {
-    std::vector<uint32_t> live;
-    for (const Size &size : sizes) live.push_back(size.chunks.liveChunks());
-    for (uint32_t index = shrinking; index != kNoSlot; index = shrinkingSize(live))
-      counters.releaseUnits.push_back(sizes[index].buffers[--live[index]].sizeBytes());
+    liveScratch.clear();
+    for (const Size &size : sizes) liveScratch.push_back(size.chunks.liveChunks());
+    for (uint32_t index = shrinking; index != kNoSlot; index = shrinkingSize(liveScratch))
+      counters.releaseUnits.push_back(sizes[index].buffers[--liveScratch[index]].sizeBytes());
   }
   counters.growUnitBytes =
       growing == kNoSlot ? 0 : sizes[growing].buffers[sizes[growing].chunks.liveChunks()].sizeBytes();
@@ -1251,27 +1262,34 @@ void ExpertStore::Impl::load(uint32_t index, LoadUse loadUse, uint32_t rows, boo
       // block runs on.
       return;
     }
-    // The read-ahead halts: its readers take no more pieces.
-    if (ahead.batch) readers->halt(*ahead.batch);
-    stage(index, roundPlaces(rows), round + 1 == rounds, use);
+    if (pending.empty()) {
+      // Zero misses on this block: skip staging/SSD work and release the GPU
+      // immediately; startAhead() will retire any old read-ahead and start the
+      // next block's read-ahead after the GPU resumes.
+      std::ranges::fill(taken, uint8_t{0});
+    } else {
+      // The read-ahead halts: its readers take no more pieces.
+      if (ahead.batch) readers->halt(*ahead.batch);
+      stage(index, roundPlaces(rows), round + 1 == rounds, use);
+      ahead.block = kNoSlot;
+    }
     // Once the round is staged, what comes next is read ahead while the GPU
     // repacks it: the load's experts still waiting, else the next block's
     // likely experts.
-    ahead.block = kNoSlot;
     if (!pending.empty()) {
       if (round + 1 == rounds) throw std::logic_error("an expert load routes more experts than its rounds stage");
-      std::vector<uint32_t> waitingExperts;
-      for (const auto &entry : pending) waitingExperts.push_back(entry.first);
-      planAhead(index, waitingExperts, use);
+      planScratch.clear();
+      for (const auto &entry : pending) planScratch.push_back(entry.first);
+      planAhead(index, planScratch, use);
       return;
     }
     // A long chunk's next block is read ahead by the host step after its
     // last repack (readBlockAhead).
     if (predicted) {
-      std::vector<uint32_t> experts;
+      planScratch.clear();
       for (const uint32_t expert : predictedExperts(rows, routed))
-        if (blocks[index + 1].slot[expert] == kNoSlot) experts.push_back(expert);
-      planAhead(index + 1, experts, use);
+        if (blocks[index + 1].slot[expert] == kNoSlot) planScratch.push_back(expert);
+      planAhead(index + 1, planScratch, use);
     }
   } catch (const std::exception &error) {
     abandon();
@@ -1279,7 +1297,6 @@ void ExpertStore::Impl::load(uint32_t index, LoadUse loadUse, uint32_t rows, boo
     publish();
     throw;
   }
-  publish();
 }
 
 void ExpertStore::Impl::readBlockAhead(uint32_t index, LoadUse use) {
