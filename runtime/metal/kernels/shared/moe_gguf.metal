@@ -155,12 +155,14 @@ kernel void moe_expert_gguf_gate_up(device bfloat *input [[buffer(0)]],
   const MoeTileDescriptor tile = tiles[t];
   const bool up = simd_group % 2 == 1;
   const uint partition = simd_group / 2;
-  const MoeGgufSegment gs = moe_gguf_segment<Shared>(tile.expert, p.experts, p.input_size, p.output_size,
-                                                     p.gate_routed_format, p.gate_shared_format, slots, chunks,
-                                                     p.floor_slots, p.chunk_slots, 0, gsw0, gsw1, gsmeta);
-  const MoeGgufSegment us = moe_gguf_segment<Shared>(tile.expert, p.experts, p.input_size, p.output_size,
-                                                     p.up_routed_format, p.up_shared_format, slots, chunks,
-                                                     p.floor_slots, p.chunk_slots, 1, usw0, usw1, usmeta);
+  const MoeGgufSegment gs = moe_gguf_segment<Shared>(
+      tile.expert, p.experts, p.input_size, p.output_size, p.gate_routed_format, p.gate_shared_format, slots, chunks,
+      p.floor_slots, p.chunk_slots, 0, gsw0, gsw1, gsmeta, p.slot_stride, p.gate_plane_offset[0],
+      p.gate_plane_offset[1], p.gate_plane_offset[2]);
+  const MoeGgufSegment us = moe_gguf_segment<Shared>(
+      tile.expert, p.experts, p.input_size, p.output_size, p.up_routed_format, p.up_shared_format, slots, chunks,
+      p.floor_slots, p.chunk_slots, 1, usw0, usw1, usmeta, p.slot_stride, p.up_plane_offset[0],
+      p.up_plane_offset[1], p.up_plane_offset[2]);
   const uint thread_index = simd_group * 32 + simd_lane;
   bool tables = false;
   moe_formats<4>()(gs.format, [&](auto f) {

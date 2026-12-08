@@ -67,6 +67,24 @@ void validate(const BlockMoeWeights &weights, MoeShape shape) {
   if (weights.chunks.empty()) throw std::invalid_argument("MoE routed experts have no chunks");
   if (!weights.chunks.checkedFor(weights.slots, weights.gate.routed, weights.up.routed, weights.down.routed))
     throw std::invalid_argument("MoE expert chunks were checked for another block");
+  if (const uint32_t stride = weights.chunks.slotStride()) {
+    uint32_t z = 0;
+    for (const auto &[projection, output, input] :
+         {std::tuple{&weights.gate.routed, intermediate, hidden}, std::tuple{&weights.up.routed, intermediate, hidden},
+          std::tuple{&weights.down.routed, hidden, intermediate}}) {
+      const QuantFormat &format = projection->format();
+      const uint32_t groups = input / 32, units = groups / format.meta_groups;
+      const std::array<uint64_t, 3> planeBytes{
+          uint64_t{output} * groups * format.plane0_bytes,
+          uint64_t{output} * groups * format.plane1_bytes,
+          uint64_t{output} * units * format.meta_bytes,
+      };
+      for (size_t p = 0; p < 3; ++p)
+        if (planeBytes[p] && uint64_t{weights.slotPlaneOffsets[z][p]} + planeBytes[p] > stride)
+          throw std::invalid_argument("MoE slab slot plane exceeds slot stride");
+      ++z;
+    }
+  }
 }
 
 MoeWorkspace workspaceFor(MoeShape shape, uint32_t rows, uint32_t tileRows, bool int8Passes, bool narrow) {
@@ -173,6 +191,8 @@ void addExperts(metal::CommandGraph &graph, const MoeBuffers &buffers, const Blo
   // One pair table where gate and up share their formats, one each otherwise.
   const bool mixed = gate.routed.formatId != up.routed.formatId || gate.shared.formatId != up.shared.formatId;
   const std::string activation(compiledRouting(shape).activationSuffix);
+  const uint32_t slotStride = weights.chunks.slotStride();
+  const auto &po = weights.slotPlaneOffsets;
   graph.add(kernel(gateUpPartitions) + (mixed ? "_gate_up_mixed" : "_gate_up") + slices + activation,
             {plan.narrow() ? buffers.input : scratch.groupedInput, scratch.tileDescriptors, scratch.tileCount,
              gate.shared.plane0, gate.shared.plane1Slot(), gate.shared.meta,
@@ -180,7 +200,8 @@ void addExperts(metal::CommandGraph &graph, const MoeBuffers &buffers, const Blo
              scratch.expertIntermediate, slots, weights.expertScales, scratch.groupedRoutes},
             MoeGgufGateUpParams{hidden, intermediate, shape.experts, gate.routed.formatId, gate.shared.formatId,
                                 up.routed.formatId, up.shared.formatId, floorSlots, chunkSlots, range,
-                                plan.narrow() ? plan.rows() : 0, shape.routesPerToken()},
+                                plan.narrow() ? plan.rows() : 0, shape.routesPerToken(), slotStride,
+                                {po[0][0], po[0][1], po[0][2]}, {po[1][0], po[1][1], po[1][2]}, 0},
             {group.gate_up_columns, tiles, 1}, gateUpGrid, {GGUF_STAGED_THREADS * gateUpPartitions, 1, 1});
   graph.specialize(passFormats<4>({gate.routed.formatId, gate.shared.formatId, up.routed.formatId, up.shared.formatId}));
   graph.addresses(weights.chunks.planes());
@@ -189,7 +210,7 @@ void addExperts(metal::CommandGraph &graph, const MoeBuffers &buffers, const Blo
             {scratch.expertIntermediate, scratch.tileDescriptors, scratch.tileCount, down.shared.plane0,
              down.shared.plane1Slot(), down.shared.meta, scratch.expertOutput, slots, weights.expertScales},
             MoeGgufExpertParams{intermediate, hidden, shape.experts, down.routed.formatId, down.shared.formatId,
-                                floorSlots, chunkSlots, range},
+                                floorSlots, chunkSlots, range, slotStride, {po[2][0], po[2][1], po[2][2]}},
             {group.down_columns, tiles, 1}, downGrid, {GGUF_STAGED_THREADS * downPartitions, 1, 1});
   graph.specialize(passFormats<2>({down.routed.formatId, down.shared.formatId}));
   graph.addresses(weights.chunks.planes());
@@ -273,22 +294,25 @@ void addInt8Experts(metal::CommandGraph &graph, const MoeBuffers &buffers, const
             MoeGatherInt8Params{hidden, shape.routesPerToken(), rows, routes, MOE_TILES_ALL},
             {plan.maximumTiles(), hidden / 256, 1});
   const std::string slices(compiledRouting(shape).slicesSuffix);
-  const auto pass = [&](const char *name, const BlockExpertProjection &p, uint32_t k, uint32_t n,
+  const uint32_t slotStride = weights.chunks.slotStride();
+  const auto pass = [&](const char *name, uint32_t z, const BlockExpertProjection &p, uint32_t k, uint32_t n,
                         const metal::MetalBuffer &output) {
+    const auto &po = weights.slotPlaneOffsets[z];
     graph.add(std::string("moe_expert_int8_") + p.routed.name() + "_" + name + slices,
               {scratch.groupedCodes, scratch.groupedScales, scratch.tileDescriptors, scratch.tileCount,
                p.shared.plane0, p.shared.plane1Slot(), p.shared.meta, output, weights.slotTable,
                weights.expertScales},
               MoeInt8ExpertParams{k, n, shape.experts, p.routed.formatId, p.shared.formatId,
-                                  weights.chunks.floorSlots(), weights.chunks.chunkSlots(), MOE_TILES_ALL, routes},
+                                  weights.chunks.floorSlots(), weights.chunks.chunkSlots(), MOE_TILES_ALL, routes,
+                                  slotStride, {po[0], po[1], po[2]}},
               {n / GGUF_TILE_COLUMNS, plan.maximumTiles(), 1}, {GGUF_PREFILL_INT8_THREADS, 1, 1});
     graph.addresses(weights.chunks.planes());
   };
-  pass("gate", weights.gate, hidden, intermediate, scratch.expertIntermediate);
-  pass("up", weights.up, hidden, intermediate, scratch.expertIntermediate);
+  pass("gate", 0, weights.gate, hidden, intermediate, scratch.expertIntermediate);
+  pass("up", 1, weights.up, hidden, intermediate, scratch.expertIntermediate);
   addGgufPrefillInt8Quantize(graph, scratch.expertIntermediate, scratch.groupedCodes, scratch.groupedScales,
                              intermediate, routes, routes);
-  pass("down", weights.down, intermediate, hidden, scratch.expertOutput);
+  pass("down", 2, weights.down, intermediate, hidden, scratch.expertOutput);
 }
 
 // The combine, or with `convolution` the combine running a verify step's
@@ -512,9 +536,51 @@ ExpertChunks ExpertChunks::of(std::vector<metal::MetalBuffer> planes, uint32_t f
   return chunks;
 }
 
+ExpertChunks ExpertChunks::ofSlab(std::vector<metal::MetalBuffer> chunkBuffers, uint32_t floorSlots,
+                                  uint32_t chunkSlots, uint32_t slots, uint32_t slotStride) {
+  if (chunkBuffers.empty() || chunkBuffers.size() > MOE_EXPERT_MAX_CHUNKS)
+    throw std::invalid_argument("MoE slab expert chunks take 1 to " + std::to_string(MOE_EXPERT_MAX_CHUNKS) +
+                                " chunks");
+  const uint64_t count = chunkBuffers.size();
+  const uint64_t capacity = floorSlots + (count - 1) * chunkSlots;
+  if (!floorSlots || !chunkSlots || !slots || !slotStride || capacity < slots)
+    throw std::invalid_argument("invalid MoE slab expert chunks");
+  const auto held = [&](uint64_t chunk) {
+    if (!chunk) return std::min(floorSlots, slots);
+    const uint64_t first = floorSlots + (chunk - 1) * chunkSlots;
+    return first < slots ? static_cast<uint32_t>(std::min<uint64_t>(chunkSlots, slots - first)) : 0u;
+  };
+  std::vector<metal::MetalBuffer> planes;
+  planes.reserve(count * MOE_EXPERT_CHUNK_ADDRESSES);
+  for (uint64_t chunk = 0; chunk < count; ++chunk) {
+    const uint64_t bytes = uint64_t{held(chunk)} * slotStride;
+    if (!chunkBuffers[chunk] || chunkBuffers[chunk].sizeBytes() < bytes)
+      throw std::invalid_argument("MoE slab chunk " + std::to_string(chunk) + " buffer is too small");
+    for (uint32_t entry = 0; entry < MOE_EXPERT_CHUNK_ADDRESSES; ++entry)
+      planes.push_back(chunkBuffers[chunk]);
+  }
+  ExpertChunks chunks;
+  chunks.live_ = std::make_shared<Live>();
+  for (uint64_t live = 1; live <= count; ++live)
+    chunks.live_->planes.push_back(std::make_shared<const std::vector<metal::MetalBuffer>>(
+        planes.begin(), planes.begin() + static_cast<std::ptrdiff_t>(live * MOE_EXPERT_CHUNK_ADDRESSES)));
+  chunks.live_->count.store(static_cast<uint32_t>(count), std::memory_order_release);
+  chunks.floorSlots_ = floorSlots;
+  chunks.chunkSlots_ = chunkSlots;
+  chunks.slots_ = slots;
+  chunks.slotStride_ = slotStride;
+  return chunks;
+}
+
 bool ExpertChunks::checkedFor(uint32_t slots, const QuantizedSegment &gate, const QuantizedSegment &up,
                               const QuantizedSegment &down) const noexcept {
-  return live_ && slots == slots_ && routed_ == std::array{routedOf(gate), routedOf(up), routedOf(down)};
+  if (!live_ || slots != slots_) return false;
+  if (slotStride_) {
+    for (const QuantizedSegment *r : {&gate, &up, &down})
+      if (r->isFloat() || r->formatId >= GGUF_FMT_COUNT || !r->outputSize || r->outputSize % slots) return false;
+    return true;
+  }
+  return routed_ == std::array{routedOf(gate), routedOf(up), routedOf(down)};
 }
 
 void ExpertChunks::keep(uint32_t chunks) {

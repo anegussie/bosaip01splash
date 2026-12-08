@@ -292,8 +292,10 @@ kernel void moe_expert_load(device const uchar *staging [[buffer(0)]], device co
   if (n >= q.rows) return;
   const MoeExpertChunk c = moe_expert_chunk(chunks, p.floor_slots, p.chunk_slots, slots[group.y], group.z);
   const ulong local = c.local;
-  device uchar *w0 = c.w0 + local * q.slot_bytes[0], *w1 = c.w1 + local * q.slot_bytes[1],
-               *meta = c.meta + local * q.slot_bytes[2];
+  device uchar *w0 = q.slot_stride ? c.w0 + local * q.slot_stride + q.plane_offset[0] : c.w0 + local * q.slot_bytes[0];
+  device uchar *w1 = q.slot_stride ? c.w0 + local * q.slot_stride + q.plane_offset[1] : c.w1 + local * q.slot_bytes[1];
+  device uchar *meta =
+      q.slot_stride ? c.w0 + local * q.slot_stride + q.plane_offset[2] : c.meta + local * q.slot_bytes[2];
   device const ulong *at = sources + (ulong(group.y) * 3 + group.z) * p.source_planes;
   for (uint g = first + index / QUANT_TILE_ROWS; g < end; g += MOE_EXPERT_LOAD_THREADS / QUANT_TILE_ROWS) {
     if (q.stored_bytes[0])

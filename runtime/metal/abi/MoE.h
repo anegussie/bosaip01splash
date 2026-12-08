@@ -205,10 +205,12 @@ struct MoeGgufExpertParams {
   uint32_t floor_slots;
   uint32_t chunk_slots;
   uint32_t tiles; // MOE_TILES_*
+  uint32_t slot_stride;
+  uint32_t plane_offset[3];
 };
 
-static_assert(sizeof(MoeGgufExpertParams) == 32,
-              "MoE GGUF expert parameters are 32 bytes on both sides");
+static_assert(sizeof(MoeGgufExpertParams) == 48,
+              "MoE GGUF expert parameters are 48 bytes on both sides");
 
 // An int8 expert pass of a prefill chunk (kernels/shared/moe_int8.metal,
 // ops/MoE.cpp): the grouped rows' int8 codes and scales (the dense prefill's
@@ -225,10 +227,12 @@ struct MoeInt8ExpertParams {
   uint32_t chunk_slots;
   uint32_t tiles; // MOE_TILES_*
   uint32_t routes;
+  uint32_t slot_stride;
+  uint32_t plane_offset[3];
 };
 
-static_assert(sizeof(MoeInt8ExpertParams) == 36,
-              "MoE int8 expert parameters are 36 bytes on both sides");
+static_assert(sizeof(MoeInt8ExpertParams) == 52,
+              "MoE int8 expert parameters are 52 bytes on both sides");
 
 // moe_gather_int8: the grouped rows' codes and scales from the chunk's
 // (rows of input_size codes, scales [input_size / 64][rows]), for the tile
@@ -264,10 +268,14 @@ struct MoeGgufGateUpParams {
   uint32_t tiles; // MOE_TILES_*
   uint32_t input_rows;
   uint32_t routes_per_row;
+  uint32_t slot_stride;
+  uint32_t gate_plane_offset[3];
+  uint32_t up_plane_offset[3];
+  uint32_t reserved;
 };
 
-static_assert(sizeof(MoeGgufGateUpParams) == 48,
-              "MoE GGUF gate/up parameters are 48 bytes on both sides");
+static_assert(sizeof(MoeGgufGateUpParams) == 80,
+              "MoE GGUF gate/up parameters are 80 bytes on both sides");
 
 // One projection (gate, up or down) of the experts a load writes into their
 // slots (moe_expert_load, model/ExpertStore.cpp): rows x columns in `format`,
@@ -283,12 +291,14 @@ struct MoeExpertLoadProjection {
   uint32_t columns;
   uint32_t row_bytes;
   uint32_t stored_bytes[3];
-  uint32_t reserved;
+  uint32_t slot_stride;
   uint64_t slot_bytes[3];
+  uint32_t plane_offset[3];
+  uint32_t reserved;
 };
 
-static_assert(sizeof(MoeExpertLoadProjection) == 56,
-              "MoE expert load projections are 56 bytes on both sides");
+static_assert(sizeof(MoeExpertLoadProjection) == 72,
+              "MoE expert load projections are 72 bytes on both sides");
 
 // The gate, up and down projections of one load, the slots of the floor
 // chunk and of each elastic chunk, and the staged planes a job's sources
@@ -303,8 +313,8 @@ struct MoeExpertLoadParams {
   uint32_t reserved;
 };
 
-static_assert(sizeof(MoeExpertLoadParams) == 184,
-              "MoE expert load parameters are 184 bytes on both sides");
+static_assert(sizeof(MoeExpertLoadParams) == 232,
+              "MoE expert load parameters are 232 bytes on both sides");
 
 // The threads of a moe_expert_load threadgroup, and the 32-wide K groups of a
 // row it repacks: its QUANT_TILE_ROWS rows' pairs of a span of

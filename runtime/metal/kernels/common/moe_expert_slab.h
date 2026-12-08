@@ -81,15 +81,20 @@ inline MoeGgufSegment moe_gguf_segment(uint expert, uint experts, uint input_siz
                                        uint routed_format, uint shared_format, device const uint *slots,
                                        constant ulong *chunks, uint floor_slots, uint chunk_slots, uint projection,
                                        device uchar *shared_w0, device uchar *shared_w1,
-                                       device uchar *shared_meta) {
+                                       device uchar *shared_meta, uint slot_stride = 0, uint w0_offset = 0,
+                                       uint w1_offset = 0, uint meta_offset = 0) {
   const uint slice = moe_shared_slice(expert, experts);
   if (slice < Shared) {
     constant QuantFormat &f = kQuantFormats[shared_format];
     return moe_gguf_planes(f, shared_format, shared_w0, shared_w1, shared_meta, ulong(slice) * output_size,
                            input_size / 32);
   }
-  constant QuantFormat &f = kQuantFormats[routed_format];
   const MoeExpertChunk c = moe_expert_chunk(chunks, floor_slots, chunk_slots, slots[expert], projection);
+  if (slot_stride) {
+    device uchar *base = c.w0 + ulong(c.local) * slot_stride;
+    return {base + w0_offset, base + w1_offset, base + meta_offset, routed_format};
+  }
+  constant QuantFormat &f = kQuantFormats[routed_format];
   return moe_gguf_planes(f, routed_format, c.w0, c.w1, c.meta, ulong(c.local) * output_size, input_size / 32);
 }
 

@@ -172,6 +172,11 @@ public:
   [[nodiscard]] static ExpertChunks of(std::vector<metal::MetalBuffer> planes, uint32_t floorSlots,
                                        uint32_t chunkSlots, uint32_t slots, const QuantizedSegment &gate,
                                        const QuantizedSegment &up, const QuantizedSegment &down);
+  // Slab-mode chunks: each buffer holds its chunk's slots contiguously,
+  // `slotStride` bytes per slot, shared across blocks with different formats
+  // (each block places its planes inside a slot via BlockMoeWeights::slotPlaneOffsets).
+  [[nodiscard]] static ExpertChunks ofSlab(std::vector<metal::MetalBuffer> chunkBuffers, uint32_t floorSlots,
+                                           uint32_t chunkSlots, uint32_t slots, uint32_t slotStride);
 
   // The live chunks' views, MOE_EXPERT_CHUNK_ADDRESSES per chunk in the
   // expert kernels' order; null for a default value.
@@ -181,6 +186,7 @@ public:
   }
   [[nodiscard]] uint32_t floorSlots() const noexcept { return floorSlots_; }
   [[nodiscard]] uint32_t chunkSlots() const noexcept { return chunkSlots_; }
+  [[nodiscard]] uint32_t slotStride() const noexcept { return slotStride_; }
   [[nodiscard]] bool empty() const noexcept { return !live_; }
   // Every chunk, and the first of them that are live, all of them until
   // keep() keeps fewer.
@@ -221,6 +227,7 @@ private:
   uint32_t floorSlots_ = 0;
   uint32_t chunkSlots_ = 0;
   uint32_t slots_ = 0;
+  uint32_t slotStride_ = 0;
   std::array<Routed, 3> routed_{}; // gate, up, down
 };
 
@@ -262,6 +269,9 @@ struct BlockMoeWeights final {
   uint32_t streamBlock = 0;
   metal::MetalBuffer loadSlotTable = {};
   ExpertChunks chunks = {};
+  // Per-projection (gate, up, down) byte offsets of (plane0, plane1, meta)
+  // within a slab-mode slot when chunks.slotStride() > 0.
+  std::array<std::array<uint32_t, 3>, 3> slotPlaneOffsets = {};
   // A biased selection's bias (MoeShape::selectionBias), F32 [experts].
   metal::MetalBuffer selectionBias = {};
 };
