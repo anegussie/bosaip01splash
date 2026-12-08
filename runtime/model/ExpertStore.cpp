@@ -39,8 +39,11 @@ constexpr uint32_t kNoSlot = UINT32_MAX;
 // what it takes on eighteen.
 constexpr uint64_t kDecodeAheadPieceBytes = 256 << 10;
 constexpr uint64_t kPrefillAheadPieceBytes = 1536 << 10;
-constexpr unsigned kDecodeAheadReaders = 6;
+constexpr unsigned kDecodeAheadReaders = 4;
 constexpr unsigned kPrefillAheadReaders = 14;
+// Cap speculative decode read-ahead to the top-weight missing experts of the
+// next block so low-confidence tail predictions do not saturate the SSD queue.
+constexpr size_t kDecodeAheadMaxExperts = 4;
 // The rows a load stages its experts for in one round (Impl::cycleLoad),
 // predicting the next block's and keeping the GPU awake as a decode step's
 // load does: four lanes of a draft's block. On a 48 GB M5 Pro, staging for
@@ -1287,8 +1290,12 @@ void ExpertStore::Impl::load(uint32_t index, LoadUse loadUse, uint32_t rows, boo
     // last repack (readBlockAhead).
     if (predicted) {
       planScratch.clear();
-      for (const uint32_t expert : predictedExperts(rows, routed))
-        if (blocks[index + 1].slot[expert] == kNoSlot) planScratch.push_back(expert);
+      for (const uint32_t expert : predictedExperts(rows, routed)) {
+        if (blocks[index + 1].slot[expert] == kNoSlot) {
+          planScratch.push_back(expert);
+          if (planScratch.size() >= kDecodeAheadMaxExperts) break;
+        }
+      }
       planAhead(index + 1, planScratch, use);
     }
   } catch (const std::exception &error) {
