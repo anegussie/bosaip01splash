@@ -48,8 +48,14 @@ BONSAI_27B_MODEL="/Users/mymac/.lmstudio/models/prism-ml/Ternary-Bonsai-2-27B-gg
 SPLASH_BONSAI_MODEL_ID="prism-ml/Ternary-Bonsai-2-27B-gguf:PTQ1_0"
 SPLASH_BONSAI_ALIAS="bonsai-27b-splash"
 SPLASH_BONSAI_DISPLAY_NAME="Ternary Bonsai 2 27B PTQ1_0 via Splash (non-thinking, int8 KV)"
-SPLASH_HERETIC_MODEL="${SPLASH_HERETIC_MODEL:-$HOME/.cache/huggingface/hub/models--prism-ml--Ternary-Bonsai-2-27B-gguf/snapshots/b072e1d3b35a0a630cece372c2127528e0994386/Ternary-Bonsai-2-27B-Uncensored-Heretic-PTQ1_0.gguf}"
-SPLASH_HERETIC_CACHE_DIR="${SPLASH_HERETIC_CACHE_DIR:-$HOME/Library/Caches/Splash/bonsai-option16}"
+SPLASH_BONSAI25_PTQ1_MODEL="${SPLASH_BONSAI25_PTQ1_MODEL:-${SPLASH_BONSAI25_PQ2_MODEL:-$HOME/.cache/huggingface/hub/Ternary-Bonsai-2.5-27B-PTQ1_0-mtp.gguf}}"
+SPLASH_BONSAI25_PTQ1_CACHE_DIR="${SPLASH_BONSAI25_PTQ1_CACHE_DIR:-${SPLASH_BONSAI25_PQ2_CACHE_DIR:-$HOME/Library/Caches/Splash/bonsai25-ptq1-option16}}"
+SPLASH_BONSAI25_DFLASH2_MODEL="${SPLASH_BONSAI25_DFLASH2_MODEL:-${SPLASH_BONSAI25_PQ2_DRAFT_DIR:-$HOME/.cache/huggingface/hub/models--incoai--Qwen3.8-27B-DFlash2/snapshots/015e795645c74b1a0eeef3b570031fb62e769bc5}}"
+# At the effective 11G budget, 56K of resident KV leaves 57,329 tokens after speculative scratch.
+SPLASH_BONSAI25_PQ2_MAX_CONTEXT="${SPLASH_BONSAI25_PQ2_MAX_CONTEXT:-57329}"
+SPLASH_BONSAI25_PQ2_MAX_MEMORY_DEFAULTED=0
+[[ -n "${SPLASH_BONSAI25_PQ2_MAX_MEMORY:-}" ]] || SPLASH_BONSAI25_PQ2_MAX_MEMORY_DEFAULTED=1
+SPLASH_BONSAI25_PQ2_MAX_MEMORY="${SPLASH_BONSAI25_PQ2_MAX_MEMORY:-11G}"
 # Qwen4-35B uses the separate upstream build with native Qwen4 support.
 SPLASH_QWEN4_BIN="${SPLASH_QWEN4_BIN:-$HOME/splash/qwen4-option27/splash}"
 SPLASH_QWEN4_MODEL_ID="unsloth/Qwen4-35B-A3B-GGUF:UD-IQ3_XXS"
@@ -70,6 +76,27 @@ fi
 SPLASH_QWEN4_EXPERT_MEMORY="${SPLASH_QWEN4_EXPERT_MEMORY:-auto}"
 SPLASH_QWEN4_PLE_MEMORY="${SPLASH_QWEN4_PLE_MEMORY:-auto}"
 SPLASH_QWEN4_CACHE_DIR="${SPLASH_QWEN4_CACHE_DIR:-$HOME/Library/Caches/Splash/qwen4-option27-iq3-xxs}"
+SPLASH_QWEN4_GSQ_REPO="ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF"
+SPLASH_QWEN4_GSQ_MODEL_ID="${SPLASH_QWEN4_GSQ_REPO}:IQ2_S"
+SPLASH_QWEN4_GSQ_REVISION="44ffdcf79f095f919c39039aec829d7591813fe9"
+SPLASH_QWEN4_GSQ_SHARD1="Qwen4-35B-A3B-GSQ-RCO-IQ2_S-00001-of-00002.gguf"
+SPLASH_QWEN4_GSQ_SHARD2_LINK="Qwen4-35B-A3B-GSQ-RCO-IQ2_S-00002-of-00002.gguf"
+SPLASH_QWEN4_GSQ_NGRAM_FILE="${SPLASH_QWEN4_GSQ_NGRAM_FILE:-ngram/Qwen4-35B-A3B-ngram-Q8_0.gguf}"
+SPLASH_QWEN4_GSQ_MODEL_DIR="${SPLASH_QWEN4_GSQ_MODEL_DIR:-$HOME/Library/Caches/Splash/models/qwen4-option28-gsq-iq2-s}"
+SPLASH_QWEN4_GSQ_DRAFT_DIR="${SPLASH_QWEN4_GSQ_DRAFT_DIR:-$HOME/.cache/huggingface/hub/models--RadixArk--Qwen4-35B-A3B-Dflash2/snapshots/${SPLASH_QWEN4_DRAFT_REVISION}}"
+SPLASH_QWEN4_GSQ_ALIAS="qwen4-35b-a3b-gsq-iq2-s-splash"
+SPLASH_QWEN4_GSQ_MAX_CONTEXT="${SPLASH_QWEN4_GSQ_MAX_CONTEXT:-auto}"
+SPLASH_QWEN4_GSQ_MAX_MEMORY="${SPLASH_QWEN4_GSQ_MAX_MEMORY:-10.5G}"
+SPLASH_QWEN4_GSQ_MAX_CACHE_DISK="${SPLASH_QWEN4_GSQ_MAX_CACHE_DISK:-8G}"
+# Keep 3,935 unified 3-bucket slab expert slots (38% across all 40 layers) and resident KV >= 90K (364K spilled).
+if [[ "$SPLASH_QWEN4_GSQ_MAX_MEMORY" == 10.5G && "$SPLASH_QWEN4_GSQ_MAX_CONTEXT" == auto &&
+      "$SPLASH_QWEN4_GSQ_MAX_CACHE_DISK" == 8G &&
+      -z "${SPLASH_QWEN4_GSQ_EXPERT_MEMORY:-}" ]]; then
+  SPLASH_QWEN4_GSQ_EXPERT_MEMORY=4646M
+fi
+SPLASH_QWEN4_GSQ_EXPERT_MEMORY="${SPLASH_QWEN4_GSQ_EXPERT_MEMORY:-auto}"
+SPLASH_QWEN4_GSQ_PLE_MEMORY="${SPLASH_QWEN4_GSQ_PLE_MEMORY:-160M}"
+SPLASH_QWEN4_GSQ_CACHE_DIR="${SPLASH_QWEN4_GSQ_CACHE_DIR:-$HOME/Library/Caches/Splash/qwen4-option28-gsq-iq2-s}"
 SPLASH_QWEN36_MODEL_ID="unsloth/Qwen3.6-35B-A3B-GGUF:UD-Q2_K_XL"
 SPLASH_QWEN36_MAX_CONTEXT="${SPLASH_QWEN36_MAX_CONTEXT:-24K}"
 SPLASH_QWEN36_OPENCODE_CONTEXT="${SPLASH_QWEN36_OPENCODE_CONTEXT:-auto}"
@@ -163,8 +190,12 @@ else
   SPLASH_FLASH_NEXT_ACTIVE_REQUESTS_NOTE="two active requests"
 fi
 SPLASH_FLASH_NEXT_HF_HUB_CACHE="${SPLASH_FLASH_NEXT_HF_HUB_CACHE:-$HOME/.cache/huggingface/hub}"
+splash_bonsai_context_defaulted=0
+[[ -n "${SPLASH_BONSAI_MAX_CONTEXT:-}" ]] || splash_bonsai_context_defaulted=1
 SPLASH_BONSAI_MAX_CONTEXT="${SPLASH_BONSAI_MAX_CONTEXT:-24K}"
 SPLASH_BONSAI_OPENCODE_CONTEXT="${SPLASH_BONSAI_OPENCODE_CONTEXT:-auto}"
+splash_bonsai_prefill_defaulted=0
+[[ -n "${SPLASH_BONSAI_PREFILL_CHUNK_TOKENS:-}" ]] || splash_bonsai_prefill_defaulted=1
 splash_bonsai_default_output=0
 [[ -n "${SPLASH_BONSAI_MAX_TOKENS:-}" ]] || splash_bonsai_default_output=1
 SPLASH_BONSAI_MAX_TOKENS="${SPLASH_BONSAI_MAX_TOKENS:-4096}"
@@ -177,7 +208,7 @@ SPLASH_BONSAI_STARTUP_RETRY_DELAY="${SPLASH_BONSAI_STARTUP_RETRY_DELAY:-30}"
 SPLASH_BONSAI_STARTUP_MAX_RETRIES="${SPLASH_BONSAI_STARTUP_MAX_RETRIES:-2}"
 SPLASH_BONSAI_PERSISTENT_CACHE="${SPLASH_BONSAI_PERSISTENT_CACHE:-1}"
 SPLASH_BONSAI_CACHE_DIR="${SPLASH_BONSAI_CACHE_DIR:-$HOME/Library/Caches/Splash/bonsai-option14}"
-SPLASH_PRESSURE_RESTART_HEADROOM_BYTES="${SPLASH_PRESSURE_RESTART_HEADROOM_BYTES:-1073741824}"
+SPLASH_PRESSURE_RESTART_HEADROOM_BYTES="${SPLASH_PRESSURE_RESTART_HEADROOM_BYTES:-1503238554}"
 SPLASH_PRESSURE_RESTART_INTERVAL="${SPLASH_PRESSURE_RESTART_INTERVAL:-5}"
 SPLASH_PRESSURE_RESTART_SAMPLES="${SPLASH_PRESSURE_RESTART_SAMPLES:-3}"
 QWEN_MTP_9B_MODEL="/Users/mymac/.lmstudio/models/unsloth/Qwen3.5-9B-MTP-GGUF/Qwen3.5-9B-UD-Q4_K_XL.gguf"
@@ -336,10 +367,18 @@ print_models() {
   echo "15) Ternary Bonsai 2 27B PTQ1_0 GGUF — Lithos Metal (experimental BF16 execution)"
   echo "   ${LITHOS_BONSAI_CONTEXT}-token context | ${LITHOS_BONSAI_OUTPUT}-token OpenCode output reserve | BF16 KV | ${LITHOS_BONSAI_PREFILL}-token prefill | warmup ${LITHOS_BONSAI_WARMUP_PREFILL} tokens | target-only"
   echo "   Source: ${LITHOS_BONSAI_MODEL:-same local GGUF as option 14} | local weight pack prepared on first run"
-  echo "16) Ternary Bonsai 2 27B Uncensored Heretic PTQ1_0 - Splash (local GGUF)"
-  echo "   ${SPLASH_BONSAI_MAX_CONTEXT} server / ${splash_client_context} OpenCode context | INT8 KV | ${SPLASH_BONSAI_STATE_FORMAT} state | ${SPLASH_BONSAI_PREFILL_CHUNK_TOKENS}-token chunks"
-  echo "   Source: ${SPLASH_HERETIC_MODEL}"
-  echo "   Separate option-16 prefix cache | DFlash2 draft; acceptance depends on these weights"
+  echo "16) Ternary Bonsai 2.5 27B PTQ1_0 - Splash (local GGUF)"
+  local splash_option16_context="$SPLASH_BONSAI25_PQ2_MAX_CONTEXT"
+  local splash_option16_client="auto"
+  if [[ "$splash_bonsai_context_defaulted" != "1" ]]; then
+    splash_option16_context="$SPLASH_BONSAI_MAX_CONTEXT"
+  fi
+  if [[ "$SPLASH_BONSAI_OPENCODE_CONTEXT" != "auto" ]]; then
+    splash_option16_client="$SPLASH_BONSAI_OPENCODE_CONTEXT tokens"
+  fi
+  echo "   ${splash_option16_context} server / ${splash_option16_client} OpenCode context | ${SPLASH_BONSAI25_PQ2_MAX_MEMORY} Metal cap | INT8 KV | ${SPLASH_BONSAI_STATE_FORMAT} state | ${SPLASH_BONSAI_PREFILL_CHUNK_TOKENS}-token chunks"
+  echo "   Source: ${SPLASH_BONSAI25_PTQ1_MODEL}"
+  echo "   Separate prefix cache | local DFlash2 draft | reduces default context and memory cap on memory pressure"
   echo "17) Qwen3.5 9B Q4_K_XL - Splash target-only (${SPLASH_QWEN_MAX_CONTEXT}, int8 KV)${splash_qwen_status}"
   echo "   Source: ${SPLASH_QWEN_MODEL} | no MTP or DFlash2 | ${SPLASH_QWEN_MAX_TOKENS} output tokens"
   echo "18) Qwen3.6 35B A3B UD-Q2_K_XL - Splash SSD expert streaming (downloads on first run)${splash_status}"
@@ -376,6 +415,9 @@ print_models() {
   echo "27) Qwen4-35B-A3B UD-IQ3_XXS - Splash Metal (text only)"
   echo "   ${SPLASH_QWEN4_MAX_CONTEXT} context tokens | ${SPLASH_QWEN4_MAX_MEMORY} Metal cap | SSD expert and n-gram streaming | one request"
   echo "   Source: ${SPLASH_QWEN4_MODEL_ID} | two GGUF shards and DFlash2 draft, 29.53 GB"
+  echo "28) Qwen4-35B-A3B GSQ-RCO IQ2_S - Splash Metal (text only)"
+  echo "   ${SPLASH_QWEN4_GSQ_MAX_CONTEXT} context tokens | ${SPLASH_QWEN4_GSQ_MAX_MEMORY} Metal cap | SSD expert and Q8_0 n-gram streaming | one request"
+  echo "   Source: ${SPLASH_QWEN4_GSQ_MODEL_ID} + Q8_0 n-gram and DFlash2 draft, 35.94 GB"
 
 }
 
@@ -656,6 +698,52 @@ prepare_llama_run() {
   echo "Run log: $LLAMA_RUN_LOG"
   echo "Metrics: http://${HOST}:${PORT}/metrics | Slots: http://${HOST}:${PORT}/slots"
   echo "Press Ctrl-C in this Terminal to stop it."
+}
+
+ensure_qwen4_gsq_model_files() {
+  if [[ -f "$SPLASH_QWEN4_GSQ_MODEL_DIR/$SPLASH_QWEN4_GSQ_SHARD1" &&
+        -f "$SPLASH_QWEN4_GSQ_MODEL_DIR/$SPLASH_QWEN4_GSQ_SHARD2_LINK" &&
+        -f "$SPLASH_QWEN4_GSQ_DRAFT_DIR/config.json" ]]; then
+    return 0
+  fi
+
+  local py_bin
+  py_bin="$(dirname "$SPLASH_QWEN4_BIN")/.venv/bin/python"
+  if [[ ! -x "$py_bin" ]]; then
+    echo "Option 28 needs Python with huggingface_hub at $py_bin to download missing model files." >&2
+    exit 1
+  fi
+
+  mkdir -p "$SPLASH_QWEN4_GSQ_MODEL_DIR"
+  if [[ ! -f "$SPLASH_QWEN4_GSQ_MODEL_DIR/$SPLASH_QWEN4_GSQ_SHARD1" ]]; then
+    local shard1_path
+    shard1_path="$("$py_bin" -c '
+import sys
+from huggingface_hub import hf_hub_download
+print(hf_hub_download(repo_id=sys.argv[1], filename=sys.argv[2], revision=sys.argv[3]))
+' "$SPLASH_QWEN4_GSQ_REPO" "$SPLASH_QWEN4_GSQ_SHARD1" "$SPLASH_QWEN4_GSQ_REVISION")"
+    ln -sfn "$shard1_path" "$SPLASH_QWEN4_GSQ_MODEL_DIR/$SPLASH_QWEN4_GSQ_SHARD1"
+  fi
+  if [[ ! -f "$SPLASH_QWEN4_GSQ_MODEL_DIR/$SPLASH_QWEN4_GSQ_SHARD2_LINK" ]]; then
+    local shard2_path
+    shard2_path="$("$py_bin" -c '
+import sys
+from huggingface_hub import hf_hub_download
+print(hf_hub_download(repo_id=sys.argv[1], filename=sys.argv[2], revision=sys.argv[3]))
+' "$SPLASH_QWEN4_GSQ_REPO" "$SPLASH_QWEN4_GSQ_NGRAM_FILE" "$SPLASH_QWEN4_GSQ_REVISION")"
+    ln -sfn "$shard2_path" "$SPLASH_QWEN4_GSQ_MODEL_DIR/$SPLASH_QWEN4_GSQ_SHARD2_LINK"
+  fi
+  if [[ ! -f "$SPLASH_QWEN4_GSQ_DRAFT_DIR/config.json" ]]; then
+    local draft_path
+    draft_path="$("$py_bin" -c '
+import sys
+from huggingface_hub import snapshot_download
+print(snapshot_download(repo_id=sys.argv[1], revision=sys.argv[2]))
+' "$SPLASH_QWEN4_DRAFT" "$SPLASH_QWEN4_DRAFT_REVISION")"
+    if [[ ! -f "$SPLASH_QWEN4_GSQ_DRAFT_DIR/config.json" ]]; then
+      SPLASH_QWEN4_GSQ_DRAFT_DIR="$draft_path"
+    fi
+  fi
 }
 
 prepare_splash_run() {
@@ -973,7 +1061,7 @@ sync_opencode_model() {
 sync_pi_model_compaction() {
   local model_key="$1" pi_context="$2" output="$3"
   local settings_path="${PI_SETTINGS_PATH:-$HOME/.pi/agent/settings.json}"
-  local temp_path keep_recent reserve="${4:-}"
+  local temp_path keep_recent reserve="${4:-}" thinking="${5:-}"
 
   [[ -n "$model_key" && -f "$settings_path" ]] || return 0
   if [[ -z "$reserve" ]]; then
@@ -985,9 +1073,11 @@ sync_pi_model_compaction() {
   keep_recent=$(((pi_context - reserve) / 2))
   temp_path="$(mktemp "${settings_path}.tmp.XXXXXX")"
   if jq --arg key "$model_key" --argjson reserve "$reserve" --argjson keep "$keep_recent" \
+    --arg thinking "$thinking" \
     '([(.compaction.keepRecentTokens // 20000), $keep] | min) as $recent |
      .compaction = ((.compaction // {}) + {modelOverrides: ((.compaction.modelOverrides // {}) +
-       {($key): {reserveTokens: $reserve, keepRecentTokens: $recent}})})' \
+       {($key): {reserveTokens: $reserve, keepRecentTokens: $recent}})}) |
+     if $thinking == "" then . else .modelThinkingLevels[$key] = $thinking end' \
     "$settings_path" > "$temp_path"; then
     chmod 600 "$temp_path"
     mv "$temp_path" "$settings_path"
@@ -1092,7 +1182,14 @@ sync_opencode_splash() {
        name: $display_name,
        limit: ((.limit // {}) + {context: $context, input: $input, output: $output})
      }) |
-     if $alias == "qwen3.6-35b-a3b-iq3-xxs-splash" then
+     if $alias == "bonsai-2.5-27b-pq2-splash" then
+       .provider["local-llama"].models[$alias].reasoning = true |
+       .provider["local-llama"].models[$alias].options.reasoning_effort = $reasoning_effort |
+       .provider["local-llama"].models[$alias].variants["bounded-compaction"] |= ((. // {}) + {
+         max_tokens: ([2048, $output] | min), reasoning_effort: "none",
+         chat_template_kwargs: ((.chat_template_kwargs // {}) + {enable_thinking: false})
+       })
+     elif $alias == "qwen3.6-35b-a3b-iq3-xxs-splash" then
        del(.provider["local-llama"].models[$alias].attachment) |
        .provider["local-llama"].models[$alias].reasoning = true |
        .provider["local-llama"].models[$alias].options.reasoning_effort = $reasoning_effort |
@@ -1128,12 +1225,20 @@ sync_opencode_splash() {
 }
 
 # Pi keeps its own model catalog, so the output window and context limit the
-# launcher plans for Splash have to reach it too. Missing config files are not
-# an error: Pi users who do not use Splash are unaffected.
+# launcher plans for Splash have to reach it too. Option 16 advertises extra
+# client-side estimator headroom for tool prompts; Splash still enforces its
+# planned server context. Missing config files are not an error.
 sync_pi_splash() {
   local models_path="${PI_MODELS_PATH:-$HOME/.pi/agent/models.json}"
-  local temp_path="" model_key=""
+  local temp_path="" model_key="" pi_compaction_reserve=""
   local pi_context="$splash_context_limit"
+  local pi_model_context="$pi_context"
+  local pi_display_name="$SPLASH_BONSAI_DISPLAY_NAME"
+  if [[ "$choice" == "16" ]]; then
+    pi_model_context=$((pi_context + pi_context / 2))
+    pi_compaction_reserve=$((pi_model_context / 2))
+    pi_display_name="${pi_display_name} (Pi ${pi_model_context} estimate, server ${pi_context})"
+  fi
   command -v jq >/dev/null 2>&1 || return 0
   [[ -f "$models_path" ]] || return 0
 
@@ -1142,8 +1247,8 @@ sync_pi_splash() {
     if ! jq --arg base_url "http://${HOST}:${PORT}/v1" \
         --arg model_id "$SPLASH_BONSAI_MODEL_ID" \
         --arg alias "$SPLASH_BONSAI_ALIAS" \
-        --arg display_name "$SPLASH_BONSAI_DISPLAY_NAME" \
-        --argjson context "$pi_context" \
+        --arg display_name "$pi_display_name" \
+        --argjson context "$pi_model_context" \
         --argjson max_tokens "$SPLASH_BONSAI_MAX_TOKENS" \
         '(.providers | to_entries
            | map(select(.value.models | any(.id == $model_id or .id == $alias)))
@@ -1157,7 +1262,21 @@ sync_pi_splash() {
                   then .contextWindow = $context | .maxTokens = $max_tokens |
                        .name = $display_name
                   else . end)
-           else . end)' "$models_path" > "$temp_path"; then
+           else . end) |
+         if ($hits | length) == 0 then
+             .providers["splash-local"] |= ((. // {}) + {
+               baseUrl: $base_url, api: "openai-completions", apiKey: "none",
+               models: ((.models // []) + [{
+                 id: $alias, name: $display_name, input: ["text"],
+                 contextWindow: $context, maxTokens: $max_tokens, reasoning: false
+               }])
+             })
+           else . end |
+         .providers |= with_entries(.value.models |= map(
+           if $alias == "bonsai-2.5-27b-pq2-splash" and (.id == $alias or .id == $model_id)
+           then .reasoning = true | .thinkingLevelMap.off = "none" |
+                .compat = ((.compat // {}) + {maxTokensField: "max_tokens"})
+           else . end))' "$models_path" > "$temp_path"; then
       rm -f "$temp_path"
       echo "Failed to update the Pi model catalog." >&2
       return 1
@@ -1173,7 +1292,16 @@ sync_pi_splash() {
      if $p == null then empty else
        $p.key + "/" + ($p.value.models | map(select(.id == $model_id or .id == $alias)) | .[0].id) end' \
     "$models_path" 2>/dev/null)"
-  sync_pi_model_compaction "$model_key" "$pi_context" "$SPLASH_BONSAI_MAX_TOKENS"
+  if [[ "$choice" == "16" ]]; then
+    sync_pi_model_compaction "$model_key" "$pi_model_context" \
+      "$SPLASH_BONSAI_MAX_TOKENS" "$pi_compaction_reserve" "$splash_reasoning_effort"
+  else
+    sync_pi_model_compaction "$model_key" "$pi_context" "$SPLASH_BONSAI_MAX_TOKENS"
+  fi
+  if [[ "$choice" == "16" ]]; then
+    printf 'Pi tool context estimate: %s tokens; Splash server context remains %s tokens.\n' \
+      "$pi_model_context" "$pi_context"
+  fi
 }
 
 sync_opencode_qwen_splash() {
@@ -1320,7 +1448,7 @@ usage() {
 Usage:
   startllamacpp.sh                  Select a model, or choose 9 to stop serving
   startllamacpp.sh --watch [1-7|10] Start a watchdog-managed server
-  startllamacpp.sh --direct [1-8|10|14|15|16|17|18|19|20|21|24|25|27] Start the selected server without the watchdog
+  startllamacpp.sh --direct [1-8|10|14|15|16|17|18|19|20|21|24|25|27|28] Start the selected server without the watchdog
   startllamacpp.sh --hermes [1-7]  Start a model and its matching Hermes profile
   startllamacpp.sh --list           List model choices
 
@@ -1382,32 +1510,32 @@ if (( DIRECT_LAUNCH == 1 || HERMES_LAUNCH == 1 )) && [[ -n "$DIRECT_CHOICE" ]]; 
   choice="$DIRECT_CHOICE"
 else
   print_models
-  if ! read -r -p "Enter choice (1-10, 14-21, 24-25, 27; 9 stops): " choice; then
+  if ! read -r -p "Enter choice (1-10, 14-21, 24-25, 27-28; 9 stops): " choice; then
     echo "No model choice received." >&2
     exit 2
   fi
 fi
 
 case "$choice" in
-  1|2|3|4|5|6|7|8|10|14|15|16|17|18|19|20|21|24|25|27) ;;
+  1|2|3|4|5|6|7|8|10|14|15|16|17|18|19|20|21|24|25|27|28) ;;
   9)
     stop_llamacpp
     exit $?
     ;;
   *)
-    echo "Invalid choice: $choice (expected 1-10, 14-21, 24-25, or 27; 9 stops)." >&2
+    echo "Invalid choice: $choice (expected 1-10, 14-21, 24-25, or 27-28; 9 stops)." >&2
     exit 2
     ;;
 esac
 
-if [[ "$choice" == "27" || "$choice" == "8" || "$choice" == "10" || "$choice" == "14" || "$choice" == "15" || "$choice" == "16" || "$choice" == "17" || "$choice" == "18" || "$choice" == "19" || "$choice" == "20" || "$choice" == "21" || "$choice" == "24" || "$choice" == "25" ]]; then
+if [[ "$choice" == "27" || "$choice" == "28" || "$choice" == "8" || "$choice" == "10" || "$choice" == "14" || "$choice" == "15" || "$choice" == "16" || "$choice" == "17" || "$choice" == "18" || "$choice" == "19" || "$choice" == "20" || "$choice" == "21" || "$choice" == "24" || "$choice" == "25" ]]; then
   if (( HERMES_LAUNCH == 1 )); then
-    echo "Options 8, 10, 14-21, 24-25, and 27 do not use hermeslocal profiles; run them from the interactive menu or with --direct." >&2
+    echo "Options 8, 10, 14-21, 24-25, and 27-28 do not use hermeslocal profiles; run them from the interactive menu or with --direct." >&2
     exit 2
   fi
   # Keep the reasoning-only profile direct; MTP option 10 is supervised by the
   # watchdog unless the caller explicitly requests --direct.
-  if [[ "$choice" == "27" || "$choice" == "8" || "$choice" == "14" || "$choice" == "15" || "$choice" == "16" || "$choice" == "17" || "$choice" == "18" || "$choice" == "19" || "$choice" == "20" || "$choice" == "21" || "$choice" == "24" || "$choice" == "25" ]]; then
+  if [[ "$choice" == "27" || "$choice" == "28" || "$choice" == "8" || "$choice" == "14" || "$choice" == "15" || "$choice" == "16" || "$choice" == "17" || "$choice" == "18" || "$choice" == "19" || "$choice" == "20" || "$choice" == "21" || "$choice" == "24" || "$choice" == "25" ]]; then
     DIRECT_LAUNCH=1
   fi
 fi
@@ -1446,6 +1574,37 @@ case "$choice" in
       --kv-format int8 --default-reasoning-effort low \
       --expert-memory "$SPLASH_QWEN4_EXPERT_MEMORY" --ple-memory "$SPLASH_QWEN4_PLE_MEMORY" \
       --max-cache-disk "$SPLASH_QWEN4_MAX_CACHE_DISK" --persistent-cache --cache-dir "$SPLASH_QWEN4_CACHE_DIR" \
+      > >(tee -a "$SPLASH_RUN_LOG") 2>&1
+    exit 0
+    ;;
+
+  28)
+    if [[ ! -x "$SPLASH_QWEN4_BIN" ]]; then
+      echo "Option 28 needs a Qwen4-capable Splash executable. Set SPLASH_QWEN4_BIN (currently $SPLASH_QWEN4_BIN)." >&2
+      exit 1
+    fi
+    ensure_qwen4_gsq_model_files
+    prepare_splash_run "$SPLASH_QWEN4_GSQ_ALIAS" "$SPLASH_QWEN4_BIN"
+    splash_qwen4_monitor_pid=""
+    trap 'splash_stop_monitor "$splash_qwen4_monitor_pid"' EXIT
+    trap 'exit 130' INT
+    trap 'exit 143' TERM
+    if [[ -f "$HOME/monitorsplash.sh" ]]; then
+      LLAMA_HOST="$HOST" LLAMA_PORT="$PORT" SPLASH_MONITOR_QUIET=1 \
+        SPLASH_MONITOR_OWNER_PID="$$" SPLASH_MONITOR_RUN_LOG="$SPLASH_RUN_LOG" \
+        bash "$HOME/monitorsplash.sh" --record "${SPLASH_MONITOR_INTERVAL:-60}" >>"$SPLASH_RUN_LOG" 2>&1 &
+      splash_qwen4_monitor_pid=$!
+    fi
+    "$SPLASH_QWEN4_BIN" serve \
+      --model "$SPLASH_QWEN4_GSQ_MODEL_ID" \
+      --model-dir "$SPLASH_QWEN4_GSQ_MODEL_DIR" \
+      --draft-model "$SPLASH_QWEN4_GSQ_DRAFT_DIR" \
+      --served-model-name "$SPLASH_QWEN4_GSQ_ALIAS" --announce-served-name --language-only \
+      --host "$HOST" --port "$PORT" --max-concurrent-requests 1 \
+      --max-context "$SPLASH_QWEN4_GSQ_MAX_CONTEXT" --max-memory "$SPLASH_QWEN4_GSQ_MAX_MEMORY" \
+      --kv-format int8 --default-reasoning-effort low \
+      --expert-memory "$SPLASH_QWEN4_GSQ_EXPERT_MEMORY" --ple-memory "$SPLASH_QWEN4_GSQ_PLE_MEMORY" \
+      --max-cache-disk "$SPLASH_QWEN4_GSQ_MAX_CACHE_DISK" --persistent-cache --cache-dir "$SPLASH_QWEN4_GSQ_CACHE_DIR" \
       > >(tee -a "$SPLASH_RUN_LOG") 2>&1
     exit 0
     ;;
@@ -2191,15 +2350,29 @@ case "$choice" in
     splash_model_args=()
     splash_vision_args=(--language-only)
     if [[ "$choice" == "16" ]]; then
-      require_model "$SPLASH_HERETIC_MODEL" "Bonsai 2 Uncensored Heretic GGUF"
-      if [[ "$SPLASH_HERETIC_MODEL" != *.gguf ]]; then
-        echo "SPLASH_HERETIC_MODEL must name a local .gguf file." >&2
+      splash_reasoning_effort=low
+      splash_worker_reasoning_effort=none
+      require_model "$SPLASH_BONSAI25_PTQ1_MODEL" "Ternary Bonsai 2.5 PTQ1_0 GGUF"
+      if [[ "$SPLASH_BONSAI25_PTQ1_MODEL" != *.gguf ]]; then
+        echo "SPLASH_BONSAI25_PTQ1_MODEL must name a local .gguf file." >&2
         exit 1
       fi
-      SPLASH_BONSAI_MODEL_ID="$SPLASH_HERETIC_MODEL"
-      SPLASH_BONSAI_ALIAS="bonsai-heretic-27b-splash"
-      SPLASH_BONSAI_DISPLAY_NAME="Ternary Bonsai 2 27B Uncensored Heretic PTQ1_0 via Splash"
-      SPLASH_BONSAI_CACHE_DIR="$SPLASH_HERETIC_CACHE_DIR"
+      if [[ ! -f "$SPLASH_BONSAI25_DFLASH2_MODEL/config.json" ||
+            ! -f "$SPLASH_BONSAI25_DFLASH2_MODEL/model.safetensors" ]]; then
+        echo "Option 16 requires the local DFlash2 checkpoint at $SPLASH_BONSAI25_DFLASH2_MODEL (config.json and model.safetensors)." >&2
+        exit 1
+      fi
+      SPLASH_BONSAI_MODEL_ID="prism-ml/Ternary-Bonsai-2.5-27B-GGUF"
+      SPLASH_BONSAI_ALIAS="bonsai-2.5-27b-pq2-splash"
+      SPLASH_BONSAI_DISPLAY_NAME="Ternary Bonsai 2.5 27B PTQ1_0 via Splash (DFlash2)"
+      SPLASH_BONSAI_CACHE_DIR="$SPLASH_BONSAI25_PTQ1_CACHE_DIR"
+      if [[ "$splash_bonsai_context_defaulted" == "1" ]]; then
+        SPLASH_BONSAI_MAX_CONTEXT="$SPLASH_BONSAI25_PQ2_MAX_CONTEXT"
+      fi
+      if [[ "$splash_bonsai_default_output" == "1" ]]; then
+        SPLASH_BONSAI_MAX_TOKENS=2048
+      fi
+      splash_model_args=(--model-dir "$SPLASH_BONSAI25_PTQ1_MODEL" --draft-model "$SPLASH_BONSAI25_DFLASH2_MODEL" --max-memory "$SPLASH_BONSAI25_PQ2_MAX_MEMORY")
     elif [[ "$choice" == "18" || "$choice" == "19" ]]; then
       SPLASH_BONSAI_MODEL_ID="$SPLASH_QWEN36_MODEL_ID"
       SPLASH_BONSAI_ALIAS="qwen3.6-35b-a3b-q2-splash"
@@ -2378,6 +2551,7 @@ case "$choice" in
       splash_vision_args=(--max-image-pixels 1048576)
     fi
     splash_context_max=24576
+    [[ "$choice" != "16" ]] || splash_context_max=57329
     [[ "$choice" != "19" ]] || splash_context_max=81920
     [[ "$choice" != "20" && "$choice" != "21" ]] || splash_context_max=131072
     splash_client_context_max="$((splash_context_max - $(splash_output_reserve)))"
@@ -2640,6 +2814,52 @@ case "$choice" in
         SPLASH_FLASH_NEXT_EXPERT_MEMORY="4704M"
         splash_flash_next_model_args
         printf 'Option 21 startup hit host-memory pressure. Retrying with a 4,704 MiB expert budget.\n' |
+          timestamp_log_stream | tee -a "$SPLASH_RUN_LOG"
+        continue
+      fi
+      splash_lower_context=$((splash_context_limit / 2))
+      (( splash_lower_context >= 4096 )) || splash_lower_context=4096
+      if [[ "$choice" == "16" &&
+            "$splash_bonsai_context_defaulted" == "1" ]] &&
+         (( splash_lower_context < splash_context_limit )) &&
+         { [[ "$splash_client_context_auto" == "1" ]] ||
+           (( SPLASH_BONSAI_OPENCODE_CONTEXT + SPLASH_BONSAI_MAX_TOKENS <= splash_lower_context )); }; then
+        splash_context_limit="$splash_lower_context"
+        SPLASH_BONSAI_MAX_CONTEXT="$splash_context_limit"
+        if (( splash_context_limit % 1024 == 0 )); then
+          SPLASH_BONSAI_MAX_CONTEXT="$((splash_context_limit / 1024))K"
+        fi
+        if [[ "$splash_client_context_auto" == "1" ]]; then
+          SPLASH_BONSAI_OPENCODE_CONTEXT="$((splash_context_limit - $(splash_output_reserve)))"
+          (( SPLASH_BONSAI_OPENCODE_CONTEXT >= 2 )) ||
+            SPLASH_BONSAI_OPENCODE_CONTEXT="$((splash_context_limit / 2))"
+          if (( splash_bonsai_default_output &&
+                SPLASH_BONSAI_OPENCODE_CONTEXT <= SPLASH_BONSAI_MAX_TOKENS )); then
+            SPLASH_BONSAI_MAX_TOKENS="$((SPLASH_BONSAI_OPENCODE_CONTEXT / 2))"
+          fi
+        fi
+        sync_opencode_splash || exit 1
+        sync_pi_splash || exit 1
+        printf 'Option 16 startup hit host-memory pressure; reducing the default server context to %s (client context %s, output %s) and retrying. Set SPLASH_BONSAI_MAX_CONTEXT to keep an explicit context.\n' \
+          "$SPLASH_BONSAI_MAX_CONTEXT" "$SPLASH_BONSAI_OPENCODE_CONTEXT" "$SPLASH_BONSAI_MAX_TOKENS" |
+          timestamp_log_stream | tee -a "$SPLASH_RUN_LOG"
+        continue
+      fi
+      if [[ "$choice" == "16" &&
+            "$splash_bonsai_prefill_defaulted" == "1" ]] &&
+         (( SPLASH_BONSAI_PREFILL_CHUNK_TOKENS > 128 )); then
+        SPLASH_BONSAI_PREFILL_CHUNK_TOKENS=128
+        printf 'Option 16 startup still hit host-memory pressure; retrying once with 128-token prefill chunks to reduce peak prefill memory. Explicit SPLASH_BONSAI_PREFILL_CHUNK_TOKENS overrides are unchanged.\n' |
+          timestamp_log_stream | tee -a "$SPLASH_RUN_LOG"
+        continue
+      fi
+      if [[ "$choice" == "16" &&
+            "$splash_bonsai_context_defaulted" == "1" &&
+            "$SPLASH_BONSAI25_PQ2_MAX_MEMORY_DEFAULTED" == "1" &&
+            "$SPLASH_BONSAI25_PQ2_MAX_MEMORY" != "10.25G" ]]; then
+        SPLASH_BONSAI25_PQ2_MAX_MEMORY=10.25G
+        splash_model_args=(--model-dir "$SPLASH_BONSAI25_PTQ1_MODEL" --draft-model "$SPLASH_BONSAI25_DFLASH2_MODEL" --max-memory "$SPLASH_BONSAI25_PQ2_MAX_MEMORY")
+        printf 'Option 16 startup still hit host-memory pressure; retrying with a 10.25G Metal cap to reduce the resident KV pool. Explicit SPLASH_BONSAI25_PQ2_MAX_MEMORY overrides are unchanged.\n' |
           timestamp_log_stream | tee -a "$SPLASH_RUN_LOG"
         continue
       fi
