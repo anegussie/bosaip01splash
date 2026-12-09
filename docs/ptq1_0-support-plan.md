@@ -1,6 +1,13 @@
 # PTQ1_0 support for Ternary Bonsai 2 27B
 
-Planning baseline: Splash `6c6002d`, inspected 2026-09-28. This document is an implementation plan; no runtime support or performance result is claimed.
+Status: native PTQ1_0 format support is present in the planner, compact preparation,
+projection kernels, and rotated token gather. The earlier acceptance/dispatch gaps
+are now covered. Full-model startup, target-only logits, DFlash behavior, memory
+capacity, and performance remain to be verified; do not infer those results from
+format-level tests.
+
+Planning baseline: Splash `6c6002d`, inspected 2026-09-28. The steps below record
+the original implementation scope and remaining full-model validation.
 
 ## Recommendation
 
@@ -28,7 +35,7 @@ The local file is `Ternary-Bonsai-2-27B-gguf/Ternary-Bonsai-2-27B-PTQ1_0.gguf`.
 
 Running `install.gguf.require_loadable()` on the actual header rejects all 402 type-143 tensors. `model_config()` already extracts the expected family configuration. The existing native parser also lacks type 143.
 
-Existing support is documented in `DEVELOPMENT.md` under “GGUF targets.” The implementation already includes PQ2_0 Metal projections and both forward activation rotation and inverse embedding rotation. No new transformer architecture is needed.
+Existing support is documented in `DEVELOPMENT.md` under “GGUF targets.” PTQ1_0's native block traits, compact repack, projection decoders, ordinary gather, rotated gather, and format-level reference tests are implemented. The native model planner and `Embedding` dispatcher now accept and route the PTQ1_0 token table. No new transformer architecture is needed.
 
 ## Format contract and storage decision
 
@@ -63,12 +70,11 @@ Exit: CPU reference output matches the independent Prism oracle; block sizing an
 
 Touch:
 
-- `install/gguf.py`: type 143 name, projection and embedding allowlists.
-- `runtime/model/GgufFile.hpp`: `kPTQ1_0`, native traits `{128, 28}` and table count.
-- `runtime/metal/abi/QuantFormat.h`: append a format ID and layout definition without renumbering existing IDs.
-- `runtime/metal/abi/Gguf.h`: embedding capability.
-- `runtime/model/GgufImage.cpp`: accept PTQ1_0 rotated token tables while retaining exact rotation-name and shape validation.
-- `runtime/model/GgufPreparation.cpp`, `GgufImageLayout.hpp`, and `runtime/metal/kernels/shared/gguf_repack.metal`: bounded preparation and the chosen layout.
+- `install/gguf.py`: type 143 name and install-time type reporting.
+- `runtime/model/GgufFile.hpp`: `kPTQ1_0` and native traits `{128, 28}`.
+- `runtime/metal/abi/QuantFormat.h`: appended format ID and layout definition.
+- `runtime/model/GgufImage.cpp`: PTQ1_0 rotated token-table admission with exact rotation-name and shape validation.
+- `runtime/model/GgufPreparation.cpp`, `GgufImageLayout.hpp`, and `runtime/metal/kernels/shared/gguf_repack.metal`: bounded preparation and compact layout.
 
 Repack source trits losslessly; copy FP16 scale bits rather than requantizing weights. Preserve row permutation and grouped GDN ordering. One thread must own each scale metadata write to avoid races. Test column chunking, row padding, alignment and seven-byte payload accesses without over-reading.
 
@@ -88,9 +94,9 @@ Exit: dequantization and projection results meet the existing format-specific nu
 
 ### 4. Add native and rotated embeddings
 
-- Add `GgufEmbedPTQ10` and ordinary gather registration in `runtime/metal/kernels/shared/embedding.metal`.
-- Generalize the rotated gather in `shared/gguf_rotation.metal`, or add a PTQ1_0 specialization sharing the existing butterfly implementation.
-- Update `runtime/ops/Embedding.cpp`, which currently hard-codes PQ2_0 for rotated tables.
+- `GgufEmbedPTQ10` and ordinary gather registration are in `runtime/metal/kernels/shared/embedding.metal`.
+- A PTQ1_0 rotated gather shares the butterfly implementation in `shared/gguf_rotation.metal`.
+- `runtime/ops/Embedding.cpp` dispatches both PQ2_0 and PTQ1_0 rotated tables.
 - Preserve forward projection input transformation `H(Dx)` and inverse token transformation `D(Hr)`. Gather the rotated weights into FP32 and round only after the inverse transform, as the existing implementation does.
 - Keep embeddings in native 28-byte blocks. Do not pre-expand the full vocabulary table.
 

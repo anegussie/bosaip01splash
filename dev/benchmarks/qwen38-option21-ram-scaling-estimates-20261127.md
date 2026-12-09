@@ -43,3 +43,8 @@ All 24 GiB and 32 GiB throughput figures below are **inferred estimates** derive
 
 3. **What unlocks faster PP:**
    - Extra RAM alone yields only **~0%–15%** cold PP improvement on an 8-core M5 because `2,048`-token prefill already saturates GPU compute rather than SSD I/O. Substantially faster PP requires **more GPU cores and memory bandwidth** (e.g., M5 Pro / M5 Max).
+
+
+## 4. M6 Mac mini 32 GiB addendum (2026-12-01)
+
+The 32 GiB row above holds the 8-core M5 GPU and SSD fixed. For an M6 Mac mini projection using the current live Option 21 baseline, see [qwen38-option21-m6-32gb-projection-20261201.md](qwen38-option21-m6-32gb-projection-20261201.md). That addendum records the live `/status` anchor and estimates **450–550 tok/s prefill** and **35–45 tok/s decode** for a memory profile configured to use the 32 GiB host. Those figures remain estimates until tested on the exact M6 machine.

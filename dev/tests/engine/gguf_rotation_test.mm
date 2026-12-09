@@ -1,5 +1,5 @@
-// Prism ML's input rotation (kernels/shared/gguf_rotation.metal): gguf_rotate's H (D x) and the rotated PQ2_0
-// token gather's D (H r) are bitwise the bf16 rounding of the fp32 butterflies in source order, which lie within
+// Prism ML's input rotation (kernels/shared/gguf_rotation.metal): gguf_rotate's H (D x) and the rotated PQ2_0 and
+// PTQ1_0 token gathers' D (H r) are bitwise the bf16 rounding of the fp32 butterflies in source order, which lie within
 // one bf16 step of the fp64 transform. gguf_rotate_int8 writes those bf16 values' codes by the int8-activation rule
 // (kernels/common/int8_activations.h; LinearNumerics.hpp's int8Block), each at its stage position
 // (gguf_decode_int8_position), and each block's scale, bit for bit, the NaN bits 0x7fc00000 where a block holds a
@@ -13,6 +13,7 @@
 #include "metal/MetalBackend.hpp"
 #include "metal/abi/Gguf.h"
 #include "metal/abi/MoE.h"
+#include "ops/Embedding.hpp"
 
 #include <algorithm>
 #include <bit>
@@ -93,8 +94,16 @@ int checkRotatedEmbedding(MetalBackend &backend, const std::vector<int8_t> &sign
   const MetalBuffer tokenBuffer = upload(backend, tokens), rows = upload(backend, table);
   const MetalBuffer signBuffer = upload(backend, signs), out = sharedBuffer(backend, fp32.size() * 2);
   CommandGraph graph;
-  graph.add(kernel, {tokenBuffer, rows, signBuffer, out}, GgufEmbedParams{uint32_t(tokens.size()), vocabulary, hidden},
-            {hidden / kBlock, uint32_t(tokens.size()), 1}, {GGUF_ROTATION_THREADS, 1, 1});
+  if (format == PTQ10) {
+    splash::ops::EmbeddingWeights weights(vocabulary, hidden,
+                                          splash::ops::StoredRows(rows, static_cast<uint32_t>(format)));
+    weights.rotation.signs = signBuffer;
+    splash::ops::Embedding::add(graph, tokenBuffer, weights, out, uint32_t(tokens.size()));
+  } else {
+    graph.add(kernel, {tokenBuffer, rows, signBuffer, out},
+              GgufEmbedParams{uint32_t(tokens.size()), vocabulary, hidden},
+              {hidden / kBlock, uint32_t(tokens.size()), 1}, {GGUF_ROTATION_THREADS, 1, 1});
+  }
   static_cast<void>(backend.submitCommandAsync(graph.dispatches()).wait());
   return check(kernel, static_cast<const uint16_t *>(out.contents()), fp32, fp64);
 }

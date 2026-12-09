@@ -1,6 +1,6 @@
 # Option 21 performance retest, November 30, 2026
 
-On the 16 GiB Apple M5, the same build reached 647.3 tok/s for standalone 4K prefill and 18.3 tok/s for one 40K HTTP decode. Its best cold 40K prefill was within 1.0% of the previous day's peak. The 4K and 8K HTTP prefill and 2K profiler decode peaks remain higher in the November 29 results. [November 29 baseline](qwen38-option21-best-run-20261129.md) · [November 30 measurements and checksums](qwen38-option21-retest-20261130-raw/results.json)
+On the 16 GiB Apple M5, the build from `7a69a55c` plus local edits reached 647.3 tok/s for standalone 4K prefill and 18.3 tok/s for one 40K HTTP decode. Its best cold 40K prefill was within 1.0% of the previous day's peak. The 4K and 8K HTTP prefill and 2K profiler decode peaks remain higher in the November 29 results. [November 29 baseline](qwen38-option21-best-run-20261129.md) · [November 30 measurements and checksums](qwen38-option21-retest-20261130-raw/results.json)
 
 | Workload | Nov 29 best | Nov 30 best |
 |---|---:|---:|
@@ -37,6 +37,33 @@ Both replays reused 40,928 of 40,960 prompt tokens. The 8K replay reused 7,776 o
 
 The 8K cold retest used the same build, 38 prefill passes, and 56.743 GB of expert reads as the 595.4 tok/s reference. The two 40K retests used ten groups and 230–242 passes. The November 29 fair trial took 468 passes with nearly the same expert-read volume. Comparing bounded and adaptive pass sizes at matched thermal starting conditions would help quantify the cost of those boundaries. [40K baseline timing breakdown](qwen38-option21-best-run-20261129.md#why-the-second-cold-run-took-longer)
 
+## Clean revision comparison
+
+The clean `0994ad0e` profiler and current benchmark build used identical main and host-step Metal libraries. Both passed the 512-token smoke. Each measured case used one lane, 16 decode cycles, 4,896 MiB expert memory, and automatic verification.
+
+| Standalone workload | Clean `0994ad0e` | Current benchmark build |
+|---|---:|---:|
+| 2K B1 decode trials (tok/s) | 21.68, 21.36, 21.16 | 21.79, 21.20, 21.06 |
+| 2K B1 decode median (tok/s) | 21.36 | 21.20 |
+| 4K grouped prefill, one trial (tok/s) | 591.97 | 628.32 |
+
+The 2K runs alternated pinned, current, current, pinned, pinned, current. Both builds reproduced the same digest for each prompt length. All trials started at nominal thermals with normal memory pressure and zero new swap-outs. The last current 2K trial ended at fair thermals. The decode ranges overlap and fall below the historical 22.16 tok/s peak. The single 4K pair leaves its prefill difference unconfirmed. Full host-local results are under `build/validation/option21-pinned-0994ad0e-20261130.jOEY0d/`.
+
+## Option 21 launcher profile on the 16 GiB M5
+
+Run `bash startllamacpp.sh --direct 21`. The default profile uses a **98,289-token server context**, **4,896 MiB expert store**, **10.8 GiB Metal cap**, **2,048-token prefill chunks**, **64 MiB PLE row cache**, and one active request. It selects INT8 KV, BF16 state, low reasoning, a 1,500-token thinking budget, presence penalty 1.5, and `--verify-rows auto`. The persistent prefix cache defaults to 3 GiB. The 16,384-token client output limit leaves an 81,905-token default OpenCode input limit.
+
+Use `SPLASH_FLASH_NEXT_Q2_MAX_CONTEXT` or `SPLASH_FLASH_NEXT_MAX_CONTEXT` for an explicit context and `SPLASH_FLASH_NEXT_EXPERT_MEMORY` or `SPLASH_FLASH_NEXT_Q2_EXPERT_MEMORY` for an explicit expert budget. A startup Metal timeout on the large chunk retries with 1,024-token chunks and a 10 GiB cap. That retry reduces the default expert budget to 3,648 MiB and preserves an explicitly selected expert budget. [Launcher](../../startllamacpp.sh)
+
+The real launcher reached Ready with this profile. A 793-token cold request and its replay returned the expected answer. The replay reused 768 tokens, with zero new capture cuts or active KV spills. Mocked launcher tests covered the defaults, explicit overrides, and startup fallback in both the repository and installed launcher.
+
 ## Reproduction
 
-The source branch is `option20-best-pp-20261106`. Its last runtime commit for this profile is `69bda626`. The measured working-tree build was based on `7a69a55c` plus local edits. The exact binary identity and shader hashes are in the raw results. On the benchmark host, the binaries are archived under `build/validation/option21-beat-best-20261130.0E8doV/nov29-binaries/`.
+Both performance references are revisions of `option20-best-pp-20261106`.
+
+| Reference | Source revision | Recorded peaks |
+|---|---|---|
+| Historical standalone profiler | `0994ad0e4fc6313c91ad18faa6b8c8e9bc8f43b5` | 646.6 PP at 4,096 tokens and 22.16 TPS at a 2,048-token prompt |
+| November 29–30 benchmark build | `7a69a55cf1ea647cd0f090c2b23fc794082ad2e2` plus local edits | 647.3 PP at 4,096 tokens in the profiler, 513.4 PP and 18.3 TPS on separate 40,960-token HTTP trials |
+
+The second revision includes `69bda626f8bf9c1cdae33d6b87309b2b8e6999d7`, the last committed runtime change in that build. To reproduce the measured binary, use the archived binaries on the benchmark host under `build/validation/option21-beat-best-20261130.0E8doV/nov29-binaries/` and verify the checksums. [Historical profiler record](qwen38-option21-perf-changes-30h-20261127.md) · [Binary checksums](qwen38-option21-retest-20261130-raw/results.json)

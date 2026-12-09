@@ -691,6 +691,9 @@ void ExpertStore::Impl::stage(uint32_t index, uint32_t capacity, ExpertStoreStat
       for (uint32_t k = 0; k < group.count; ++k) taken[group.place + k] = 1;
       continue;
     }
+    // Each group's read-ahead is counted once, so a round that meets a group
+    // an earlier round already counted adds nothing.
+    const bool first = !ahead.counted[at];
     countAhead(at, piece, end);
     if (ahead.use == &counters.uses[static_cast<size_t>(LoadUse::Decode)] && ahead.block < blocks.size()) {
       Block &ab = blocks[ahead.block];
@@ -699,6 +702,8 @@ void ExpertStore::Impl::stage(uint32_t index, uint32_t capacity, ExpertStoreStat
     }
     if (!anyRouted) continue;
     now.groups.push_back(group);
+    uint32_t routedExperts = 0;
+    for (uint32_t k = 0; k < group.count; ++k) routedExperts += waiting[group.expert + k] ? 1u : 0u;
     bool whole = true;
     for (size_t rest = piece; rest < end; ++rest)
       if (rest >= batch->taken() || batch->failed(rest)) {
@@ -706,6 +711,9 @@ void ExpertStore::Impl::stage(uint32_t index, uint32_t capacity, ExpertStoreStat
         now.pieces.push_back(
             {static_cast<uint32_t>(now.groups.size() - 1), unread.z, unread.p, unread.from, unread.to});
         whole = false;
+      } else if (first) {
+        const Piece &read = aheadPieces[rest];
+        ahead.use->aheadUsedBytes += (read.to - read.from) * routedExperts / group.count;
       }
     for (uint32_t k = 0; k < group.count; ++k) {
       // A coalesced group packs experts at stagedBytes (< placeBytes), so
@@ -905,6 +913,7 @@ void ExpertStore::Impl::countAhead(size_t group, size_t from, size_t to) {
     const Piece &piece = ahead.reads.pieces[p];
     if (p < batch.taken() && !batch.failed(p)) {
       ahead.use->readBytes += piece.to - piece.from;
+      ahead.use->aheadReadBytes += piece.to - piece.from;
     } else {
       whole = false;
     }

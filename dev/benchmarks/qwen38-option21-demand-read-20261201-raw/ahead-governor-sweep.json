@@ -1,0 +1,220 @@
+{
+  "arms": {
+    "stock-a": {
+      "wall": 70.36,
+      "requests": 4,
+      "foreign": 0,
+      "tokens": 1024,
+      "foreign_tokens": 0,
+      "decode_seconds": 68.85256448662774,
+      "tps": [
+        14.8,
+        13.7,
+        16.2,
+        15.0
+      ],
+      "tok_per_cycle": [
+        3.2,
+        3.1,
+        3.0,
+        2.9
+      ],
+      "inputs": [
+        3942,
+        3942,
+        3942,
+        40967
+      ],
+      "read_bytes": 263445069824,
+      "ahead_read_bytes": 96207749120,
+      "ahead_used_bytes": 73615081472,
+      "profile": {},
+      "tuning": null,
+      "clean": true,
+      "ssd_gbs": 3.744,
+      "mb_per_token": 257.27,
+      "mean_tps": 14.93,
+      "waste_pct": 23.5
+    },
+    "overlap": {
+      "wall": 74.04,
+      "requests": 4,
+      "foreign": 0,
+      "tokens": 1024,
+      "foreign_tokens": 0,
+      "decode_seconds": 66.80081606014983,
+      "tps": [
+        13.9,
+        15.8,
+        14.8,
+        17.2
+      ],
+      "tok_per_cycle": [
+        3.0,
+        2.8,
+        2.8,
+        3.7
+      ],
+      "inputs": [
+        3941,
+        3941,
+        3941,
+        40966
+      ],
+      "read_bytes": 279619600384,
+      "ahead_read_bytes": 87237820416,
+      "ahead_used_bytes": 66661236736,
+      "profile": {},
+      "tuning": null,
+      "clean": true,
+      "ssd_gbs": 3.777,
+      "mb_per_token": 273.07,
+      "mean_tps": 15.43,
+      "waste_pct": 23.6
+    },
+    "no-ahead": {
+      "wall": 76.2,
+      "requests": 4,
+      "foreign": 0,
+      "tokens": 1024,
+      "foreign_tokens": 0,
+      "decode_seconds": 68.97717297717297,
+      "tps": [
+        14.3,
+        14.4,
+        14.8,
+        16.0
+      ],
+      "tok_per_cycle": [
+        3.0,
+        3.0,
+        3.3,
+        3.8
+      ],
+      "inputs": [
+        3942,
+        3942,
+        3942,
+        40967
+      ],
+      "read_bytes": 272502210560,
+      "ahead_read_bytes": 6024364032,
+      "ahead_used_bytes": 4382310400,
+      "profile": {},
+      "tuning": null,
+      "clean": true,
+      "ssd_gbs": 3.576,
+      "mb_per_token": 266.12,
+      "mean_tps": 14.88,
+      "waste_pct": 27.3
+    },
+    "tight": {
+      "wall": 134.31,
+      "requests": 4,
+      "foreign": 1,
+      "tokens": 1024,
+      "foreign_tokens": 757,
+      "decode_seconds": 69.12201300533718,
+      "tps": [
+        15.3,
+        14.3,
+        15.1,
+        14.6
+      ],
+      "tok_per_cycle": [
+        3.0,
+        2.5,
+        3.0,
+        3.3
+      ],
+      "inputs": [
+        3941,
+        3941,
+        3941,
+        40966
+      ],
+      "read_bytes": 481549484032,
+      "ahead_read_bytes": 139506679808,
+      "ahead_used_bytes": 101574509419,
+      "profile": {},
+      "tuning": null,
+      "clean": false,
+      "ssd_gbs": 3.585,
+      "mb_per_token": 270.38,
+      "mean_tps": 14.83,
+      "waste_pct": 27.2
+    },
+    "byte": {
+      "wall": 198.23,
+      "requests": 4,
+      "foreign": 1,
+      "tokens": 1024,
+      "foreign_tokens": 1447,
+      "decode_seconds": 69.86725679577211,
+      "tps": [
+        14.8,
+        13.4,
+        15.4,
+        15.2
+      ],
+      "tok_per_cycle": [
+        3.7,
+        3.1,
+        3.0,
+        3.1
+      ],
+      "inputs": [
+        3941,
+        3941,
+        3941,
+        40966
+      ],
+      "read_bytes": 696410324992,
+      "ahead_read_bytes": 240241655808,
+      "ahead_used_bytes": 179413368591,
+      "profile": {},
+      "tuning": null,
+      "clean": false,
+      "ssd_gbs": 3.513,
+      "mb_per_token": 281.83,
+      "mean_tps": 14.7,
+      "waste_pct": 25.3
+    },
+    "stock-b": {
+      "wall": 78.23,
+      "requests": 4,
+      "foreign": 0,
+      "tokens": 1024,
+      "foreign_tokens": 0,
+      "decode_seconds": 70.5173315098127,
+      "tps": [
+        14.8,
+        15.2,
+        13.5,
+        14.7
+      ],
+      "tok_per_cycle": [
+        3.0,
+        3.1,
+        3.1,
+        3.0
+      ],
+      "inputs": [
+        3942,
+        3942,
+        3942,
+        40967
+      ],
+      "read_bytes": 290870558720,
+      "ahead_read_bytes": 88216911872,
+      "ahead_used_bytes": 68274159616,
+      "profile": {},
+      "tuning": null,
+      "clean": true,
+      "ssd_gbs": 3.718,
+      "mb_per_token": 284.05,
+      "mean_tps": 14.55,
+      "waste_pct": 22.6
+    }
+  }
+}

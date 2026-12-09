@@ -849,8 +849,8 @@ void addSection(Builder &b, const QwenTargetDimensions &g, const Section &sectio
 // every tensor the images of a dense target repack, whose segments read
 // H (D x) (ops::InputRotation) while float segments (alpha/beta as one float
 // tensor) read x as it is, and the token table, which the rotated gather
-// decodes from PQ2_0 rows, with the GDN value heads of the rotated inputs
-// grouped.
+// decodes from PQ2_0 or PTQ1_0 rows, with the GDN value heads of the rotated
+// inputs grouped.
 void requireRotation(const GgufFile &file, const QwenTargetDimensions &g, const std::vector<Image> &images) {
   const GgufRotation &rotation = *file.rotation();
   if (g.ffnKind == QwenFfnKind::SparseMoe) throw GgufError("rotated weights are supported for dense targets only");
@@ -862,9 +862,10 @@ void requireRotation(const GgufFile &file, const QwenTargetDimensions &g, const 
       for (const TensorRows &source : repack.sources) repacked.insert(source.name);
   if (rotation.weights != repacked)
     throw GgufError("the rotation must name every quantized tensor of the target and nothing else");
+  const uint32_t tokenTableType = file.require("token_embd.weight").type;
   if (rotation.tables != std::set<std::string, std::less<>>{"token_embd.weight"} ||
-      file.require("token_embd.weight").type != ggml::kPQ2_0)
-    throw GgufError("the rotation's one token table must be token_embd.weight in PQ2_0");
+      (tokenTableType != ggml::kPQ2_0 && tokenTableType != ggml::kPTQ1_0))
+    throw GgufError("the rotation's one token table must be token_embd.weight in PQ2_0 or PTQ1_0");
 }
 
 } // namespace

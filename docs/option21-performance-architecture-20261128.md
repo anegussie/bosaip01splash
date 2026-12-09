@@ -30,7 +30,7 @@ flowchart TD
 
 ### Headline End-to-End Impact
 
-| Metric | Before Sprint (`2026-11-26`) | 48h Milestone (`e9601952`) | **Latest (`69bda626` @ `4896M`)** | Total Improvement |
+| Metric | Before Sprint (`2026-11-26`) | 48h Milestone (`e9601952`) | **November 29 results (`4896M`)** | Total Improvement |
 |---|---:|---:|---:|---:|
 | **GPU-only Prefill (`2048` tok, `decode-profile`)** | `~550 tok/s` (`>3700 ms`) | `638.6 tok/s` (`3206.9 ms`) | **`639–641 tok/s` (`3197–3204 ms`)** | **`+16%+`** |
 | **Fused Prefill (`2048` tok, `decode-profile`)** | `~440 tok/s` (`~4650 ms`) | `492.8 tok/s` (`4155.7 ms`) | **`497.2–498.2 tok/s` (`4111–4119 ms`)** | **`+13%` (NVMe cap)** |
@@ -40,6 +40,12 @@ flowchart TD
 | **Live `[PERF]` TPS / Cycle Latency (`thermal=fair`)** | `~14.5 tok/s` (`~221 ms/cyc`) | `15.4–16.3 tok/s` | **`15.5–16.0 tok/s` (`198.3 ms/cyc` med, peak `21.8`)** | **`-10.4%` cycle time** |
 | **B1 Decode (`2048` prompt, `decode-profile`)** | `19.48 tok/s` (`105.5 ms` @ `ad61b5af`) | `19.48 tok/s` | **`21.77–22.16 tok/s` (`92.7–94.4 ms` mean)** | **`+11.8%–13.8%`** |
 | **Live Reliability (up to `98K`–`113K` Context)** | — | `0` errors, `0` spills | **`0` errors, `0` KV spills** | Clean |
+
+### Cold HTTP performance during a 75K-token Pi session
+
+On November 29, the single-request server interleaved three cold HTTP prompts with Pi turns. The 544-token request took **60.64 s** to return its first token to the client. The server attributed **55.52 s** to the preceding Pi decode and **5.01 s** to the request's own prefill. Prefill itself also slowed. At 3,935 and 7,785 prompt tokens, throughput during own prefill fell from **575 and 519 tok/s** in the idle reference to **360 and 355 tok/s** under load. Decode across the three cases fell from **17.7–18.0** to **14.2–14.5 tok/s**.
+
+The loaded run recorded fair thermal state and memory pressure at warning level. The logs quantify time spent serving other requests, but the comparison cannot isolate the contribution of thermals, cache state, or prefill grouping to the remaining slowdown. [Per-request timings and run conditions](../dev/benchmarks/qwen38-option21-perf-changes-30h-20261127.md#cold-http-requests-during-a-pi-session)
 
 ---
 
@@ -361,7 +367,7 @@ Every optimization was validated against strict numerical, structural, and live-
 
 ## 12. Confirmed Hardware Ceilings & Remaining Opportunities
 
-With **`69bda626` @ `4896M` `--expert-memory` / `98,289` context (`3,356 / 24,576` = `13.7%` resident experts)**, **4096-token grouped prefill** sits at **`625–646.6 tok/s`** (`6,335 ms` fused vs `6,224 ms` pure GPU compute, or `~1.8%` SSD/host overhead while streaming 29.9 GB), **2048-token single-chunk prefill** is saturated at Apple M5's internal NVMe SSD bandwidth (`4,111 ms` = **`498.2 tok/s`**, `~7.20 GB/s` sustained `F_NOCACHE`), **live 46K–56K cold prefills** reach **`468.9–471.4 tok/s`** (`430–432 tok/s` 5-min `[PERF]` PP), and **B1 decode** reaches **`21.77–22.16 tok/s`** (`92.7–94.4 ms` mean, **`+11.8%–13.8%`** vs `ad61b5af`'s `19.48 tok/s`, with live median **`198.3–198.8 ms/cycle`** vs `221 ms/cycle` prior). These results describe specific workloads on the 16 GiB profile.
+On `option20-best-pp-20261106`, the `0994ad0e` profiler build with a 4,896 MiB expert budget reached **646.6 tok/s** at 4,096-token grouped prefill (6,335 ms fused), **498.2 tok/s** at 2,048-token single-chunk prefill (4,111 ms), and **21.77–22.16 tok/s** at B1 decode (92.7–94.4 ms mean per cycle). At `69bda626`, live 46K–56K cold prefills reached **468.9–471.4 tok/s** and **430–432 tok/s** over five-minute intervals. Live median decode cycle time was **198.3–198.8 ms**, down from 221 ms in the earlier reference. The November 29–30 benchmark build used `7a69a55c` plus local edits and recorded **647.3 PP** for standalone 4K prefill and **18.3 TPS** for 40K HTTP decode. [Historical profiler and live results](../dev/benchmarks/qwen38-option21-perf-changes-30h-20261127.md) · [Benchmark revisions and binary checksums](../dev/benchmarks/qwen38-option21-retest-20261130.md#reproduction)
 
 ### Adaptive layer passes in 40K HTTP prefill
 
@@ -369,8 +375,14 @@ Two cold runs of the same 40,960-token prompt used ten groups with the same serv
 
 The scheduler applies its 500 ms decode-gap target when sizing layer passes for grouped prefill, including when no other request is decoding. Slower measured layers can lead to smaller passes and more command boundaries. The 40K comparison leaves open how much the pass split contributed to the slowdown. A fixed-size pass comparison under matched thermal starting conditions would measure that effect. A test with competing decode would then check the latency trade-off. [Grouped prefill scheduling](../runtime/engine/Scheduler.cpp#L475)
 
+In the November 30 head-to-head, clean `0994ad0e` and the current benchmark build had overlapping 2K decode rates with identical shaders and output digests. The launcher uses the current build's tested 16 GiB profile and explicitly selects automatic verification. [Clean revision comparison](../dev/benchmarks/qwen38-option21-retest-20261130.md#clean-revision-comparison) · [Launcher profile](../dev/benchmarks/qwen38-option21-retest-20261130.md#option-21-launcher-profile-on-the-16-gib-m5)
+
 ### Memory, storage, and kernel opportunities
 
 1. **Larger `--expert-memory` (24–32 GiB+ Macs):** Every additional `+1 GiB` of resident expert cache cuts cold-SSD misses linearly during both prefill and decode, lifting prefill from the `~493 tok/s` NVMe ceiling toward the `638 tok/s` GPU compute ceiling.
 2. **Lower On-Disk Expert Footprint (Sub-2-Bit / Compressed Storage):** Reducing per-expert SSD bytes directly reduces the `29.9 GB` per-chunk prefill read volume below the `7.19 GB/s` NVMe floor.
 3. **Decode MoE Kernel Fusion (`moe_expert_gguf_m8_*` + `gguf_decode_fused_m16`, `~30%` decode GPU):** On warm cache / larger RAM machines where SSD misses vanish, decode GPU compute becomes the primary TPS limiter.
+
+### Read-ahead scheduling avenues closed on December 1
+
+Three Pillar 2 follow-ups were built and measured against the live Option 21 server: demand-read overlap that issues stage reads while ahead pieces are still in flight, an ahead-governor exposing the mass-share and skip-floor constants as environment variables, and decode read parallelism (`SPLASH_DECODE_AHEAD_READERS` 8 to 24, `SPLASH_DECODE_AHEAD_PIECE_KB` 256 to 2048). Demand-read overlap cuts host spins from 139 per stage call to 2.4 to 4.1 and cumulative join waits from 1.6 s to under 60 ms, with parity preserved across all 129 harness assertions, yet paired A/B runs move decode throughput by only 2 to 5 percent, within the noise between identical builds. Reader count and piece size change nothing: achieved SSD rate stays between 3.8 and 4.3 GB/s against a 6.2 GB/s measured ceiling, and no governor setting beat the defaults. The shipping engine is unchanged; the code and raw results stay in `build/validation/option2[123]*` and [the December 1 report](../dev/benchmarks/qwen38-option21-demand-read-20261201.md). Decode throughput is bounded by bytes per token and tokens per cycle, not by how wide the read window is.

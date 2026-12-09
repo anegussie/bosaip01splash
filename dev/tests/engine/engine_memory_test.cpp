@@ -504,6 +504,39 @@ std::vector<uint32_t> branchingConversation(uint32_t first) {
   return prompt;
 }
 
+void testShortReplayTailStaysInStreamedGroupUnderHostPressure() {
+  test::TestKvStorage storage(512, 4096, 4);
+  KvPool pool(storage, 0);
+  engine::Cache cache(pool, nullptr, nullptr);
+  GovernedHost host;
+  Executor executor(1);
+  executor.groupRows = 2 * model::ExecutionLimits::prefillTokenBudget;
+  executor.lanes = 1;
+  executor.streamedExperts = true;
+  host.bookStates(executor);
+  Events events;
+  engine::Engine engine(host.connect({}), cache, executor, events);
+  guardReleases(storage, engine);
+  const uint32_t checkpoint = executor.groupRows;
+  const uint32_t replay = 2 * checkpoint - 416;
+  const std::vector<uint32_t> prompt(replay + 9, 17);
+  executor.submitObserver = [&] { host.setPressure(MemoryPressure::Warning); };
+  engine.submit(request(1, prompt));
+  runUntilIdle(engine);
+  require(engine.snapshot().captureCuts == 0 && executor.prefillChunks.at(1) == 2,
+          "host pressure split the replay tail");
+  require(capturedStates(executor, 1) ==
+              std::vector<std::pair<uint32_t, uint64_t>>{{checkpoint, checkpoint}, {replay, prompt.size()}},
+          "the two groups did not capture their expected states");
+  require(cache.lookup(std::vector<uint32_t>(prompt.begin(), prompt.begin() + checkpoint + 1), {})
+                  .resumeBoundary() == checkpoint,
+          "the replay capture took the previous recovery checkpoint");
+  engine.submit(request(2, prompt));
+  runUntilIdle(engine);
+  require(events.starts.back() == replay && events.completedCount == 2 && events.failedCount == 0,
+          "the grouped replay state could not restore the next request");
+}
+
 // A prefill command captures each state boundary it reaches on the way: checkpoints, replay points and a branch's
 // junction.
 void testBoundaryStatesAreCapturedInsideCommands() {
@@ -6491,6 +6524,8 @@ std::span<const test::TestCase> memoryTests() {
       {"testKvGrowthReclaimsIdleStateBeforeCache", testKvGrowthReclaimsIdleStateBeforeCache},
       {"testKvGrowthKeepsTheRingAWaitingLaneStartsFrom", testKvGrowthKeepsTheRingAWaitingLaneStartsFrom},
       {"testKvGrowthDenialKeepsEveryLaneReplayState", testKvGrowthDenialKeepsEveryLaneReplayState},
+      {"testShortReplayTailStaysInStreamedGroupUnderHostPressure",
+       testShortReplayTailStaysInStreamedGroupUnderHostPressure},
       {"testBoundaryStatesAreCapturedInsideCommands", testBoundaryStatesAreCapturedInsideCommands},
       {"testRefusedBuffersEndTheCommandAtTheirBoundary", testRefusedBuffersEndTheCommandAtTheirBoundary},
       {"testRefusedKvPastABoundaryEndsTheCommandThere", testRefusedKvPastABoundaryEndsTheCommandThere},

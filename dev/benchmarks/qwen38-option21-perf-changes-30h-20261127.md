@@ -261,6 +261,22 @@ Command:
    - Live HTTP benchmark (`thermal=nominal`): `cold-4096` **`575.2 tok/s`** (`6.84 s`), `cold-8192` **`519.4 tok/s`** (`14.99 s`), `139–141 ms/cycle` (`17.7–18.0 tok/s` at `2.5 tok/cycle`).
    - Live Pi sessions (`153819.log` + `160733.log`, `thermal=fair`, `0` errors): **`468.9–471.4 tok/s`** on `46K–56K` cold prompts (**`+52%`** vs `306–310 tok/s` prior), **`430.4–431.9 tok/s`** 5-min `[PERF]` PP, **`198.3–198.8 ms/cycle`** median decode latency (**`-10.4%`** vs `221 ms/cycle` prior), `15.5–16.0 tok/s` `[PERF]` TPS (peak `21.8 tok/s`).
 
+### Cold HTTP requests during a Pi session
+
+The November 29 replay used the same Option 21 serving profile as the idle reference (`69bda626`, 4,896 MiB expert budget, 98,289-token server context, one active request). Each prompt had zero reported cache hits and generated 256 tokens. Both runs reported 32 deduplicated tokens on each larger prompt. PP below uses the full input token count divided by the server's own prefill time. Decode TPS comes from the server completion record.
+
+| Input tokens | Loaded request | Client TTFT, loaded (s) | Other requests' decode + prefill before first token (s) | Own prefill, idle → loaded (s) | PP, idle → loaded (tok/s) | Decode, idle → loaded (tok/s) | Accepted tok/cycle, idle → loaded |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 544 | 27 | 60.64 | 55.52 + 0.00 | 4.29 → 5.01 | 126.8 → 108.6 | 18.0 → 14.2 | 2.5 → 2.6 |
+| 3,935 | 29 | 22.79 | 6.90 + 4.77 | 6.84 → 10.92 | 575.2 → 360.2 | 17.8 → 14.3 | 2.5 → 2.6 |
+| 7,785 | 31 | 36.50 | 10.26 + 3.90 | 14.99 → 21.91 | 519.4 → 355.3 | 17.7 → 14.5 | 2.5 → 2.4 |
+
+The idle requests recorded zero time waiting on other decode or prefill. In the loaded run, the preceding Pi turns carried 74,696–76,513 input tokens. Even after excluding their work, own-prefill throughput fell 14–37% and decode fell 18–21%. Accepted tokens per cycle stayed close to the idle value. The rounded server rates imply roughly 166–183 ms per decode cycle under load versus 139–141 ms idle.
+
+The loaded server sampled `thermal=fair` and `memory=warning` at 16:22:58 and reclaimed 828 MiB of host cache as request 31 started. It recorded zero claim-wait time for all three requests. One observation per size, with thermal and cache conditions changing together, leaves their individual effects unresolved. The request records also lack the executed prefill group size.
+
+Local evidence in `~/.local/state/llama-server/` comes from `qwen3.8-flash-next-q2-0-dflash2-bf16-splash-20261129-153325.log` (idle requests 1–3) and `qwen3.8-flash-next-q2-0-dflash2-bf16-splash-20261129-160733.log` (loaded requests 27, 29 and 31). The HTTP harness recorded client TTFT in `task-2384.log`.
+
 ### Tested & Reverted (2026-11-29)
 - **Layer-0 decode expert read-ahead** (predicting Layer 0 from raw pre-PLE/GDN embeddings): flat (`98.94` / `100.04 ms` vs `99.33 ms` baseline, only `+0.3` experts/cycle prefetched).
 - **Decode `massShare: 0.74 -> 0.88` & `kDecodeAheadReaders: 12 -> 14`**: `0.88` saved `0.2 ms` at `+17.1 MiB/cycle` extra SSD reads; `14` readers regressed to `100.10 ms`.

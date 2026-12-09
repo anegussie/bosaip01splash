@@ -1,0 +1,430 @@
+[
+ {
+  "arm": "stock-1",
+  "cases": [
+   {
+    "case": "cold-4k-a",
+    "salt": "r2-a",
+    "prompt_tokens": 3935,
+    "output_tokens": 256,
+    "ttft_s": 14.203387792000001,
+    "decode_s": 3.2784080829999986,
+    "tps": 78.08667911950121,
+    "tok_per_cycle": null,
+    "gpu_ms": 16146.203880000001,
+    "wall_ms": 16175.007587999999,
+    "expert": {
+     "loads": 4272,
+     "routed": 103003,
+     "read": 42121,
+     "prefetched": 12950,
+     "read_ahead": 16955,
+     "read_bytes": 66028781568,
+     "ahead_read_bytes": 24348360704,
+     "ahead_used_bytes": 18590744576,
+     "work_ms": 7541.271964,
+     "resume_ms": 623.146688
+    },
+    "stage": {
+     "calls": 4256.0,
+     "overlapped": 0.0,
+     "waited": 0.0,
+     "spins": 773201.0,
+     "route_ms": 32.663155,
+     "stage_ms": 7479.01,
+     "join_ms": 333.6687,
+     "demand_ms": 7119.693
+    }
+   },
+   {
+    "case": "cold-4k-b",
+    "salt": "r2-b",
+    "prompt_tokens": 3935,
+    "output_tokens": 256,
+    "ttft_s": null,
+    "decode_s": null,
+    "tps": null,
+    "tok_per_cycle": 3.4,
+    "gpu_ms": 16977.27804,
+    "wall_ms": 17015.266250000004,
+    "expert": {
+     "loads": 5568,
+     "routed": 112397,
+     "read": 38228,
+     "prefetched": 12253,
+     "read_ahead": 16267,
+     "read_bytes": 60466102272,
+     "ahead_read_bytes": 23323639808,
+     "ahead_used_bytes": 17566875648,
+     "work_ms": 7059.164874,
+     "resume_ms": 834.25337
+    },
+    "stage": {
+     "calls": 5568.0,
+     "overlapped": 0.0,
+     "waited": 0.0,
+     "spins": 490552.0,
+     "route_ms": 36.4257,
+     "stage_ms": 7000.909999999999,
+     "join_ms": 260.774,
+     "demand_ms": 6709.839999999999
+    }
+   },
+   {
+    "case": "cold-40k",
+    "salt": "r2-40k",
+    "prompt_tokens": 40960,
+    "output_tokens": 256,
+    "ttft_s": 127.96763412500002,
+    "decode_s": 8.024091583,
+    "tps": 31.903922998880855,
+    "tok_per_cycle": 3.0,
+    "gpu_ms": 17458.24091,
+    "wall_ms": 17519.46421,
+    "expert": {
+     "loads": 4656,
+     "routed": 109055,
+     "read": 42142,
+     "prefetched": 12385,
+     "read_ahead": 15965,
+     "read_bytes": 65448411136,
+     "ahead_read_bytes": 22953508864,
+     "ahead_used_bytes": 17806360576,
+     "work_ms": 8762.09968,
+     "resume_ms": 929.7373030000001
+    },
+    "stage": {
+     "calls": 4672.0,
+     "overlapped": 0.0,
+     "waited": 0.0,
+     "spins": 757335.0,
+     "route_ms": 44.513099999999994,
+     "stage_ms": 8698.900000000001,
+     "join_ms": 1019.7280000000001,
+     "demand_ms": 7635.500000000002
+    }
+   }
+  ]
+ },
+ {
+  "arm": "candidate-1",
+  "cases": [
+   {
+    "case": "cold-4k-a",
+    "salt": "r2-a",
+    "prompt_tokens": 3935,
+    "output_tokens": 256,
+    "ttft_s": 13.582828792000015,
+    "decode_s": 4.115975708000008,
+    "tps": 62.19667416948699,
+    "tok_per_cycle": null,
+    "gpu_ms": 16282.502875,
+    "wall_ms": 16312.394371999999,
+    "expert": {
+     "loads": 4560,
+     "routed": 101963,
+     "read": 39086,
+     "prefetched": 11933,
+     "read_ahead": 15543,
+     "read_bytes": 61112664064,
+     "ahead_read_bytes": 22340468736,
+     "ahead_used_bytes": 17155194880,
+     "work_ms": 7033.930505,
+     "resume_ms": 758.18886
+    },
+    "stage": {
+     "calls": 4576.0,
+     "overlapped": 2230.0,
+     "waited": 0.0,
+     "spins": 17018.0,
+     "route_ms": 28.482356,
+     "stage_ms": 7060.905,
+     "join_ms": 5.14018,
+     "demand_ms": 7033.633
+    }
+   },
+   {
+    "case": "cold-4k-b",
+    "salt": "r2-b",
+    "prompt_tokens": 3935,
+    "output_tokens": 256,
+    "ttft_s": 14.460898375000028,
+    "decode_s": 2.360135707999973,
+    "tps": 108.4683389740074,
+    "tok_per_cycle": 3.1,
+    "gpu_ms": 15465.783629999998,
+    "wall_ms": 15498.82218,
+    "expert": {
+     "loads": 4368,
+     "routed": 99509,
+     "read": 40888,
+     "prefetched": 12109,
+     "read_ahead": 15622,
+     "read_bytes": 63553945600,
+     "ahead_read_bytes": 22432153600,
+     "ahead_used_bytes": 17381031936,
+     "work_ms": 7431.088922,
+     "resume_ms": 680.4151730000001
+    },
+    "stage": {
+     "calls": 4352.0,
+     "overlapped": 2053.0,
+     "waited": 0.0,
+     "spins": 20858.0,
+     "route_ms": 38.045100000000005,
+     "stage_ms": 7367.0,
+     "join_ms": 15.403120000000001,
+     "demand_ms": 7320.87
+    }
+   },
+   {
+    "case": "cold-40k",
+    "salt": "r2-40k",
+    "prompt_tokens": 40960,
+    "output_tokens": 256,
+    "ttft_s": 10.517463666999987,
+    "decode_s": 7.02934108300002,
+    "tps": 36.4187762376645,
+    "tok_per_cycle": 3.0,
+    "gpu_ms": 16310.197370000002,
+    "wall_ms": 16343.639759999998,
+    "expert": {
+     "loads": 4800,
+     "routed": 102058,
+     "read": 40497,
+     "prefetched": 12883,
+     "read_ahead": 16870,
+     "read_bytes": 63669862400,
+     "ahead_read_bytes": 24209309696,
+     "ahead_used_bytes": 18487312384,
+     "work_ms": 7210.968040000002,
+     "resume_ms": 772.4692359999999
+    },
+    "stage": {
+     "calls": 4800.0,
+     "overlapped": 1952.0,
+     "waited": 0.0,
+     "spins": 17940.0,
+     "route_ms": 49.3125,
+     "stage_ms": 7141.5,
+     "join_ms": 18.920799999999996,
+     "demand_ms": 7093.000000000002
+    }
+   }
+  ]
+ },
+ {
+  "arm": "stock-2",
+  "cases": [
+   {
+    "case": "cold-4k-a",
+    "salt": "r2-a",
+    "prompt_tokens": 3935,
+    "output_tokens": 256,
+    "ttft_s": 13.616661333000025,
+    "decode_s": 3.304951874999972,
+    "tps": 77.45952427824753,
+    "tok_per_cycle": null,
+    "gpu_ms": 15588.39167,
+    "wall_ms": 15618.40842,
+    "expert": {
+     "loads": 4368,
+     "routed": 101963,
+     "read": 41082,
+     "prefetched": 12639,
+     "read_ahead": 16671,
+     "read_bytes": 64570900480,
+     "ahead_read_bytes": 23925260288,
+     "ahead_used_bytes": 18139627520,
+     "work_ms": 7411.062343,
+     "resume_ms": 607.727438
+    },
+    "stage": {
+     "calls": 4352.0,
+     "overlapped": 0.0,
+     "waited": 0.0,
+     "spins": 616256.0,
+     "route_ms": 33.810031,
+     "stage_ms": 7347.016,
+     "join_ms": 329.53999999999996,
+     "demand_ms": 6991.157999999999
+    }
+   },
+   {
+    "case": "cold-4k-b",
+    "salt": "r2-b",
+    "prompt_tokens": 3935,
+    "output_tokens": 256,
+    "ttft_s": null,
+    "decode_s": null,
+    "tps": null,
+    "tok_per_cycle": 3.3,
+    "gpu_ms": 17114.50237,
+    "wall_ms": 17153.301959999997,
+    "expert": {
+     "loads": 5568,
+     "routed": 111721,
+     "read": 38215,
+     "prefetched": 12016,
+     "read_ahead": 16071,
+     "read_bytes": 60507996160,
+     "ahead_read_bytes": 23062036480,
+     "ahead_used_bytes": 17243258880,
+     "work_ms": 7066.398562,
+     "resume_ms": 851.509221
+    },
+    "stage": {
+     "calls": 5568.0,
+     "overlapped": 0.0,
+     "waited": 0.0,
+     "spins": 641095.0,
+     "route_ms": 37.385600000000004,
+     "stage_ms": 6986.7,
+     "join_ms": 276.25700000000006,
+     "demand_ms": 6679.900000000001
+    }
+   },
+   {
+    "case": "cold-40k",
+    "salt": "r2-40k",
+    "prompt_tokens": 40960,
+    "output_tokens": 256,
+    "ttft_s": 10.733278541000004,
+    "decode_s": 7.16671762499999,
+    "tps": 35.72067624193584,
+    "tok_per_cycle": 2.9,
+    "gpu_ms": 16702.42654,
+    "wall_ms": 16747.681990000005,
+    "expert": {
+     "loads": 4848,
+     "routed": 106504,
+     "read": 40527,
+     "prefetched": 12087,
+     "read_ahead": 15801,
+     "read_bytes": 63327289344,
+     "ahead_read_bytes": 22676144128,
+     "ahead_used_bytes": 17340252160,
+     "work_ms": 7549.2302,
+     "resume_ms": 779.821917
+    },
+    "stage": {
+     "calls": 4864.0,
+     "overlapped": 0.0,
+     "waited": 0.0,
+     "spins": 554359.0,
+     "route_ms": 39.1352,
+     "stage_ms": 7520.6,
+     "join_ms": 331.34799999999996,
+     "demand_ms": 7158.199999999999
+    }
+   }
+  ]
+ },
+ {
+  "arm": "candidate-2",
+  "cases": [
+   {
+    "case": "cold-4k-a",
+    "salt": "r2-a",
+    "prompt_tokens": 3935,
+    "output_tokens": 256,
+    "ttft_s": 14.717022541999995,
+    "decode_s": 3.1138741660000164,
+    "tps": 82.21269914989836,
+    "tok_per_cycle": null,
+    "gpu_ms": 16477.1269984,
+    "wall_ms": 16503.70629,
+    "expert": {
+     "loads": 3840,
+     "routed": 113348,
+     "read": 47306,
+     "prefetched": 13148,
+     "read_ahead": 16933,
+     "read_bytes": 73115533312,
+     "ahead_read_bytes": 24320327680,
+     "ahead_used_bytes": 18884984832,
+     "work_ms": 8379.770292000001,
+     "resume_ms": 576.1464520000001
+    },
+    "stage": {
+     "calls": 3840.0,
+     "overlapped": 1963.0,
+     "waited": 0.0,
+     "spins": 2674.0,
+     "route_ms": 33.92675800000001,
+     "stage_ms": 8329.283,
+     "join_ms": 1.730786,
+     "demand_ms": 8304.954
+    }
+   },
+   {
+    "case": "cold-4k-b",
+    "salt": "r2-b",
+    "prompt_tokens": 3935,
+    "output_tokens": 256,
+    "ttft_s": null,
+    "decode_s": null,
+    "tps": null,
+    "tok_per_cycle": 3.5,
+    "gpu_ms": 16921.53409,
+    "wall_ms": 16961.032380000004,
+    "expert": {
+     "loads": 5616,
+     "routed": 109458,
+     "read": 36721,
+     "prefetched": 11262,
+     "read_ahead": 15139,
+     "read_bytes": 58108674048,
+     "ahead_read_bytes": 21712044032,
+     "ahead_used_bytes": 16151642112,
+     "work_ms": 6722.295701999999,
+     "resume_ms": 918.9023490000001
+    },
+    "stage": {
+     "calls": 5600.0,
+     "overlapped": 1487.0,
+     "waited": 0.0,
+     "spins": 23873.0,
+     "route_ms": 35.152499999999996,
+     "stage_ms": 6652.4400000000005,
+     "join_ms": 15.022229999999999,
+     "demand_ms": 6608.27
+    }
+   },
+   {
+    "case": "cold-40k",
+    "salt": "r2-40k",
+    "prompt_tokens": 40960,
+    "output_tokens": 256,
+    "ttft_s": 10.481577750000042,
+    "decode_s": 7.666993624999975,
+    "tps": 33.389880378308106,
+    "tok_per_cycle": 3.0,
+    "gpu_ms": 16950.753489999996,
+    "wall_ms": 16996.757619999997,
+    "expert": {
+     "loads": 4800,
+     "routed": 106241,
+     "read": 41763,
+     "prefetched": 12720,
+     "read_ahead": 16626,
+     "read_bytes": 65365180416,
+     "ahead_read_bytes": 23865262080,
+     "ahead_used_bytes": 18260246528,
+     "work_ms": 7662.4073899999985,
+     "resume_ms": 929.2724579999997
+    },
+    "stage": {
+     "calls": 4800.0,
+     "overlapped": 1931.0,
+     "waited": 2.0,
+     "spins": 8333.0,
+     "route_ms": 47.264700000000005,
+     "stage_ms": 7579.5999999999985,
+     "join_ms": 44.1058,
+     "demand_ms": 7494.5999999999985
+    }
+   }
+  ]
+ }
+]

@@ -18,9 +18,11 @@
 #include <array>
 #include <atomic>
 #include <bit>
+#include <charconv>
 #include <chrono>
 #include <cmath>
 #include <condition_variable>
+#include <cstdlib>
 #include <cstring>
 #include <deque>
 #include <filesystem>
@@ -698,6 +700,8 @@ struct HostSteps {
         std::optional<uint32_t> release;
         // The last buffer of an earlier step's beside dispatches, if any.
         __weak id<MTLCommandBuffer> besideBefore = nil;
+        __weak id<MTLCommandBuffer> beside = nil;
+        __weak id<MTLCommandBuffer> awake = nil;
     };
     __strong id<MTLSharedEvent> readyEvent = nil;
     // The last buffer of beside dispatches handed on (the encoder's alone).
@@ -757,7 +761,7 @@ struct HostSteps {
     }
     // Hands each step that ran its round trip, once every buffer of the
     // command completed.
-    void report() {
+    void report(std::span<const id<MTLCommandBuffer>> leading, id<MTLCommandBuffer> final) {
         std::lock_guard lock(mutex);
         if (reported) return;
         reported = true;
@@ -769,6 +773,44 @@ struct HostSteps {
             timing.workSeconds = step.done - step.pickup;
             timing.resumeSeconds = std::max(0.0, after.GPUStartTime - step.done);
             step.timed(timing);
+        }
+        trace(leading, final);
+    }
+
+    // Opt-in diagnostics for commands with many host steps. Keep raw intervals
+    // so the reader can account for beside work and spin without double counting.
+    void trace(std::span<const id<MTLCommandBuffer>> leading, id<MTLCommandBuffer> final) const noexcept {
+        static const size_t minimum = [] {
+            const char *value = std::getenv("SPLASH_METAL_HOST_TRACE_MIN_STEPS");
+            if (!value) return size_t{0};
+            const std::string_view text(value);
+            size_t count = 0;
+            const auto end = text.data() + text.size();
+            const auto result = std::from_chars(text.data(), end, count);
+            return result.ec == std::errc{} && result.ptr == end ? count : size_t{0};
+        }();
+        if (!minimum || steps.size() < minimum) return;
+        try {
+            const double origin = leading.front().GPUStartTime;
+            std::ostringstream line;
+            line << std::fixed << std::setprecision(6) << "Metal host trace " << sequence << " buffers";
+            const auto offset = [origin](double time) { return time > 0.0 ? 1000.0 * (time - origin) : 0.0; };
+            const auto append = [&](id<MTLCommandBuffer> buffer) {
+                line << ',' << offset(buffer.GPUStartTime) << ',' << offset(buffer.GPUEndTime);
+            };
+            for (id<MTLCommandBuffer> buffer : leading) append(buffer);
+            append(final);
+            line << " steps";
+            for (const Step &step : steps) {
+                line << ';' << offset(step.pickup) << ',' << offset(step.done);
+                append(step.before);
+                append(step.beside);
+                append(step.awake);
+                append(step.after);
+            }
+            writeStderrLine(line.str());
+        } catch (...) {
+            // Diagnostics must not affect serving.
         }
     }
     // A failed command's account of the steps that ran: how many, the longest
@@ -1013,7 +1055,7 @@ struct CommandTicket::State {
         }
         if (hostSteps && error.empty()) {
             try {
-                hostSteps->report();
+                hostSteps->report(leadingCommands, command);
             } catch (...) {
                 backend->markUnhealthy("Metal host step timing callback threw an exception");
             }
@@ -1779,7 +1821,8 @@ struct MetalBackend::Impl {
         made.next = [queue commandBuffer];
         if (!made.next) failEncoding("unable to create Metal command buffer");
         steps->steps.push_back(
-            {ready, step.work, step.timed, step.then, command, made.next, 0.0, 0.0, released, steps->lastBeside});
+            {ready, step.work, step.timed, step.then, command, made.next, 0.0, 0.0, released,
+             steps->lastBeside, made.beside, made.awake});
         if (made.beside) steps->lastBeside = made.beside;
         // `leading` holds the buffers handed on, nothing failing in between.
         leading.push_back(command);

@@ -1135,7 +1135,7 @@ void testARelaunchKeepsTheLanesNote(const char *metallibPath) {
     return std::pair(resources->aneFfnOutcome().context, resources->memoryPlan().breakdown());
   };
   // A budget whose memory, not the window, bounds the context.
-  config.maximumMemoryBytes = start().second.minimumRequiredBytes + 64 * kMiB;
+  config.maximumMemoryBytes = start().second.minimumRequiredBytes + 512 * kMiB;
   const auto [served, first] = start();
   require(first.defaultLanesContextTokens > served,
           "eight lanes that leave less context than four did not carry four's");
@@ -1417,7 +1417,7 @@ void testAutomaticTierYieldsToTheContext(const char *metallibPath) {
   // A budget whose KV the staging shortens: the plan's least, the staging
   // and a little KV.
   config.maximumMemoryBytes =
-      minimumRequired + config.model.stateLayout.cachedBytes() + 64 * kMiB;
+      minimumRequired + config.model.stateLayout.cachedBytes() + 512 * kMiB;
   static_cast<void>(start(0, without, tier));
   require(!tier && without, "a start without the SSD cache had one, or no context");
   config.cacheDisk = {.automatic = true};
@@ -1473,7 +1473,7 @@ void testAutomaticContextIgnoresTheVolume(const char *metallibPath) {
   // A budget whose KV the staging shortens: the plan's least, the staging
   // and a little KV.
   config.maximumMemoryBytes =
-      start().minimumRequired + config.model.stateLayout.cachedBytes() + 64 * kMiB;
+      start().minimumRequired + config.model.stateLayout.cachedBytes() + 512 * kMiB;
   const Started off = start();
   config.cacheDisk = {.automatic = true};
   config.diskVolume = reading(localVolume(500 * kGiB));
@@ -1699,7 +1699,7 @@ void testAnExplicitRelaunchServesItsFirstContext(const char *metallibPath) {
   // and a little KV. Without the SSD cache it holds the context a first
   // engine started with --max-context serves.
   config.resources.maximumMemoryBytes =
-      plan(0).second + config.resources.model.stateLayout.cachedBytes() + 64 * kMiB;
+      plan(0).second + config.resources.model.stateLayout.cachedBytes() + 512 * kMiB;
   const uint32_t first = plan(0).first;
   config.resources.cacheDisk = {.automatic = true};
   config.resources.relaunchContext = first;

@@ -1,6 +1,6 @@
 # Option 21 best-run reproduction, November 29, 2026
 
-Engine build `src-e26a159d1147d955db0319beabb94aff9787d4971727caeb058f9ed63a004433` was built from the local working tree. The binary checksums and selected telemetry are in the [benchmark evidence](qwen38-option21-best-run-20261129-raw/results.json).
+Both benchmark revisions are on `option20-best-pp-20261106`. The historical profiler peaks of **646.6 PP** and **22.16 TPS** were recorded at `0994ad0e`. The HTTP and profiler reproductions below used engine build `src-e26a159d1147d955db0319beabb94aff9787d4971727caeb058f9ed63a004433`, built from `7a69a55c` plus local edits. Its last committed runtime change was `69bda626`. [Historical profiler evidence](qwen38-option21-perf-changes-30h-20261127.md) · [Binary checksums and telemetry](qwen38-option21-best-run-20261129-raw/results.json) · [Full revision IDs](qwen38-option21-retest-20261130.md#reproduction)
 
 ## Cold HTTP and cached replay
 

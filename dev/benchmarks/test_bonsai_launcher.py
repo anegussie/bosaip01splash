@@ -84,6 +84,10 @@ print('Ready test server',flush=True)
                 }
             )
         )
+        self.option16_draft = self.root / "Qwen3.8-27B-DFlash2"
+        self.option16_draft.mkdir()
+        (self.option16_draft / "config.json").write_text("{}")
+        (self.option16_draft / "model.safetensors").write_bytes(b"test")
         self.env = {
             **os.environ,
             "PATH": str(tools) + ":" + os.environ["PATH"],
@@ -93,6 +97,7 @@ print('Ready test server',flush=True)
             "OPENCODE_CONFIG_PATH": str(self.config),
             "PI_MODELS_PATH": str(self.root / "pi-models.json"),
             "PI_SETTINGS_PATH": str(self.root / "pi-settings.json"),
+            "SPLASH_BONSAI25_DFLASH2_MODEL": str(self.option16_draft),
             "SPLASH_BONSAI_STARTUP_RETRY_DELAY": "1",
         }
         for name in list(self.env):
@@ -102,6 +107,8 @@ print('Ready test server',flush=True)
                         "SPLASH_BONSAI_",
                         "SPLASH_QWEN36_",
                         "SPLASH_FLASH_NEXT_",
+                        "SPLASH_BONSAI25_PTQ1_",
+                        "SPLASH_BONSAI25_PQ2_",
                         "INKLING25_",
                     )
                 )
@@ -147,40 +154,269 @@ print('Ready test server',flush=True)
         )
         self.assertEqual(config["compaction"]["buffer"], 4096)
 
-    def test_option16_uses_local_weights_and_separate_alias_cache_and_log(self):
-        model = self.root / "Heretic model.gguf"
+    def test_option16_uses_local_ptq1_weights_and_separate_alias_cache_and_log(self):
+        model = self.root / "Bonsai 2.5 PTQ1 model.gguf"
         model.write_bytes(b"GGUF")
-        cache = self.root / "heretic-cache"
+        cache = self.root / "bonsai25-pq2-cache"
+        config = json.loads(self.config.read_text())
+        config["agent"]["analysis_worker"] = {
+            "mode": "subagent",
+            "model": "local-llama/old",
+            "reasoningEffort": "low",
+        }
+        self.config.write_text(json.dumps(config))
         r = self.run_launcher(
-            "16", SPLASH_HERETIC_MODEL=str(model), SPLASH_HERETIC_CACHE_DIR=str(cache)
+            "16",
+            SPLASH_BONSAI25_PTQ1_MODEL=str(model),
+            SPLASH_BONSAI25_PTQ1_CACHE_DIR=str(cache),
         )
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         args = json.loads((self.root / "argv.json").read_text())
-        self.assertEqual(args[args.index("--model") + 1], str(model))
+        self.assertEqual(
+            args[args.index("--model") + 1],
+            "prism-ml/Ternary-Bonsai-2.5-27B-GGUF",
+        )
+        self.assertEqual(args[args.index("--model-dir") + 1], str(model))
+        self.assertEqual(args[args.index("--draft-model") + 1], str(self.option16_draft))
+        self.assertEqual(args[args.index("--max-memory") + 1], "11G")
+        self.assertEqual(args[args.index("--max-context") + 1], "57329")
+        self.assertEqual(args[args.index("--default-reasoning-effort") + 1], "low")
         self.assertEqual(args[args.index("--cache-dir") + 1], str(cache))
         self.assertEqual(
-            args[args.index("--served-model-name") + 1], "bonsai-heretic-27b-splash"
+            args[args.index("--served-model-name") + 1], "bonsai-2.5-27b-pq2-splash"
         )
         config = json.loads(self.config.read_text())
-        self.assertEqual(config["model"], "local-llama/bonsai-heretic-27b-splash")
-        self.assertIn(
-            "Uncensored Heretic",
-            config["provider"]["local-llama"]["models"]["bonsai-heretic-27b-splash"][
-                "name"
-            ],
+        self.assertEqual(config["model"], "local-llama/bonsai-2.5-27b-pq2-splash")
+        profile = config["provider"]["local-llama"]["models"]["bonsai-2.5-27b-pq2-splash"]
+        self.assertEqual(
+            profile["limit"],
+            {"context": 57329, "input": 55281, "output": 2048},
         )
+        self.assertTrue(profile["reasoning"])
+        self.assertEqual(profile["options"]["reasoning_effort"], "low")
+        self.assertEqual(
+            profile["variants"]["bounded-compaction"],
+            {
+                "max_tokens": 2048,
+                "reasoning_effort": "none",
+                "chat_template_kwargs": {"enable_thinking": False},
+            },
+        )
+        self.assertEqual(config["agent"]["general"]["reasoningEffort"], "low")
+        self.assertEqual(config["agent"]["general_worker"]["reasoningEffort"], "none")
+        self.assertEqual(config["agent"]["analysis_worker"]["model"], config["model"])
+        self.assertEqual(config["agent"]["analysis_worker"]["reasoningEffort"], "low")
+        self.assertIn("Bonsai 2.5 27B PTQ1_0", profile["name"])
+        self.assertIn("DFlash2", profile["name"])
         self.assertTrue(
-            (self.root / "logs/bonsai-heretic-27b-splash-latest.log").is_symlink()
+            (self.root / "logs/bonsai-2.5-27b-pq2-splash-latest.log").is_symlink()
+        )
+
+    def test_option16_refuses_a_missing_dflash2_checkpoint_before_start(self):
+        model = self.root / "Bonsai 2.5 PTQ1 model.gguf"
+        model.write_bytes(b"GGUF")
+        missing_draft = self.root / "missing-draft"
+        result = self.run_launcher(
+            "16",
+            SPLASH_BONSAI25_PTQ1_MODEL=str(model),
+            SPLASH_BONSAI25_DFLASH2_MODEL=str(missing_draft),
+        )
+        self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("requires the local DFlash2 checkpoint", result.stderr)
+        self.assertFalse((self.root / "attempts").exists())
+
+    def test_option16_adds_pi_catalog_entry_when_missing(self):
+        model = self.root / "Bonsai 2.5 PTQ1 model.gguf"
+        model.write_bytes(b"GGUF")
+        pi_models = pathlib.Path(self.env["PI_MODELS_PATH"])
+        pi_settings = pathlib.Path(self.env["PI_SETTINGS_PATH"])
+        pi_models.write_text(
+            json.dumps(
+                {
+                    "providers": {
+                        "splash-local": {"models": []},
+                        "other-local": {
+                            "baseUrl": "http://127.0.0.1:8080/v1",
+                            "models": [{"id": "keep-me"}],
+                        },
+                    }
+                }
+            )
+        )
+        pi_settings.write_text(json.dumps({"compaction": {"keepRecentTokens": 20000}}))
+        result = self.run_launcher("16", SPLASH_BONSAI25_PTQ1_MODEL=str(model))
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+        args = json.loads((self.root / "argv.json").read_text())
+        self.assertEqual(args[args.index("--max-context") + 1], "57329")
+        providers = json.loads(pi_models.read_text())["providers"]
+        pi_provider = providers["splash-local"]
+        self.assertEqual(pi_provider["baseUrl"], "http://127.0.0.1:1235/v1")
+        self.assertEqual(pi_provider["api"], "openai-completions")
+        self.assertEqual(pi_provider["apiKey"], "none")
+        (pi_model,) = pi_provider["models"]
+        self.assertEqual(pi_model["id"], "bonsai-2.5-27b-pq2-splash")
+        self.assertEqual(
+            (pi_model["contextWindow"], pi_model["maxTokens"]), (85993, 2048)
+        )
+        self.assertIn("Pi 85993 estimate, server 57329", pi_model["name"])
+        self.assertEqual(
+            pi_model["compat"], {"maxTokensField": "max_tokens"}
+        )
+        self.assertTrue(pi_model["reasoning"])
+        self.assertEqual(pi_model["thinkingLevelMap"]["off"], "none")
+        self.assertEqual(
+            providers["other-local"]["models"], [{"id": "keep-me"}]
+        )
+        settings = json.loads(pi_settings.read_text())
+        overrides = settings["compaction"]["modelOverrides"]
+        self.assertEqual(
+            overrides["splash-local/bonsai-2.5-27b-pq2-splash"],
+            {"reserveTokens": 42996, "keepRecentTokens": 20000},
+        )
+        self.assertEqual(
+            settings["modelThinkingLevels"]["splash-local/bonsai-2.5-27b-pq2-splash"],
+            "low",
+        )
+
+    def test_option16_menu_uses_the_bonsai25_ptq1_default_path(self):
+        result = subprocess.run(
+            ["bash", LAUNCHER, "--list"],
+            env=self.env,
+            capture_output=True,
+            text=True,
+            timeout=15,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn(
+            "16) Ternary Bonsai 2.5 27B PTQ1_0",
+            result.stdout,
+        )
+        self.assertIn("57329 server / auto OpenCode context | 11G Metal cap", result.stdout)
+        self.assertIn("reduces default context and memory cap", result.stdout)
+        self.assertIn(
+            str(
+                pathlib.Path.home()
+                / ".cache/huggingface/hub/Ternary-Bonsai-2.5-27B-PTQ1_0-mtp.gguf"
+            ),
+            result.stdout,
         )
 
     def test_option16_missing_model_fails_before_config_mutation(self):
         before = self.config.read_bytes()
         r = self.run_launcher(
-            "16", SPLASH_HERETIC_MODEL=str(self.root / "missing.gguf")
+            "16", SPLASH_BONSAI25_PQ2_MODEL=str(self.root / "missing.gguf")
         )
         self.assertNotEqual(r.returncode, 0)
         self.assertEqual(self.config.read_bytes(), before)
         self.assertFalse((self.root / "attempts").exists())
+
+    def test_option16_default_context_falls_back_after_memory_admission_failure(self):
+        model = self.root / "Bonsai 2.5 PQ2 model.gguf"
+        model.write_bytes(b"GGUF")
+        result = self.run_launcher(
+            "16",
+            SPLASH_BONSAI25_PQ2_MODEL=str(model),
+            MOCK_MEMORY_FAILURES="1",
+            SPLASH_BONSAI_STARTUP_RETRY_DELAY="1",
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual((self.root / "attempts").read_text(), "2")
+        args = json.loads((self.root / "argv.json").read_text())
+        self.assertEqual(args[args.index("--max-context") + 1], "28664")
+        config = json.loads(self.config.read_text())
+        model_config = config["provider"]["local-llama"]["models"][
+            "bonsai-2.5-27b-pq2-splash"
+        ]
+        self.assertEqual(
+            model_config["limit"],
+            {"context": 28664, "input": 26616, "output": 2048},
+        )
+        self.assertIn("reducing the default server context to 28664", result.stdout)
+
+    def test_option16_context_fallback_respects_an_explicit_input_budget(self):
+        model = self.root / "Bonsai 2.5 PTQ1 model.gguf"
+        model.write_bytes(b"GGUF")
+        result = self.run_launcher(
+            "16",
+            SPLASH_BONSAI25_PTQ1_MODEL=str(model),
+            SPLASH_BONSAI_OPENCODE_CONTEXT="55281",
+            MOCK_MEMORY_FAILURES="1",
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual((self.root / "attempts").read_text(), "2")
+        args = json.loads((self.root / "argv.json").read_text())
+        self.assertEqual(args[args.index("--max-context") + 1], "57329")
+        self.assertNotIn("reducing the default server context", result.stdout)
+
+    def test_option16_explicit_context_is_not_reduced_after_memory_failure(self):
+        model = self.root / "Bonsai 2.5 PQ2 model.gguf"
+        model.write_bytes(b"GGUF")
+        result = self.run_launcher(
+            "16",
+            SPLASH_BONSAI25_PQ2_MODEL=str(model),
+            SPLASH_BONSAI_MAX_CONTEXT="57329",
+            SPLASH_BONSAI_PREFILL_CHUNK_TOKENS="512",
+            MOCK_MODE="memory",
+            SPLASH_BONSAI_STARTUP_RETRY_DELAY="1",
+        )
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertEqual((self.root / "attempts").read_text(), "3")
+        args = json.loads((self.root / "argv.json").read_text())
+        self.assertEqual(args[args.index("--max-context") + 1], "57329")
+        self.assertEqual(args[args.index("--prefill-chunk-tokens") + 1], "512")
+        self.assertNotIn("reducing the default server context", result.stdout)
+        self.assertNotIn("reduce peak prefill memory", result.stdout)
+
+    def test_option16_reduces_default_prefill_chunk_after_context_fallback(self):
+        model = self.root / "Bonsai 2.5 PQ2 model.gguf"
+        model.write_bytes(b"GGUF")
+        result = self.run_launcher(
+            "16",
+            SPLASH_BONSAI25_PQ2_MODEL=str(model),
+            SPLASH_BONSAI25_PQ2_MAX_CONTEXT="8K",
+            MOCK_MEMORY_FAILURES="2",
+            SPLASH_BONSAI_STARTUP_RETRY_DELAY="1",
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual((self.root / "attempts").read_text(), "3")
+        args = json.loads((self.root / "argv.json").read_text())
+        self.assertEqual(args[args.index("--max-context") + 1], "4K")
+        self.assertEqual(args[args.index("--prefill-chunk-tokens") + 1], "128")
+        self.assertIn("reduce peak prefill memory", result.stdout)
+
+    def test_option16_reduces_default_memory_cap_after_host_pressure(self):
+        model = self.root / "Bonsai 2.5 PQ2 model.gguf"
+        model.write_bytes(b"GGUF")
+        result = self.run_launcher(
+            "16",
+            SPLASH_BONSAI25_PQ2_MODEL=str(model),
+            MOCK_MEMORY_FAILURES="6",
+            SPLASH_BONSAI_STARTUP_RETRY_DELAY="1",
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual((self.root / "attempts").read_text(), "7")
+        args = json.loads((self.root / "argv.json").read_text())
+        self.assertEqual(args[args.index("--max-context") + 1], "4K")
+        self.assertEqual(args[args.index("--prefill-chunk-tokens") + 1], "128")
+        self.assertEqual(args[args.index("--max-memory") + 1], "10.25G")
+        self.assertIn("reducing the default server context to 7166 (client context 5118, output 2048)", result.stdout)
+        self.assertIn("retrying with a 10.25G Metal cap", result.stdout)
+
+    def test_option16_preserves_explicit_memory_cap(self):
+        model = self.root / "Bonsai 2.5 PQ2 model.gguf"
+        model.write_bytes(b"GGUF")
+        result = self.run_launcher(
+            "16",
+            SPLASH_BONSAI25_PQ2_MODEL=str(model),
+            SPLASH_BONSAI25_PQ2_MAX_MEMORY="10.8G",
+            MOCK_MODE="memory",
+            SPLASH_BONSAI_STARTUP_RETRY_DELAY="1",
+        )
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        args = json.loads((self.root / "argv.json").read_text())
+        self.assertEqual(args[args.index("--max-memory") + 1], "10.8G")
+        self.assertNotIn("retrying with a 10.25G Metal cap", result.stdout)
 
     def test_option18_streaming_and_independent_profile(self):
         cache = self.root / "qwen-cache"

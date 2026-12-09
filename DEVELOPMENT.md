@@ -1808,7 +1808,7 @@ and lists every unsupported tensor in one error:
 
 - linears and experts: Q2_K, Q3_K, Q4_K, Q5_K, Q6_K, Q8_0, Q4_0, Q4_1,
   Q5_0, Q5_1, IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ3_XXS, IQ3_S, IQ4_XS,
-  IQ4_NL, MXFP4, NVFP4, PQ2_0, Q2_0, BF16 or F16;
+  IQ4_NL, MXFP4, NVFP4, PQ2_0, PTQ1_0, Q2_0, BF16 or F16;
 - token embeddings: any of the linears' formats;
 - norms: F32, BF16 or F16, loaded as the F32 values they hold;
 - the MoE router: F32, BF16 or any of the linears' quantized formats (not
@@ -1920,15 +1920,25 @@ PQ2_0 is Prism ML's type 142, `block_pq2_0` of PrismML-Eng/llama.cpp, which
 upstream GGML does not define: 2-bit codes q worth d (q - 1) with one half d per
 128 weights.
 
-Prism ML's GGUFs, such as `prism-ml/Ternary-Bonsai-2-27B-gguf:PQ2_0`, store
-every projection for rotated inputs: the `prism.hadamard.*` metadata names the
+### PTQ1_0
+
+PTQ1_0 is Prism ML's type 143, `block_ptq1_0`: 128 ternary weights in 28 bytes
+(`qs[24]`, `qh[2]`, and an FP16 scale). Splash prepares projection weights in
+its compact PTQ1_0 layout and keeps token-table rows in their native 28-byte
+blocks.
+
+### Rotated Bonsai weights
+
+Prism ML's rotated GGUFs, such as
+`prism-ml/Ternary-Bonsai-2-27B-gguf:PQ2_0`, store every projection for rotated
+inputs: the `prism.hadamard.*` metadata names the
 tensors whose weights multiply H (D x), H the normalized Walsh-Hadamard
 transform of each block of 1024 inputs and D an explicit sign per input, and the
 token table, whose rows are stored as H (D e). The engine runs that one form, on
 dense targets whose rotation names exactly the tensors the planner repacks
 (every quantized projection and the head, and alpha/beta when quantized), a
-PQ2_0 token table, and GDN value heads in grouped order (the installer screens
-the parameters, `GgufFile` and the planner check the rest).
+PQ2_0 or PTQ1_0 token table, and GDN value heads in grouped order (the installer
+screens the parameters, `GgufFile` and the planner check the rest).
 
 ### Drafts
 

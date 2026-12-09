@@ -895,7 +895,7 @@ private:
   // refused, its command ends at it, and apply publishes it from the lane
   // only if the pin has gone by then. Null buffers when refused.
   [[nodiscard]] Reservation reserveCapture(Request &request, StateClass kind, uint32_t tokens,
-                                           bool followsCheckpoint, bool supersedes);
+                                           bool followsCheckpoint, bool supersedes, bool shortReplayTail);
   // Reserves the buffers of the state a decoding lane captures in its next
   // cycle (Model::capturesInDecode): at the next page past the tokens it
   // holds, when the rows it may retain reach it. Its claim is a

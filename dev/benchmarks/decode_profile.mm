@@ -766,12 +766,14 @@ int main(int argc, char **argv) {
         const model::ExpertStoreStats::Use &u = after.uses[1], &b = expertsBefore.uses[1];
         const double perCycle = 1.0 / cycles;
         std::printf("experts B1: %llu of %llu resident in %llu MiB; per cycle %.1f block loads, %.1f routed, %.1f "
-                    "not resident, %.1f read ahead, %.2f MiB read; host step work mean %.3f p50 %.3f p95 %.3f ms "
-                    "over the run\n",
+                    "not resident, %.1f read ahead, %.2f MiB read (%.2f MiB ahead, %.2f MiB used); host step work mean "
+                    "%.3f p50 %.3f p95 %.3f ms over the run\n",
                     (unsigned long long)after.resident, (unsigned long long)after.experts,
                     (unsigned long long)(after.capBytes >> 20), (u.loads - b.loads) * perCycle,
                     (u.routed - b.routed) * perCycle, (u.read - b.read) * perCycle,
                     (u.readAhead - b.readAhead) * perCycle, (u.readBytes - b.readBytes) * perCycle / (1 << 20),
+                    (u.aheadReadBytes - b.aheadReadBytes) * perCycle / (1 << 20),
+                    (u.aheadUsedBytes - b.aheadUsedBytes) * perCycle / (1 << 20),
                     u.work.count ? u.work.totalMilliseconds / u.work.count : 0.0, u.work.p50Milliseconds,
                     u.work.p95Milliseconds);
       }

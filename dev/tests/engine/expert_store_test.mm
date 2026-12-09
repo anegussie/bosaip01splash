@@ -469,6 +469,17 @@ int streamedExperts(MetalBackend &backend, const MoeShape &shape, const std::fil
              (unsigned long long)stats.slots, stats.failure.empty() ? "" : ", failed: ", stats.failure.c_str());
       ++failures;
     }
+    // A read-ahead's readers count the bytes they read, and every byte a round
+    // stages from them is one of those: used bytes never exceed read bytes, and
+    // an expert found read ahead means its bytes were read ahead and used.
+    for (const ExpertStoreStats::Use &use : {prefill, decode})
+      if (use.aheadReadBytes == 0 || use.aheadUsedBytes == 0 || use.aheadUsedBytes > use.aheadReadBytes ||
+          use.aheadReadBytes > use.readBytes) {
+        printf("  %s: read ahead %llu bytes using %llu of them of %llu read FAIL\n", formats.c_str(),
+               (unsigned long long)use.aheadReadBytes, (unsigned long long)use.aheadUsedBytes,
+               (unsigned long long)use.readBytes);
+        ++failures;
+      }
     // Every round of a load is one host step, whose round trip its command's
     // completion reported.
     for (size_t use = 0; use < 2; ++use)

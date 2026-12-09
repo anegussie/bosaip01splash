@@ -1,0 +1,274 @@
+{
+  "arms": {
+    "stock-1": {
+      "wall": 70.98,
+      "requests": 3,
+      "foreign": 0,
+      "tokens": 768,
+      "foreign_tokens": 0,
+      "decode_seconds": 47.62101005403005,
+      "tps": [
+        15.7,
+        16.4,
+        16.3
+      ],
+      "tok_per_cycle": [
+        3.8,
+        2.8,
+        3.0
+      ],
+      "inputs": [
+        3943,
+        3943,
+        3943
+      ],
+      "read_bytes": 313438191616,
+      "ahead_read_bytes": 93520936960,
+      "ahead_used_bytes": 73214836736,
+      "profile": {},
+      "tuning": null,
+      "clean": false,
+      "ssd_gbs": 4.416,
+      "mb_per_token": 408.12,
+      "mean_tps": 16.13,
+      "waste_pct": 21.7
+    },
+    "p512-1": {
+      "wall": 61.7,
+      "requests": 4,
+      "foreign": 0,
+      "tokens": 1024,
+      "foreign_tokens": 0,
+      "decode_seconds": 59.57834712268353,
+      "tps": [
+        16.6,
+        16.9,
+        17.7,
+        17.6
+      ],
+      "tok_per_cycle": [
+        3.1,
+        3.4,
+        3.2,
+        3.5
+      ],
+      "inputs": [
+        3946,
+        3946,
+        3946,
+        40971
+      ],
+      "read_bytes": 259917103104,
+      "ahead_read_bytes": 95456788480,
+      "ahead_used_bytes": 73675587584,
+      "profile": {},
+      "tuning": null,
+      "clean": true,
+      "ssd_gbs": 4.213,
+      "mb_per_token": 253.83,
+      "mean_tps": 17.2,
+      "waste_pct": 22.8
+    },
+    "p1024-1": {
+      "wall": 70.65,
+      "requests": 3,
+      "foreign": 0,
+      "tokens": 768,
+      "foreign_tokens": 0,
+      "decode_seconds": 51.12290008841733,
+      "tps": [
+        12.8,
+        15.6,
+        17.4
+      ],
+      "tok_per_cycle": [
+        2.8,
+        3.1,
+        3.2
+      ],
+      "inputs": [
+        3947,
+        3947,
+        3947
+      ],
+      "read_bytes": 302630928384,
+      "ahead_read_bytes": 93295706112,
+      "ahead_used_bytes": 73467183104,
+      "profile": {},
+      "tuning": null,
+      "clean": false,
+      "ssd_gbs": 4.284,
+      "mb_per_token": 394.05,
+      "mean_tps": 15.27,
+      "waste_pct": 21.3
+    },
+    "p2048-1": {
+      "wall": 64.26,
+      "requests": 4,
+      "foreign": 0,
+      "tokens": 1024,
+      "foreign_tokens": 0,
+      "decode_seconds": 61.65695029995315,
+      "tps": [
+        16.2,
+        16.0,
+        17.1,
+        17.2
+      ],
+      "tok_per_cycle": [
+        3.0,
+        2.9,
+        3.2,
+        3.3
+      ],
+      "inputs": [
+        3947,
+        3947,
+        3947,
+        40972
+      ],
+      "read_bytes": 259811393536,
+      "ahead_read_bytes": 93944315904,
+      "ahead_used_bytes": 72611889152,
+      "profile": {},
+      "tuning": null,
+      "clean": true,
+      "ssd_gbs": 4.043,
+      "mb_per_token": 253.72,
+      "mean_tps": 16.62,
+      "waste_pct": 22.7
+    },
+    "stock-2": {
+      "wall": 73.27,
+      "requests": 3,
+      "foreign": 0,
+      "tokens": 768,
+      "foreign_tokens": 0,
+      "decode_seconds": 49.83885480572597,
+      "tps": [
+        15.0,
+        15.0,
+        16.3
+      ],
+      "tok_per_cycle": [
+        3.1,
+        3.2,
+        3.2
+      ],
+      "inputs": [
+        3943,
+        3943,
+        3943
+      ],
+      "read_bytes": 288977633280,
+      "ahead_read_bytes": 91100823552,
+      "ahead_used_bytes": 69564055552,
+      "profile": {},
+      "tuning": null,
+      "clean": false,
+      "ssd_gbs": 3.944,
+      "mb_per_token": 376.27,
+      "mean_tps": 15.43,
+      "waste_pct": 23.6
+    },
+    "p512-2": {
+      "wall": 66.81,
+      "requests": 3,
+      "foreign": 0,
+      "tokens": 768,
+      "foreign_tokens": 0,
+      "decode_seconds": 47.5103772155734,
+      "tps": [
+        16.4,
+        16.1,
+        16.0
+      ],
+      "tok_per_cycle": [
+        3.2,
+        3.4,
+        3.3
+      ],
+      "inputs": [
+        3946,
+        3946,
+        3946
+      ],
+      "read_bytes": 272076423168,
+      "ahead_read_bytes": 94673256448,
+      "ahead_used_bytes": 73007759360,
+      "profile": {},
+      "tuning": null,
+      "clean": false,
+      "ssd_gbs": 4.072,
+      "mb_per_token": 354.27,
+      "mean_tps": 16.17,
+      "waste_pct": 22.9
+    },
+    "p1024-2": {
+      "wall": 65.2,
+      "requests": 3,
+      "foreign": 0,
+      "tokens": 768,
+      "foreign_tokens": 0,
+      "decode_seconds": 47.30600118835413,
+      "tps": [
+        16.5,
+        15.3,
+        17.0
+      ],
+      "tok_per_cycle": [
+        3.2,
+        2.4,
+        3.1
+      ],
+      "inputs": [
+        3947,
+        3947,
+        3947
+      ],
+      "read_bytes": 259461480448,
+      "ahead_read_bytes": 95014273024,
+      "ahead_used_bytes": 72927404032,
+      "profile": {},
+      "tuning": null,
+      "clean": false,
+      "ssd_gbs": 3.979,
+      "mb_per_token": 337.84,
+      "mean_tps": 16.27,
+      "waste_pct": 23.2
+    },
+    "p2048-2": {
+      "wall": 64.72,
+      "requests": 3,
+      "foreign": 0,
+      "tokens": 768,
+      "foreign_tokens": 0,
+      "decode_seconds": 47.42997024818288,
+      "tps": [
+        16.7,
+        15.9,
+        16.0
+      ],
+      "tok_per_cycle": [
+        3.2,
+        3.5,
+        3.0
+      ],
+      "inputs": [
+        3947,
+        3947,
+        3947
+      ],
+      "read_bytes": 267163615232,
+      "ahead_read_bytes": 97845870592,
+      "ahead_used_bytes": 75113988096,
+      "profile": {},
+      "tuning": null,
+      "clean": false,
+      "ssd_gbs": 4.128,
+      "mb_per_token": 347.87,
+      "mean_tps": 16.2,
+      "waste_pct": 23.2
+    }
+  }
+}

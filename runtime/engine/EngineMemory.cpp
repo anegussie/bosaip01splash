@@ -729,7 +729,15 @@ uint32_t Engine::reserveCaptures(Request &active, const BatchItem &item,
       }
       return true;
     }
-    Reservation reservation = reserveCapture(active, kind, tokens, states.empty(), supersedes);
+    // Cutting a grouped streamed prompt just before its generation template
+    // makes the few remaining rows pay for another expert pass.
+    const auto limits = model_.commandLimits();
+    const bool shortReplayTail = kind == StateClass::InUse &&
+        limits.streamsWeights && limits.lanes == 1 &&
+        item.tokenCount > model::ExecutionLimits::prefillTokenBudget &&
+        end == active.promptTokens && end > tokens && end - tokens <= KvCache::pageTokens;
+    Reservation reservation = reserveCapture(active, kind, tokens, states.empty(),
+                                             supersedes, shortReplayTail);
     if (!reservation.buffers) {
       if (reservation.fromLane)
         captures.push_back({tokens, false, true});
@@ -832,7 +840,7 @@ ClaimSpec Engine::stateClaim(const Request &active, StateClass kind, bool supers
 }
 
 Engine::Reservation Engine::reserveCapture(Request &active, StateClass kind, uint32_t tokens,
-                                           bool followsCheckpoint, bool supersedes) {
+                                           bool followsCheckpoint, bool supersedes, bool shortReplayTail) {
   const uint64_t id = active.request.id;
   // The lane's checkpoint is its recovery point until a state that retires
   // it is published after a completed command (a cancelled, expired or
@@ -855,8 +863,18 @@ Engine::Reservation Engine::reserveCapture(Request &active, StateClass kind, uin
     result.buffers = model_.reserveState(id, tokens, refusal);
     return StateBuffers{.ok = result.buffers != nullptr, .allocationFailure = refusal};
   };
-  const ClaimSpec spec = stateClaim(active, kind, supersedes);
-  const auto taken = allocate(attempt, spec, fromLane ? Refusal::SettledOnce : Refusal::Settled);
+  ClaimSpec spec = stateClaim(active, kind, supersedes);
+  // The replay state would make an in-service claim after the cut anyway.
+  // Try that claim now with immediate reclaim and hold the recovery point
+  // in use so its buffers cannot pay for the attempt.
+  const bool retryBeforeCut = fromLane && shortReplayTail;
+  std::optional<CompositeStateLease> recovery;
+  if (retryBeforeCut) {
+    recovery = cache_.pinCheckpoint(active.latestCheckpoint);
+    spec.timing = NeedTiming::Immediate;
+  }
+  const auto taken = allocate(attempt, spec,
+                              fromLane && !retryBeforeCut ? Refusal::SettledOnce : Refusal::Settled);
   result.fromLane = !result.buffers && fromLane;
   result.recycled = result.buffers && taken.freed;
   return result;

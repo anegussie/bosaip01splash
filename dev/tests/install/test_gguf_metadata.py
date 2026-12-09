@@ -49,6 +49,10 @@ class GgufMetadataTests(unittest.TestCase):
         self.root = Path(temporary.name)
         prepared_towers(self)
 
+    def test_prism_quantization_types_have_names(self):
+        self.assertEqual(gguf.TENSOR_TYPES[142], "PQ2_0")
+        self.assertEqual(gguf.TENSOR_TYPES[143], "PTQ1_0")
+
     def metadata(self, values):
         return gguf.Metadata(write_gguf(self.root / "model.gguf", values))
 

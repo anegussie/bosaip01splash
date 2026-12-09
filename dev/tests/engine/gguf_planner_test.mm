@@ -501,17 +501,19 @@ void checkRotation(const std::filesystem::path &directory) {
   g.rotaryTheta = 1e7F;
   g.fullAttentionPeriod = 2; // layer 1
   const auto path = directory / "rotated.gguf";
-  // The target of geometry `t` with PQ2_0 projections and token table, its
+  // The target of geometry `t` with PQ2_0 projections and either a PQ2_0 or
+  // PTQ1_0 token table, its
   // other quantized tensors of `types`, and a rotation that names every
   // quantized tensor of one rotation block's width but the table, alpha/beta
   // only when `namesAlphaBeta`, with `changes` in place of the rotation keys
   // they name or added.
   const auto planned = [&](const model::QwenTargetDimensions &t, TensorTypes types, bool namesAlphaBeta,
-                           const std::vector<test_gguf::Key> &changes = {}) {
+                           const std::vector<test_gguf::Key> &changes = {}, bool ptq10Table = false) {
     for (const char *name : {"attn_q.weight", "attn_k.weight", "attn_v.weight", "attn_output.weight", "attn_qkv.weight",
                              "attn_gate.weight", "ssm_out.weight", "ffn_gate.weight", "ffn_up.weight",
                              "ffn_down.weight", "output.weight", "token_embd.weight"})
-      types[name] = model::ggml::kPQ2_0;
+      types[name] = ptq10Table && std::string_view(name) == "token_embd.weight" ? model::ggml::kPTQ1_0
+                                                                                : model::ggml::kPQ2_0;
     const std::vector<Tensor> tensors = targetTensors(t, types);
     std::vector<std::string> weights;
     for (const Tensor &tensor : tensors)
@@ -546,6 +548,9 @@ void checkRotation(const std::filesystem::path &directory) {
     check(names(planned(g, alphaBeta(type), false), {"the rotation must name every quantized tensor"}),
           "planner refuses a rotation that leaves out " + gates);
   }
+  const Plan ptq10Table = planned(g, {}, false, {}, true);
+  check(!ptq10Table.error, "planner accepts a rotated PTQ1_0 token table" +
+                                (ptq10Table.error ? ": " + *ptq10Table.error : ""));
   const auto key = [](const char *name) { return std::string("prism.hadamard.") + name; };
   for (const auto &[change, refusal] : std::vector<std::pair<test_gguf::Key, std::string_view>>{
            {test_gguf::uint32Key(key("version"), 2), "unsupported prism.hadamard.version"},

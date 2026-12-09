@@ -1,0 +1,351 @@
+{
+  "ready": true,
+  "active_requests": [
+    {
+      "id": 114,
+      "phase": "decode",
+      "priority": "normal",
+      "prompt_tokens": 30465,
+      "prompt_processed": 30465,
+      "generated_tokens": 200,
+      "max_new_tokens": 16384,
+      "kv_mode": "resident",
+      "age_ms": 23767.53988
+    }
+  ],
+  "requests": {
+    "submitted": 114,
+    "completed": 113,
+    "cancelled": 0,
+    "failed": 0
+  },
+  "thermal_state": "fair",
+  "memory_pressure": "warning",
+  "metrics": {
+    "ttft_ms": {
+      "p50": 5456.162709,
+      "p95": 83487.90954,
+      "samples": 114
+    },
+    "ttft_parts_ms": {
+      "own_prefill": {
+        "p50": 8388.608,
+        "p95": 134217.728,
+        "p99": 134217.728,
+        "max": 131638.2451,
+        "total": 1348301.106,
+        "samples": 114
+      },
+      "claim_wait": {
+        "p50": 0.001,
+        "p95": 0.001,
+        "p99": 0.001,
+        "max": 74.9595,
+        "total": 74.9595,
+        "samples": 114
+      },
+      "decode": {
+        "p50": 0.001,
+        "p95": 0.001,
+        "p99": 0.001,
+        "max": 0,
+        "total": 0,
+        "samples": 114
+      },
+      "other_prefill": {
+        "p50": 0.001,
+        "p95": 0.001,
+        "p99": 0.001,
+        "max": 0,
+        "total": 0,
+        "samples": 114
+      },
+      "unit_wait": {
+        "p50": 0.001,
+        "p95": 0.001,
+        "p99": 0.001,
+        "max": 0,
+        "total": 0,
+        "samples": 114
+      },
+      "rest": {
+        "p50": 2.048,
+        "p95": 131.072,
+        "p99": 262.144,
+        "max": 517.649164,
+        "total": 2407.061052,
+        "samples": 114
+      }
+    },
+    "itl_ms": {
+      "p50": 61.36135447,
+      "p95": 144.681167,
+      "samples": 4096
+    },
+    "decode_gap_ms": {
+      "p50": 262.144,
+      "p95": 524.288,
+      "p99": 524.288,
+      "max": 2511.517709,
+      "total": 7860376.064,
+      "samples": 42965
+    },
+    "decode_gap_causes": {
+      "prefill_unit": {
+        "gaps": 0,
+        "ms": 0
+      },
+      "claim_wait": {
+        "gaps": 0,
+        "ms": 0
+      },
+      "ssd_read": {
+        "gaps": 292,
+        "ms": 172534.5641
+      },
+      "pool_release": {
+        "gaps": 0,
+        "ms": 0
+      },
+      "replan": {
+        "gaps": 0,
+        "ms": 0
+      },
+      "other": {
+        "gaps": 0,
+        "ms": 0
+      },
+      "prefill_ms": 0
+    },
+    "prefill_input_tokens": 378031,
+    "prefill_wall_ms": 1342562.569,
+    "prefill_tokens_per_second": 281.574214,
+    "decode_output_tokens": 129833,
+    "decode_wall_ms": 7841692.63,
+    "decode_cycle_ms": 7860397.501,
+    "decode_tokens_per_second": 16.55675708,
+    "drafted_tokens": 104974,
+    "accepted_draft_tokens": 86682,
+    "draft_acceptance_rate": 0.8257473279,
+    "capacity_failures": 0,
+    "metal_failures": 0,
+    "current_prefill_batch": {
+      "valid": true,
+      "width": 1,
+      "input_tokens": 33,
+      "output_tokens": 0,
+      "drafted_tokens": 0,
+      "accepted_draft_tokens": 0,
+      "wall_ms": 254.906541,
+      "tokens_per_second": 129.4592123
+    },
+    "current_decode_batch": {
+      "valid": true,
+      "width": 1,
+      "input_tokens": 0,
+      "output_tokens": 4,
+      "drafted_tokens": 4,
+      "accepted_draft_tokens": 3,
+      "wall_ms": 316.283708,
+      "tokens_per_second": 12.64687336
+    }
+  },
+  "streamed_experts": {
+    "cap_bytes": 5132543136,
+    "floor_bytes": 5132543136,
+    "chunks": 1,
+    "cap_chunks": 1,
+    "shrinks": 0,
+    "regrows": 0,
+    "arena_bytes": 4639358976,
+    "staging_bytes": 471859200,
+    "slots": 3356,
+    "experts": 24576,
+    "resident": 3356,
+    "prefill": {
+      "loads": 9120,
+      "routed": 3542752,
+      "read": 3027232,
+      "prefetched": 1781182,
+      "read_ahead": 2103326,
+      "hit_rate": 0.1455139959,
+      "read_bytes": 4762681606144,
+      "ahead_read_bytes": 2938724237312,
+      "ahead_used_bytes": 2487869720579,
+      "format_evictions": 0,
+      "host_steps": {
+        "pickup_ms": {
+          "p50": 0.128,
+          "p95": 0.256,
+          "p99": 0.256,
+          "max": 26.125999,
+          "total": 2169.193786,
+          "samples": 25091
+        },
+        "work_ms": {
+          "p50": 0.512,
+          "p95": 65.536,
+          "p99": 65.536,
+          "max": 102.615542,
+          "total": 283062.1972,
+          "samples": 25091
+        },
+        "resume_ms": {
+          "p50": 0.512,
+          "p95": 16.384,
+          "p99": 32.768,
+          "max": 64.304875,
+          "total": 92098.84424,
+          "samples": 25091
+        }
+      }
+    },
+    "decode": {
+      "loads": 2065556,
+      "routed": 49319969,
+      "read": 19699108,
+      "prefetched": 4659667,
+      "read_ahead": 6932214,
+      "hit_rate": 0.6005855559,
+      "read_bytes": 31445185773568,
+      "ahead_read_bytes": 9957397118976,
+      "ahead_used_bytes": 6691129442304,
+      "format_evictions": 0,
+      "host_steps": {
+        "pickup_ms": {
+          "p50": 0.032,
+          "p95": 0.064,
+          "p99": 0.064,
+          "max": 77.895624,
+          "total": 58468.81603,
+          "samples": 2065536
+        },
+        "work_ms": {
+          "p50": 2.048,
+          "p95": 8.192,
+          "p99": 16.384,
+          "max": 189.42929,
+          "total": 3993275.379,
+          "samples": 2065536
+        },
+        "resume_ms": {
+          "p50": 0.128,
+          "p95": 0.512,
+          "p99": 0.512,
+          "max": 960.113958,
+          "total": 317629.6916,
+          "samples": 2065536
+        }
+      }
+    },
+    "failure": ""
+  },
+  "instance": {
+    "id": "94c9f20c7893a0bd71918080",
+    "pid": 51589,
+    "model": "ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF:Q2_0",
+    "host": "127.0.0.1",
+    "port": 1235,
+    "started_at": 1796158660.92192
+  },
+  "maximum_context_tokens": 98289,
+  "prefill_chunk_tokens": 2048,
+  "verify_rows": "auto",
+  "memory_plan": {
+    "valid": true,
+    "maximum_context_tokens": 98289,
+    "device": {
+      "device_name": "Apple M5",
+      "macos_version": "27.2.1",
+      "apple_gpu_family": 10,
+      "gpu_core_count": 8,
+      "physical_memory_bytes": 17179869184,
+      "recommended_max_working_set_bytes": 12713115648,
+      "max_buffer_length_bytes": 9534832640,
+      "max_threadgroup_memory_bytes": 32768,
+      "max_threadgroup_width": 1024,
+      "has_unified_memory": true
+    },
+    "model": {
+      "model_name": "ISTA-DASLab/Qwen3.8-Flash-Next-GSQ-RCO-GGUF:Q2_0",
+      "maximum_context_tokens": 262144,
+      "attention_layers": 12,
+      "kv_heads": 2,
+      "head_dimension": 256,
+      "kv_page_tokens": 32,
+      "kv_format": "int8",
+      "kv_elements_per_scale": 256,
+      "kv_page_bytes": 423936,
+      "state_format": "bf16",
+      "memory": {
+        "target_weights_bytes": 8210547872,
+        "draft_weights_bytes": 404258816,
+        "vision_weights_bytes": 0,
+        "lane_state_bytes": 163250176,
+        "shared_prefill_bytes": 832012288,
+        "shared_decode_bytes": 161415168,
+        "pipeline_reserve_bytes": 134217728,
+        "runtime_overhead_reserve_bytes": 201326592,
+        "streamed_table_bytes": 67108844,
+        "ane_ffn_bytes": 0,
+        "state_staging_bytes": 35586048
+      }
+    },
+    "budget": {
+      "physical_memory_bytes": 17179869184,
+      "recommended_working_set_bytes": 12713115648,
+      "configured_memory_limit_bytes": 11596411699,
+      "working_set_margin_bytes": 1073741824,
+      "hard_budget_bytes": 11596411699,
+      "target_weights_bytes": 8210547872,
+      "draft_weights_bytes": 404258816,
+      "vision_weights_bytes": 0,
+      "maximum_batch_width": 1,
+      "default_lanes_context_tokens": 0,
+      "lane_state_bytes": 163250176,
+      "shared_prefill_bytes": 832012288,
+      "shared_decode_bytes": 161415168,
+      "pipeline_reserve_bytes": 134217728,
+      "runtime_overhead_reserve_bytes": 201326592,
+      "streamed_table_bytes": 67108844,
+      "ane_ffn_bytes": 0,
+      "state_staging_bytes": 35586048,
+      "host_held_back_bytes": 0,
+      "fixed_runtime_bytes": 10046473356,
+      "dynamic_budget_bytes": 1549938343,
+      "kv_page_tokens": 32,
+      "kv_page_bytes": 423936,
+      "kv_extent_pages": 256,
+      "kv_extent_bytes": 108527616,
+      "kv_capacity_pages": 3072,
+      "kv_capacity_bytes": 1302331392,
+      "kv_capacity_tokens": 98304,
+      "kv_index_page_bytes": 24576,
+      "kv_spill": {
+        "dense_pages": 128,
+        "window_pages": 64,
+        "group_pages": 128,
+        "slot_bytes": 425984,
+        "lane_slots": 16384,
+        "hot_floor_bytes": 1226833920,
+        "hot_target_bytes": 1226833920,
+        "hot_limit_bytes": 1226833920,
+        "staging_buffers": 1,
+        "staging_bytes": 8519680,
+        "index_runway_bytes": 6291456,
+        "floor_tokens": 3185,
+        "floor_bytes": 1276115072
+      },
+      "context_bounds": {
+        "window": 262144,
+        "resident": 98289,
+        "spilled": 3185,
+        "disk": 239296,
+        "bound": "memory"
+      },
+      "minimum_dynamic_bytes": 272506880,
+      "minimum_required_bytes": 10318980236,
+      "deficit_bytes": 0
+    }
+  }
+}

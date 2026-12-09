@@ -1,0 +1,200 @@
+--- stock/ExpertStore.cpp	2026-11-30 19:13:17
++++ candidate/ExpertStore.cpp	2026-11-30 19:15:16
+@@ -506,8 +506,13 @@
+   std::vector<std::pair<uint32_t, uint32_t>> pending, staged;
+   std::vector<uint8_t> waiting;
+   uint32_t pendingBlock = kNoSlot;
+-  // A round's reads.
++  // A round's reads and the halted read-ahead groups that it still waits for.
+   Reads now;
++  struct AheadJoin final {
++    size_t begin, end;
++    uint32_t destination, routed;
++  };
++  std::vector<AheadJoin> aheadJoins;
+   // The tiles of the load being routed, one span per step it serves.
+   std::vector<std::span<const MoeTileDescriptor>> partTiles;
+   // The load that last routed each expert of the block being loaded.
+@@ -675,71 +680,95 @@
+     staged.push_back({expert, jobSlots[job]});
+     waiting[expert] = 0;
+   };
+-  // A read-ahead's group is one expert, and its pieces follow one another.
+-  // Of the pieces its readers still read (it is halted), the round waits for
+-  // those of an expert it stages, a few hundred us at most, and keeps the
+-  // places of the others.
+   const std::vector<Piece> &aheadPieces = ahead.reads.pieces;
+   const SsdReaders::Batch *batch = ahead.batch.get();
+-  const auto reading = [&](size_t piece) { return piece < batch->taken() && !batch->ended(piece); };
++  const size_t startedPieces = batch ? batch->taken() : 0;
++  const auto reading = [&](size_t piece) { return piece < startedPieces && !batch->ended(piece); };
++  const auto waitFor = [&](size_t begin, size_t end) {
++    const auto joinStart = profile ? AwakeClock::now() : AwakeClock::time_point{};
++    for (size_t p = begin; p < end; ++p)
++      while (reading(p)) {
++        if (profile) ++stageProfile.spins;
++        std::this_thread::yield();
++      }
++    if (profile) stageProfile.joinMs += millisecondsSince(joinStart);
++  };
++  const auto queuePiece = [&](uint32_t group, size_t p) {
++    const Piece &source = aheadPieces[p];
++    now.pieces.push_back({group, source.z, source.p, source.from, source.to});
++  };
++  const auto finishAhead = [&](const AheadJoin &join, bool unstartedQueued) {
++    const size_t at = aheadPieces[join.begin].group;
++    const bool first = !ahead.counted[at];
++    countAhead(at, join.begin, join.end);
++    if (!join.routed) return;
++    const Group &group = ahead.reads.groups[at];
++    bool whole = true;
++    for (size_t p = join.begin; p < join.end; ++p) {
++      if (p >= startedPieces || batch->failed(p)) {
++        if (!unstartedQueued || p < startedPieces) queuePiece(join.destination, p);
++        whole = false;
++      } else if (first) {
++        const Piece &read = aheadPieces[p];
++        ahead.use->aheadUsedBytes += (read.to - read.from) * join.routed / group.count;
++      }
++    }
++    if (whole) use.prefetched += join.routed;
++  };
++
++  aheadJoins.clear();
++  bool overlap = false;
++  if (startedPieces && &use == &counters.uses[static_cast<size_t>(LoadUse::Decode)]) {
++    // The places this round needs: the experts it still has to stage, plus the
++    // read-ahead groups whose reads are still running and keep their places.
++    // Overlap only when they all fit; otherwise keep the usual join order.
++    uint64_t occupied = pending.size();
++    for (size_t piece = 0, end = 0; batch && piece < aheadPieces.size(); piece = end) {
++      const uint32_t at = aheadPieces[piece].group;
++      bool running = false;
++      while (end < aheadPieces.size() && aheadPieces[end].group == at) running = running || reading(end), ++end;
++      if (running) occupied += ahead.reads.groups[at].count;
++    }
++    overlap = occupied <= capacity;
++  }
+   for (size_t piece = 0, end = 0; batch && piece < aheadPieces.size(); piece = end) {
+     const uint32_t at = aheadPieces[piece].group;
+     const Group &group = ahead.reads.groups[at];
+     while (end < aheadPieces.size() && aheadPieces[end].group == at) ++end;
+-    bool anyRouted = false;
+-    if (ahead.block == index) {
+-      for (uint32_t k = 0; k < group.count; ++k)
+-        if (waiting[group.expert + k]) {
+-          anyRouted = true;
+-          break;
+-        }
++    uint32_t routed = 0;
++    if (ahead.block == index)
++      for (uint32_t k = 0; k < group.count; ++k) routed += waiting[group.expert + k] != 0;
++    if (!overlap && (routed || capacity == places.count)) {
++      if (profile) ++stageProfile.waited;
++      waitFor(piece, end);
+     }
+-    const auto joinStarted = profile ? AwakeClock::now() : AwakeClock::time_point{};
+     bool ended = true;
+-    for (size_t rest = piece; rest < end; ++rest) {
+-      while ((anyRouted || capacity == places.count) && reading(rest)) {
+-        if (profile) ++stageProfile.spins;
+-        std::this_thread::yield();
+-      }
+-      ended = ended && !reading(rest);
+-    }
+-    if (profile) stageProfile.joinMs += millisecondsSince(joinStarted);
+-    if (!ended) {
++    for (size_t p = piece; p < end; ++p) ended = ended && !reading(p);
++    if (!ended && !overlap) {
+       for (uint32_t k = 0; k < group.count; ++k) taken[group.place + k] = 1;
+       continue;
+     }
+-    // Each group's read-ahead is counted once, so a round that meets a group
+-    // an earlier round already counted adds nothing.
+-    const bool first = !ahead.counted[at];
+-    countAhead(at, piece, end);
+     if (ahead.use == &counters.uses[static_cast<size_t>(LoadUse::Decode)] && ahead.block < blocks.size()) {
+       Block &ab = blocks[ahead.block];
+-      ab.aheadUsed = 0.96f * ab.aheadUsed + (anyRouted ? 1.0f : 0.0f);
++      ab.aheadUsed = 0.96f * ab.aheadUsed + (routed ? 1.0f : 0.0f);
+       ab.aheadTotal = 0.96f * ab.aheadTotal + 1.0f;
+     }
+-    if (!anyRouted) continue;
+-    now.groups.push_back(group);
+-    uint32_t routedExperts = 0;
+-    for (uint32_t k = 0; k < group.count; ++k) routedExperts += waiting[group.expert + k] ? 1u : 0u;
+-    bool whole = true;
+-    for (size_t rest = piece; rest < end; ++rest)
+-      if (rest >= batch->taken() || batch->failed(rest)) {
+-        const Piece &unread = aheadPieces[rest];
+-        now.pieces.push_back(
+-            {static_cast<uint32_t>(now.groups.size() - 1), unread.z, unread.p, unread.from, unread.to});
+-        whole = false;
+-      } else if (first) {
+-        const Piece &read = aheadPieces[rest];
+-        ahead.use->aheadUsedBytes += (read.to - read.from) * routedExperts / group.count;
+-      }
+-    for (uint32_t k = 0; k < group.count; ++k) {
+-      // A coalesced group packs experts at stagedBytes (< placeBytes), so
+-      // expert k can overlap place k - 1; reserve every place of the group.
+-      taken[group.place + k] = 1;
+-      if (!waiting[group.expert + k]) continue;
+-      use.prefetched += whole;
+-      addJob(now.groups.back(), k);
++    const AheadJoin join{piece, end, static_cast<uint32_t>(now.groups.size()), routed};
++    if (routed) now.groups.push_back(group);
++    if (ended) {
++      finishAhead(join, false);
++    } else {
++      aheadJoins.push_back(join);
++      if (routed)
++        for (size_t p = std::max(piece, startedPieces); p < end; ++p) queuePiece(join.destination, p);
+     }
++    // A coalesced group occupies all its places, including the padding its
++    // reads can touch past an individual expert's bytes.
++    if (routed || !ended)
++      for (uint32_t k = 0; k < group.count; ++k) taken[group.place + k] = 1;
++    if (routed)
++      for (uint32_t k = 0; k < group.count; ++k)
++        if (waiting[group.expert + k]) addJob(group, k);
+   }
+   const uint64_t left = std::ranges::count_if(pending, [&](const auto &entry) { return waiting[entry.first]; });
+   const uint64_t freePlaces = std::ranges::count(taken, uint8_t{0});
+@@ -766,15 +795,28 @@
+     }
+     at += count;
+   }
+-  std::atomic<uint64_t> bytes = 0;
+-  const auto demandStart = profile ? AwakeClock::now() : AwakeClock::time_point{};
+-  readers->run(now.pieces.size(), [&](size_t task) {
+-    const Piece &piece = now.pieces[task];
+-    readPiece(now.groups[piece.group], piece);
+-    bytes += piece.to - piece.from;
+-  });
+-  if (profile) stageProfile.demandMs += millisecondsSince(demandStart);
+-  use.readBytes += bytes;
++  const auto readDemand = [&] {
++    if (now.pieces.empty()) return;
++    std::atomic<uint64_t> bytes = 0;
++    const auto demandStart = profile ? AwakeClock::now() : AwakeClock::time_point{};
++    readers->run(now.pieces.size(), [&](size_t task) {
++      const Piece &piece = now.pieces[task];
++      readPiece(now.groups[piece.group], piece);
++      bytes += piece.to - piece.from;
++    });
++    if (profile) stageProfile.demandMs += millisecondsSince(demandStart);
++    use.readBytes += bytes;
++    now.pieces.clear();
++  };
++  // The foreground reads use separate places from any in-flight piece.
++  // Wait for the latter before publishing jobs, then retry their failures.
++  if (profile && !now.pieces.empty() && !aheadJoins.empty()) ++stageProfile.overlapped;
++  readDemand();
++  for (const AheadJoin &join : aheadJoins) {
++    waitFor(join.begin, join.end);
++    finishAhead(join, true);
++  }
++  readDemand();
+   // What the load read is the sources' as they were opened.
+   if (!staged.empty())
+     for (const std::function<void()> &check : checks) check();

@@ -824,6 +824,13 @@ public:
   [[nodiscard]] bool checkpointPinned(StateCheckpoint checkpoint) const noexcept {
     return states_.checkpointPinned(checkpoint);
   }
+  // Protect a recovery checkpoint during a capture allocation without
+  // promoting it to an ordinary cached state.
+  [[nodiscard]] std::optional<CompositeStateLease> pinCheckpoint(StateCheckpoint checkpoint) {
+    if (!checkpoint || checkpointState(checkpoint.kvBlock).publication != checkpoint.publication)
+      return std::nullopt;
+    return states_.acquireDeepest(std::span(&checkpoint.kvBlock, 1));
+  }
 
   // The cache as a source of the units the memory ledger takes, in the order
   // of its walk: free pages first (an empty extent, then compaction toward
