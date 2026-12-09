@@ -1185,7 +1185,16 @@ The passes reach the chunks' regions through a table of `MOE_EXPERT_CHUNK_ADDRES
 per chunk (`MoE.h`, `moe_expert_chunk`, [Residency](#residency-and-kv-extents)); a resident block's
 experts are one chunk of its routed planes, floor_slots = chunk_slots = its slots, a streamed
 block's the expert store's floor and elastic chunks of its size (`model/ExpertChunkLayout.hpp`,
-[Streamed experts](server.md#streamed-experts)). The staged tile runs gate and up in one pass, a
+[Streamed experts](server.md#streamed-experts)). For mixed-quant models with more than three
+distinct `(gate, up, down)` layouts (such as GSQ-RCO checkpoints), `ExpertStore` pins the
+smallest layers (`<= 80%` of median slab size, up to 20% of blocks) 100% resident in their
+exact layout and partitions the remaining layers via DP into three contiguous slab-size
+buckets (`ExpertChunks::ofSlab`), addressing each block's planes inside a slot via
+`slot_stride` and `plane_offset[3]` (`MoE.h`, `moe_expert_slab.h`, `gguf_repack.metal`). In
+single-request mode (`--max-concurrent-requests 1`), `ExpertStore` stages `16` cycle rows
+(`128` places) instead of `32` (`256` places), returning half the staging buffer to resident
+expert slots, and `ExpertStore::Impl::load()` short-circuits staging on zero-miss layers while
+deferring `publish()` to `startAhead()` after GPU release. The staged tile runs gate and up in one pass, a
 gate and an up simdgroup on the same columns, bitwise the two passes' intermediate; the simdgroups
 share one pair table where gate and up share their routed and their shared formats. A decode
 step's pass on 8-row tiles may split K in two partitions (`MoeConfig::gateUpPartitions`,
