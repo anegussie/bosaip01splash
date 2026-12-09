@@ -655,7 +655,8 @@ class LauncherTests(unittest.TestCase):
 
     def test_the_apps_launch_options_are_the_serve_options(self):
         # The desktop app offers every option of splash serve but those of one
-        # model, those it sets itself and the effort of every request, which
+        # model, those it sets itself, the effort of every request and the
+        # PLE table's file cache, off until its memory gate is proven, which
         # it leaves to the command line, from one table (LaunchOption.all,
         # docs/package.md): a flag it keeps that serve no longer takes would
         # fail every start, and a new option would never show.
@@ -675,6 +676,7 @@ class LauncherTests(unittest.TestCase):
             "--mmproj",
             "--chat-template-file",
             "--reasoning-effort",
+            "--ple-file-cache",
         }
         self.assertIn("--max-memory", flags)
         table = Path(launcher.__file__).resolve().parents[1] / (
@@ -1752,6 +1754,40 @@ class LauncherTests(unittest.TestCase):
                 self.assertEqual(seen, {"installer": expected})
                 self.assertEqual(environment.get("PYTHONDONTWRITEBYTECODE"), expected)
                 self.assertNotIn("-B", argv)
+
+    def test_a_packaged_runtimes_programs_read_no_user_site_packages(self):
+        # The bundled Python reads them ahead of the runtime's pinned
+        # packages; the installer and the server do not inherit the -s the
+        # commands run the launcher with. A checkout's .venv reads none.
+        for packaged in (False, True):
+            with self.subTest(packaged=packaged):
+                os.environ.pop("PYTHONNOUSERSITE", None)
+                # Parsed as a checkout: a packaged parser reads its version
+                # from release.json.
+                args = launcher.parse_args(["serve", "--model", MODEL_ID])
+                seen = {}
+
+                def install(selection):
+                    seen["installer"] = os.environ.get("PYTHONNOUSERSITE")
+
+                with (
+                    mock.patch.object(launcher.paths, "PACKAGED", packaged),
+                    mock.patch.object(launcher.socket, "socket"),
+                    mock.patch.object(
+                        launcher, "_ensure_installed", side_effect=install
+                    ),
+                    mock.patch.object(
+                        launcher.model_artifacts,
+                        "selection_link",
+                        return_value=launcher.RUNTIME_DIR / "selected",
+                    ),
+                    mock.patch.object(launcher.os, "execve") as execute,
+                ):
+                    launcher.serve(args)
+                environment = execute.call_args.args[2]
+                expected = "1" if packaged else None
+                self.assertEqual(seen, {"installer": expected})
+                self.assertEqual(environment.get("PYTHONNOUSERSITE"), expected)
 
     def test_unsupported_mac_is_refused_before_any_download(self):
         reason = (

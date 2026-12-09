@@ -58,15 +58,17 @@ void requireRange(uint64_t offset, uint64_t bytes, uint64_t available) {
 
 // How readRows reads a tensor's rows: as stored, or as its format's native
 // rows, which it builds from a quantized safetensors tensor's tensors, from
-// a GGUF's NVFP4 rows, by quantizing a draft's BF16 weight (into af4g64), or
+// a GGUF's NVFP4 rows, by quantizing a draft's BF16 weight (into af4g64),
 // from a tensor of BF16 or F16 values, a GGUF's or a checkpoint's (into
-// Q8_0, or exactly into MXFP8).
-enum class RowReader : uint8_t { Stored, Safetensors, GgufNvfp4, QuantizedBfloat16, QuantizedFloat16 };
+// Q8_0, or exactly into MXFP8), or from E4M3 values and their tensor scale
+// (into BF16's form of 64-element blocks).
+enum class RowReader : uint8_t { Stored, Safetensors, GgufNvfp4, QuantizedBfloat16, QuantizedFloat16, ScaledFloat8 };
 RowReader rowReader(const gguf::TensorRows &rows) {
   if (rows.safetensors.codes) return RowReader::Safetensors;
   if (rows.ggufNvfp4RowBytes) return RowReader::GgufNvfp4;
   if (rows.safetensors.bfloat16) return RowReader::QuantizedBfloat16;
   if (rows.float16RowBytes) return RowReader::QuantizedFloat16;
+  if (rows.float8RowBytes) return RowReader::ScaledFloat8;
   return RowReader::Stored;
 }
 
@@ -80,14 +82,15 @@ const QuantFormat &nativeFormat(const gguf::TensorRows &rows) {
 
 // The tensor scale g of source rows [start, start + count), each finite
 // (gguf::TensorScale); 1 for rows without one.
-std::vector<float> tensorScales(const gguf::TensorRows &rows, uint64_t start, uint64_t count) {
+std::vector<float> tensorScales(const gguf::TensorRows &rows, uint64_t start, uint64_t count,
+                                SourceRead read = SourceRead::Plain) {
   const gguf::TensorScale &scale = rows.scale;
   if (!scale.rowsPerValue) return std::vector<float>(count, 1.0F);
   const uint64_t valueBytes = scale.bfloat16 ? 2 : 4, first = start / scale.rowsPerValue;
   std::vector<uint8_t> bytes(((start + count - 1) / scale.rowsPerValue - first + 1) * valueBytes);
   if (first * valueBytes > scale.bytes || bytes.size() > scale.bytes - first * valueBytes)
     throw GgufError("tensor scale of " + rows.name + " is out of bounds");
-  scale.file->readData(scale.offset + first * valueBytes, bytes);
+  scale.file->readData(scale.offset + first * valueBytes, bytes, read);
   std::vector<float> result(count);
   for (uint64_t row = 0; row < count; ++row) {
     uint32_t bits = 0;
@@ -121,9 +124,9 @@ StoredBlock storedBlock(uint32_t id, const QuantFormat &format) {
 // packs element j at bits 4 j of the row); an nvfp4 tensor's 16 E4M3 scales
 // (NVFP4_64's 4), its row's tensor scale and its codes as stored; an fp8
 // tensor's row's tensor scale and its E4M3 values; an mxfp8 tensor's exponent
-// and its E4M3 values (metal/abi/QuantFormat.h).
+// and its E4M3 values (metal/abi/QuantFormat.h). Each read as `read` reads.
 void readSafetensorsRows(const gguf::TensorRows &rows, uint64_t start, uint64_t count, uint64_t column, uint64_t span,
-                 uint8_t *to) {
+                 uint8_t *to, SourceRead read) {
   const QuantFormat &format = nativeFormat(rows);
   const uint32_t id = gguf_format_of(rows.type);
   const bool affine = quant_affine_format(id);
@@ -135,12 +138,12 @@ void readSafetensorsRows(const gguf::TensorRows &rows, uint64_t start, uint64_t 
   const uint64_t perRead = span == rows.rowBytes ? count : 1, spanBlocks = span / block;
   std::vector<uint8_t> codeBytes(perRead * spanBlocks * codes), scales(perRead * spanBlocks * scaleBytes),
       biases(affine ? perRead * spanBlocks * 2 : 0);
-  const std::vector<float> g = tensorScales(rows, start, count);
+  const std::vector<float> g = tensorScales(rows, start, count, read);
   for (uint64_t row = 0; row < count; row += perRead) {
     const uint64_t at = (start + row) * groups + column / block;
-    rows.safetensors.codes->read(at * codes, codeBytes);
-    if (scaleBytes) rows.safetensors.scales->read(at * scaleBytes, scales);
-    if (affine) rows.safetensors.biases->read(at * 2, biases);
+    rows.safetensors.codes->read(at * codes, codeBytes, read);
+    if (scaleBytes) rows.safetensors.scales->read(at * scaleBytes, scales, read);
+    if (affine) rows.safetensors.biases->read(at * 2, biases, read);
     for (uint64_t b = 0; b < perRead * spanBlocks; ++b) {
       uint8_t *out = to + row * span + b * block;
       const uint8_t *in = codeBytes.data() + b * codes;
@@ -302,6 +305,39 @@ void quantizeFloat16Rows(const gguf::TensorRows &rows, uint64_t start, uint64_t 
   }
 }
 
+// The float an E4M3 byte holds (OCP FP8: no infinities, a NaN only at
+// S.1111.111): 1.mmm * 2^(e - 7), or m * 2^-9 for e 0.
+float widenFloat8(uint8_t bits) {
+  const int exponent = bits >> 3 & 15, mantissa = bits & 7;
+  const float magnitude = exponent == 15 && mantissa == 7 ? std::numeric_limits<float>::quiet_NaN()
+                          : exponent                      ? std::ldexp(float(8 + mantissa), exponent - 10)
+                                                          : std::ldexp(float(mantissa), -9);
+  return bits & 0x80 ? -magnitude : magnitude;
+}
+
+// Native BF16 bytes [column, column + span) of `count` rows of E4M3 values
+// from source row `start` on, back to back: each value g e4m3 for its rows'
+// tensor scale g, the F32 product rounded to the nearest bf16, as the gather
+// of FP8 rows rounds its decode (kernels/common/gguf_embedding_formats.h). A
+// NaN is refused. One read per run of rows when they are read whole, else
+// per row.
+void scaleFloat8Rows(const gguf::TensorRows &rows, uint64_t start, uint64_t count, uint64_t column, uint64_t span,
+                     uint8_t *to) {
+  if (column % 2 || span % 2) throw GgufError("bf16 rows are built by whole values: " + rows.name);
+  const uint64_t values = span / 2, perRead = span == rows.rowBytes ? count : 1;
+  const std::vector<float> g = tensorScales(rows, start, count);
+  std::vector<uint8_t> source(perRead * values);
+  for (uint64_t row = 0; row < count; row += perRead) {
+    rows.file->readData(rows.offset + (start + row) * rows.float8RowBytes + column / 2, source);
+    for (uint64_t i = 0; i < source.size(); ++i) {
+      const float value = widenFloat8(source[i]) * g[row + i / values];
+      if (std::isnan(value)) throw GgufError(rows.name + " holds a NaN");
+      const uint16_t bits = roundBfloat16(value);
+      std::memcpy(to + row * span + 2 * i, &bits, 2);
+    }
+  }
+}
+
 // Native NVFP4 bytes [column, column + span) of `count` rows of llama.cpp's
 // NVFP4 from source row `start` on, back to back: per 256 elements the 16
 // UE4M3 scales of four block_nvfp4 as the E4M3 scales they are (llama.cpp
@@ -349,13 +385,16 @@ void readGgufNvfp4Rows(const gguf::TensorRows &rows, uint64_t start, uint64_t co
 // Source rows [start, start + run) of `rows`, bytes [column, column + span)
 // of each, back to back, by the tensor's reader.
 void readSourceRows(const gguf::TensorRows &rows, uint64_t start, uint64_t run, uint64_t column, uint64_t span,
-                    uint8_t *out) {
+                    uint8_t *out, SourceRead read = SourceRead::Plain) {
   switch (rowReader(rows)) {
-  case RowReader::Stored: rows.file->readData(rows.offset + start * rows.rowBytes + column, {out, run * span}); break;
-  case RowReader::Safetensors: readSafetensorsRows(rows, start, run, column, span, out); break;
+  case RowReader::Stored:
+    rows.file->readData(rows.offset + start * rows.rowBytes + column, {out, run * span}, read);
+    break;
+  case RowReader::Safetensors: readSafetensorsRows(rows, start, run, column, span, out, read); break;
   case RowReader::GgufNvfp4: readGgufNvfp4Rows(rows, start, run, column, span, out); break;
   case RowReader::QuantizedBfloat16: quantizeRows(rows, start, run, column, span, out); break;
   case RowReader::QuantizedFloat16: quantizeFloat16Rows(rows, start, run, column, span, out); break;
+  case RowReader::ScaledFloat8: scaleFloat8Rows(rows, start, run, column, span, out); break;
   }
 }
 
@@ -368,7 +407,7 @@ void readSourceRows(const gguf::TensorRows &rows, uint64_t start, uint64_t run, 
 // its MLX checkpoint (64 GB M5 Pro, 11-19). A column piece of a wide row is
 // read row by row, as whole rows would multiply the bytes read.
 void readRows(const gguf::TensorRows &rows, uint64_t first, uint64_t count, uint64_t column, uint64_t span,
-              uint8_t *to) {
+              uint8_t *to, SourceRead read = SourceRead::Plain) {
   if (!validWindow(rows) || first > rows.rows || count > rows.rows - first || column > rows.imageRowBytes() ||
       span > rows.imageRowBytes() - column)
     throw GgufError("prepared weight rows are out of bounds");
@@ -383,10 +422,10 @@ void readRows(const gguf::TensorRows &rows, uint64_t first, uint64_t count, uint
     uint8_t *out = to + row * span;
     if (wholeWindows && span != rows.rowBytes) {
       wholeRows.resize(run * rows.rowBytes);
-      readSourceRows(rows, start, run, 0, rows.rowBytes, wholeRows.data());
+      readSourceRows(rows, start, run, 0, rows.rowBytes, wholeRows.data(), read);
       for (uint64_t r = 0; r < run; ++r) std::memcpy(out + r * span, wholeRows.data() + r * rows.rowBytes + column, span);
     } else {
-      readSourceRows(rows, start, run, column, span, out);
+      readSourceRows(rows, start, run, column, span, out, read);
     }
     row += run;
   }
@@ -431,13 +470,19 @@ void transposeToFloat32(const uint8_t *values, uint64_t rows, uint64_t columns, 
     }
 }
 
-// Writes the F32 1 + w of `count` BF16 RMSNorm weights w, which transformers
-// stores 1 below the weights the norm multiplies by.
-void centeredNorm(const uint8_t *values, uint64_t count, uint8_t *to) {
+// Writes the F32 1 + w of `count` BF16 or F32 RMSNorm weights w, which
+// transformers stores 1 below the weights the norm multiplies by.
+void centeredNorm(const uint8_t *values, uint64_t count, bool bfloat16, uint8_t *to) {
   for (uint64_t i = 0; i < count; ++i) {
-    uint16_t weight;
-    std::memcpy(&weight, values + 2 * i, 2);
-    const float value = 1.0F + widenBfloat16(weight);
+    float weight;
+    if (bfloat16) {
+      uint16_t bits;
+      std::memcpy(&bits, values + 2 * i, 2);
+      weight = widenBfloat16(bits);
+    } else {
+      std::memcpy(&weight, values + 4 * i, 4);
+    }
+    const float value = 1.0F + weight;
     std::memcpy(to + 4 * i, &value, 4);
   }
 }
@@ -494,7 +539,11 @@ void addCopyTasks(uint8_t *image, const gguf::Copy &copy, std::vector<std::funct
         case gguf::Conversion::WidenToFloat32:
           widenToFloat32(staging.data(), count * width / 2, rows.type == ggml::kF16, to);
           break;
-        case gguf::Conversion::CenteredNorm: centeredNorm(staging.data(), count * width / 2, to); break;
+        case gguf::Conversion::CenteredNorm: {
+          const bool bfloat16 = rows.type == ggml::kBF16;
+          centeredNorm(staging.data(), count * width / (bfloat16 ? 2 : 4), bfloat16, to);
+          break;
+        }
         case gguf::Conversion::Decay: {
           const bool bfloat16 = rows.type == ggml::kBF16;
           writeGdnDecay(staging.data(), count * width / (bfloat16 ? 2 : 4), bfloat16, to);
@@ -767,7 +816,7 @@ bool exactlyBfloat16(const WeightSource &file, uint64_t offset, uint64_t values)
   });
 }
 
-void readRepackRows(const gguf::Repack &repack, uint64_t first, uint64_t count, uint8_t *to) {
+void readRepackRows(const gguf::Repack &repack, uint64_t first, uint64_t count, uint8_t *to, SourceRead read) {
   uint64_t sourceRows = 0;
   for (const gguf::TensorRows &tensor : repack.sources) sourceRows += tensor.rows;
   if (first > sourceRows || count > sourceRows - first) throw GgufError("repack rows are out of bounds");
@@ -776,7 +825,7 @@ void readRepackRows(const gguf::Repack &repack, uint64_t first, uint64_t count, 
   for (const gguf::TensorRows &tensor : repack.sources) {
     const uint64_t begin = std::max(first, start), end = std::min(first + count, start + tensor.rows);
     if (begin < end)
-      readRows(tensor, begin - start, end - begin, 0, rowBytes, to + (begin - first) * rowBytes);
+      readRows(tensor, begin - start, end - begin, 0, rowBytes, to + (begin - first) * rowBytes, read);
     start += tensor.rows;
   }
 }

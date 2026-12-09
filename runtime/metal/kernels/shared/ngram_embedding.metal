@@ -180,7 +180,10 @@ kernel void ngram_embedding_history(device const bfloat *input [[buffer(0)]],
 // mask the GPU wrote (acceptance's retained rows, paths[l]) of the lane's
 // rows its entry of the step's layout holds: threadgroup (j, y, lane), from
 // the lane's history before (history_in l) to its history after
-// (history_out l). A lane whose rows run past the step's writes nothing.
+// (history_out l). A fold (p.fold_rows) takes the path's first p.fold_rows
+// rows alone, the history the commit writes where the lane retained exactly
+// those, and a path of fewer leaves its history_out as it was. A lane whose
+// rows run past the step's writes nothing.
 kernel void ngram_embedding_commit(device const bfloat *input [[buffer(0)]],
                                    device const bfloat *history_in0 [[buffer(1)]],
                                    device const bfloat *history_in1 [[buffer(2)]],
@@ -211,8 +214,9 @@ kernel void ngram_embedding_commit(device const bfloat *input [[buffer(0)]],
 // The table rows of each lane's rows of a verify step (model/Qwen4Steps.cpp
 // qwen4PleRows on the CPU): heads of the 2- to ngram-gram hashes of the row's
 // token and those before it on its path, cut at EOS or the sequence's start.
-// A thread per row of the step: its lane is the last whose first row is at
-// most it. A row of no lane, past that lane's rows (VerifyRowsParams), takes
+// A thread per row of the step (of whole threadgroups, whose threads past the
+// step's rows write nothing): its lane is the last whose first row is at most
+// it. A row of no lane, past that lane's rows (VerifyRowsParams), takes
 // the table rows of lane 0's anchor, whose token it carries: rows of the
 // table, which the step's PLE gathers by them, and the same rows, which a
 // streamed table stages once.
@@ -223,6 +227,7 @@ kernel void ngram_embedding_hash(device const uint *tokens [[buffer(0)]],
                                  device uint *indices [[buffer(4)]],
                                  constant NgramHashParams &p [[buffer(5)]],
                                  uint index [[thread_position_in_grid]]) {
+  if (index >= p.rows) return;
   uint lane = 0;
   for (uint l = 1; l < min(p.lanes, uint(SPLASH_MAXIMUM_BATCH_WIDTH)); ++l)
     lane = index >= lane_rows[l].first ? l : lane;

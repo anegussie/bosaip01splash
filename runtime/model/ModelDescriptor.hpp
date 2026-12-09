@@ -67,6 +67,9 @@ struct ModelDescriptor final {
   // The target's RoPE scaling (servedFor), which stretches the window
   // capabilities states beyond the layout's native one.
   RopeScaling ropeScaling;
+  // The folder of a looped Qwen4's adapter (withLoopAdapter), whose loop its
+  // target's layout runs.
+  std::optional<std::filesystem::path> loopAdapter;
 
   // A model installed with --language-only has no vision tower: it loads no
   // vision weights and serves no image requests.
@@ -81,8 +84,19 @@ struct ModelDescriptor final {
   [[nodiscard]] ops::Int8Activations activations() const noexcept {
     return std::visit([](const auto &layout) { return layout.activations; }, target);
   }
+  // The KV formats its starts take (QwenTargetDimensions::kvFormats).
+  [[nodiscard]] kv::Formats kvFormats() const noexcept {
+    return std::visit([](const auto &layout) { return layout.kvFormats; }, target);
+  }
   [[nodiscard]] bool valid() const noexcept;
 };
+
+// Why `model` does not take the KV format `format`: one its family does
+// not (ModelDescriptor::kvFormats), as the message a start stops with names
+// it and the families that take it; none where it does. The engine's start
+// (engine::RuntimeResources::create) and every runtime's geometry
+// (RuntimeGeometry::from) ask before they plan anything of it.
+[[nodiscard]] std::optional<std::string> kvFormatRefusal(const ModelDescriptor &model, kv::Format format);
 
 // Derives the capabilities and cache layouts the engine consumes from the
 // concrete target and draft layouts.
@@ -101,6 +115,13 @@ inspectModelRoot(const std::filesystem::path &root);
 // the family's YaRN window, or the native one of a family YaRN does not
 // serve, or for a model that is already scaled.
 [[nodiscard]] ModelDescriptor servedFor(ModelDescriptor model, uint32_t contextTokens);
+// `model` with the loop adapter in `adapter` (model/Qwen4Loop.hpp): its
+// manifest's loop over the target's layers (Qwen4ExpLayout::withLoop), the
+// KV and state of every layer application, the draft reading the last pass's
+// rows of each layer it reads, and a source identity of the adapter's files
+// too. std::invalid_argument for a target other than a Qwen4 one, or a
+// manifest whose loop or steps Splash does not run.
+[[nodiscard]] ModelDescriptor withLoopAdapter(ModelDescriptor model, const std::filesystem::path &adapter);
 
 // What a family's layout gives the options a start takes, which the
 // installer reports to the app (the engine's families command): whether its
@@ -108,8 +129,8 @@ inspectModelRoot(const std::filesystem::path &root);
 // it keeps GDN state; whether it has a PLE n-gram table; whether its
 // attention selects KV blocks, which a cache reads back from the SSD
 // (SparseKvShape); whether every FFN layer is dense, as the ANE split takes
-// them (aneFfnLayers); and its native window and the most context it serves,
-// past that window with YaRN (servedFor).
+// them (aneFfnLayers); its native window and the most context it serves,
+// past that window with YaRN (servedFor); and the KV formats it takes.
 struct FamilyFacts final {
   std::string_view family;
   bool experts = false;
@@ -121,6 +142,8 @@ struct FamilyFacts final {
   uint32_t maximumContextTokens = 0;
   // Its default --activations (QwenTargetDimensions::activations), as the option spells it.
   std::string_view activations = "auto";
+  // The --kv-format values it takes (QwenTargetDimensions::kvFormats).
+  kv::Formats kvFormats = kv::kElementFormats;
 };
 
 // Each family's facts, in kFamilies' order.

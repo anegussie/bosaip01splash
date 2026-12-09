@@ -44,6 +44,7 @@
 #include <vector>
 
 #include <fcntl.h>
+#include <sys/param.h>
 #include <unistd.h>
 
 namespace {
@@ -633,6 +634,7 @@ template <class Layout = Qwen3_8Layout> Layout syntheticTarget() {
     target.vocabularySize = 256;
     // Not the Qwen tokenizer's 248,320 tokens: its draft proposes from all of them.
     target.draftVocabulary = {};
+    target.narrowDraftVocabulary = {};
     target.convolutionDimension = 512;
     target.gdnKeyHeads = 2;
     target.gdnValueHeads = 4;
@@ -1341,6 +1343,7 @@ Qwen4ExpLayout syntheticFlashNext() {
     target.hiddenSize = 256;
     target.vocabularySize = 256;
     target.draftVocabulary = {};
+    target.narrowDraftVocabulary = {};
     target.gdnKeyHeads = 2;
     target.gdnValueHeads = 2;
     target.gdnHeadDimension = 128;
@@ -1543,30 +1546,54 @@ void testSyntheticFlashNext(MetalBackend &backend, const std::filesystem::path &
                 weights.pleTable.rows().formatId == quant_affine_format_of(4, 32),
             "an MLX Flash-Next's PLE hash or table is not its checkpoint's");
 
-    // Streamed, rows across the shards' boundaries.
-    splash::model::WeightImages streamedImages(backend, "sources");
-    splash::model::SafetensorsTargetLoader streaming(
-        backend, streamedImages, root / "target", splash::model::safetensorsTargetPlan(target),
-        {.cacheBytes = 1 << 20, .readers = std::make_shared<splash::model::SsdReaders>(splash::model::kSsdReaders)});
-    const Qwen4ExpWeights streamed =
-        splash::model::loadQwen4ExpWeights(backend, target, splash::model::QwenTargetFiles{std::ref(streaming)});
-    require(streamed.streamedTable && streamed.pleFormat == quant_affine_format_of(4, 32),
-            "an MLX Flash-Next's table did not stream");
-    const uint32_t rowBytes = streamed.streamedTable->table().rowBytes;
-    const std::vector<uint32_t> ids{0, 63, 64, 191, 130};
-    std::vector<uint8_t> rows(ids.size() * rowBytes);
-    std::vector<uint32_t> slots(ids.size());
-    streamed.streamedTable->stage(ids, rows, slots, splash::model::SparseRowUse::Decode);
-    for (size_t index = 0; index < ids.size(); ++index) {
-        const uint32_t shard = ids[index] / kPleShardRows, row = ids[index] % kPleShardRows;
-        const std::vector<uint8_t> expected = af4g32Row(
-            tensors, "language_model.model.layers.0.ple.ple_embedding.ngram_embedding.shards." + std::to_string(shard),
-            row, target.pleHeadDimension);
-        require(expected.size() == rowBytes &&
-                    std::equal(expected.begin(), expected.end(), rows.begin() + uint64_t{slots[index]} * rowBytes),
-                "an MLX Flash-Next's streamed PLE row " + std::to_string(ids[index]) +
-                    " is not its shard's group scales, biases and codes");
-    }
+    // Streamed, rows across the shards' boundaries, the same with
+    // --ple-file-cache off, the default, and on. Off, the reader never opens
+    // the shards again (nor samples the host, which only the files opened
+    // again read by): the descriptors open on the file while the table
+    // streams are the checkpoint's alone; on, one more for each file of the
+    // table's scales and biases.
+    const std::filesystem::path shard = std::filesystem::canonical(root / "target" / "model.safetensors");
+    const auto openDescriptors = [&] {
+        uint32_t count = 0;
+        char path[MAXPATHLEN];
+        for (int descriptor = 0; descriptor < getdtablesize(); ++descriptor)
+            if (fcntl(descriptor, F_GETPATH, path) == 0 && std::filesystem::path(path) == shard) ++count;
+        return count;
+    };
+    const auto streamRows = [&](bool fileCache) {
+        splash::model::WeightImages streamedImages(backend, "sources");
+        splash::model::SafetensorsTargetLoader streaming(
+            backend, streamedImages, root / "target", splash::model::safetensorsTargetPlan(target),
+            {.cacheBytes = 1 << 20,
+             .readers = std::make_shared<splash::model::SsdReaders>(splash::model::kSsdReaders),
+             .fileCache = fileCache});
+        const Qwen4ExpWeights streamed =
+            splash::model::loadQwen4ExpWeights(backend, target, splash::model::QwenTargetFiles{std::ref(streaming)});
+        require(streamed.streamedTable && streamed.pleFormat == quant_affine_format_of(4, 32),
+                "an MLX Flash-Next's table did not stream");
+        const uint32_t rowBytes = streamed.streamedTable->table().rowBytes;
+        const std::vector<uint32_t> ids{0, 63, 64, 191, 130};
+        std::vector<uint8_t> rows(ids.size() * rowBytes);
+        std::vector<uint32_t> slots(ids.size());
+        streamed.streamedTable->stage(ids, rows, slots, splash::model::SparseRowUse::Decode);
+        for (size_t index = 0; index < ids.size(); ++index) {
+            const uint32_t shard = ids[index] / kPleShardRows, row = ids[index] % kPleShardRows;
+            const std::vector<uint8_t> expected = af4g32Row(
+                tensors, "language_model.model.layers.0.ple.ple_embedding.ngram_embedding.shards." + std::to_string(shard),
+                row, target.pleHeadDimension);
+            require(expected.size() == rowBytes &&
+                        std::equal(expected.begin(), expected.end(), rows.begin() + uint64_t{slots[index]} * rowBytes),
+                    "an MLX Flash-Next's streamed PLE row " + std::to_string(ids[index]) +
+                        " is not its shard's group scales, biases and codes, with --ple-file-cache " +
+                        (fileCache ? "on" : "off"));
+        }
+        return openDescriptors();
+    };
+    const uint32_t before = openDescriptors();
+    const uint32_t uncached = streamRows(false), cached = streamRows(true);
+    require(uncached == before + 1, "with --ple-file-cache off a streamed MLX table opened its file again");
+    require(cached == before + 2, "with --ple-file-cache on a streamed MLX table did not open its file again");
+    require(openDescriptors() == before, "a streamed MLX table left its file open");
 }
 
 // The tensors of an MLX Qwen3.8-Flash-Next (flashNextTensors) whose
@@ -1592,6 +1619,117 @@ std::vector<SyntheticTensor> randomHyperTensors(const Qwen4ExpLayout &g) {
         }
     }
     return tensors;
+}
+
+// A loop adapter as Looped-Qwen4-35B-A3B's release writes it, over a looped
+// synthetic Flash-Next (three passes, a mixer before weight layer 1): its
+// norms load as the F32 1 + w, its projections, which it stores transposed
+// in BF16, as the F32 rows of their outputs, its tanh gates as they are, the
+// raw gates beside them unread, in the order the target's steps read them; a
+// tensor the steps do not read, a projection of another shape and a rank the
+// mix rows cannot hold are refused.
+void testSyntheticLoopAdapter(MetalBackend &backend, const std::filesystem::path &root) {
+    const Qwen4ExpLayout layout = syntheticFlashNext().withLoop(1, 2, 3, uint64_t{1} << 1);
+    const uint64_t streams = layout.hyperConnections, hidden = layout.hiddenSize, width = layout.streamWidth();
+    const auto floats = [](std::vector<uint64_t> shape, const std::function<float(uint64_t)> &value) {
+        uint64_t count = 1;
+        for (const uint64_t size : shape) count *= size;
+        std::vector<uint8_t> data(count * 4);
+        for (uint64_t i = 0; i < count; ++i) {
+            const float v = value(i);
+            std::memcpy(data.data() + 4 * i, &v, 4);
+        }
+        return data;
+    };
+    // A transposed projection [inputs][outputs] of values exact in bf16.
+    const auto entry = [](uint64_t input, uint64_t output) { return float(int((input * 7 + output * 3) % 15) - 7) / 8; };
+    const auto transposed = [&](uint64_t inputs, uint64_t outputs) {
+        std::vector<uint8_t> data(inputs * outputs * 2);
+        for (uint64_t i = 0; i < inputs; ++i)
+            for (uint64_t o = 0; o < outputs; ++o) {
+                uint32_t bits;
+                const float v = entry(i, o);
+                std::memcpy(&bits, &v, 4);
+                const uint16_t high = static_cast<uint16_t>(bits >> 16);
+                std::memcpy(data.data() + 2 * (i * outputs + o), &high, 2);
+            }
+        return data;
+    };
+    const auto constant = [&](float value) { return floats({streams, hidden}, [=](uint64_t) { return value; }); };
+    const auto tensors = [&](uint64_t rank, uint64_t entryUpInputs) {
+        std::vector<SyntheticTensor> result{
+            {"workspace_entry.norm_s.weight", "F32", {streams, hidden}, constant(0.5f)},
+            {"workspace_entry.norm_a.weight", "F32", {streams, hidden}, constant(0.25f)},
+            {"workspace_entry.entry_a_t", "BF16", {2 * width, rank}, transposed(2 * width, rank)},
+            {"workspace_entry.entry_b_t", "BF16", {rank, entryUpInputs}, transposed(rank, entryUpInputs)},
+            {"mixer.1.norm.weight", "F32", {streams, hidden}, constant(-0.5f)},
+            {"mixer.1.mix_a_t", "BF16", {width, rank}, transposed(width, rank)},
+            {"mixer.1.mix_b_t", "BF16", {rank, width}, transposed(rank, width)}};
+        for (const uint32_t pass : {1u, 2u}) {
+            const std::string prefix = "pass." + std::to_string(pass) + ".";
+            result.push_back({prefix + "workspace_entry.gs_tanh", "F32", {streams, hidden}, constant(0.125f * pass)});
+            result.push_back({prefix + "workspace_entry.gm_tanh", "F32", {streams, hidden}, constant(0.25f * pass)});
+            result.push_back({prefix + "workspace_entry.gm", "F32", {streams, hidden}});
+            for (const std::string gate : {"one_plus_dkappa", "gamma"}) {
+                const float value = gate == "gamma" ? 0.5f * pass : 1.0f + 0.0625f * pass;
+                result.push_back({prefix + "mixer.1." + gate + "_tanh", "F32", {streams, hidden}, constant(value)});
+                result.push_back({prefix + "mixer.1." + gate, "F32", {streams, hidden}});
+            }
+        }
+        return result;
+    };
+    const auto load = [&](const std::string &name, const std::vector<SyntheticTensor> &adapter) {
+        const std::filesystem::path directory = root / name;
+        splash::test::writeSyntheticShard(directory / splash::model::kLoopAdapterWeights, adapter);
+        splash::model::WeightImages images(backend, "sources");
+        splash::model::Qwen4LoopFiles files(backend, images, directory, layout);
+        WeightFile file = files.open();
+        return splash::model::readQwen4Loop(file, layout);
+    };
+
+    const splash::model::Qwen4LoopWeights loop = load("released", tensors(8, width));
+    const auto every = [](const splash::metal::MetalBuffer &buffer, uint64_t count, float value) {
+        const auto *values = static_cast<const float *>(buffer.contents());
+        return std::all_of(values, values + count, [=](float v) { return v == value; });
+    };
+    const auto norm = [&](const splash::ops::NormWeights &weights, float value) {
+        return weights.float32 && every(weights.buffer, width, value);
+    };
+    // Output o's row holds input i's value at column i.
+    const auto rowsOfOutputs = [&](const splash::ops::Projection &projection, uint64_t outputs, uint64_t inputs) {
+        const auto &segment = projection.blocks().segments.front();
+        if (projection.outputSize != outputs || projection.inputSize != inputs ||
+            segment.formatId != splash::ops::QuantizedSegment::kFloat32)
+            return false;
+        const auto *values = static_cast<const float *>(segment.plane0.contents());
+        for (uint64_t o = 0; o < outputs; ++o)
+            for (uint64_t i = 0; i < inputs; ++i)
+                if (values[o * inputs + i] != entry(i, o)) return false;
+        return true;
+    };
+    require(loop.rank == 8 && norm(loop.exitNorm, 1.5f) && norm(loop.anchorNorm, 1.25f) &&
+                rowsOfOutputs(loop.entryDown, 8, 2 * width) && rowsOfOutputs(loop.entryUp, width, 8),
+            "a loop adapter's entry did not load as the F32 1 + w of its norms and its projections' output rows");
+    require(loop.mixers.size() == 1 && loop.mixers[0].layer == 1 && norm(loop.mixers[0].norm, 0.5f) &&
+                rowsOfOutputs(loop.mixers[0].down, 8, width) && rowsOfOutputs(loop.mixers[0].up, width, 8),
+            "a loop adapter's mixer did not load as its weight layer's norm and projections");
+    bool gates = loop.passes.size() == 2;
+    for (uint32_t pass = 1; gates && pass <= 2; ++pass) {
+        const splash::model::Qwen4LoopPass &weights = loop.passes[pass - 1];
+        gates = every(weights.entry.first, width, 0.125f * pass) && every(weights.entry.second, width, 0.25f * pass) &&
+                weights.mixers.size() == 1 && every(weights.mixers[0].first, width, 1.0f + 0.0625f * pass) &&
+                every(weights.mixers[0].second, width, 0.5f * pass);
+    }
+    require(gates, "a loop adapter's gates did not load as each pass's tanh gates");
+
+    std::vector<SyntheticTensor> extra = tensors(8, width);
+    extra.push_back({"pass.1.mixer.1.gamma_lora", "F32", {streams, hidden}});
+    rejects([&] { (void)load("extra", extra); }, "holds a tensor Splash does not run: pass.1.mixer.1.gamma_lora",
+            "a loop adapter with a tensor the steps do not read loaded");
+    rejects([&] { (void)load("narrow", tensors(8, width - 8)); }, "shape does not match: workspace_entry.entry_b_t",
+            "a loop adapter projection of another shape loaded");
+    rejects([&] { (void)load("rank", tensors(12, width)); }, "rank is not a multiple of 8",
+            "a loop adapter of rank 12 loaded");
 }
 
 // The same tensors as mlx-community's and unsloth's Qwen4-35B-A3B MLX
@@ -1782,6 +1920,7 @@ int main(int argc, const char *argv[]) {
         testSyntheticFlintModel(production, temporary.path() / "flint-model");
         testSyntheticFlashNext(production, temporary.path() / "flash-next");
         testSyntheticQwen4MlxCommunity(production, temporary.path() / "qwen4-mlx-community");
+        testSyntheticLoopAdapter(production, temporary.path() / "loop-adapter");
         for (const auto checkpoint : {splash::test::FloatCheckpoint::ModelOptimizer,
                                       splash::test::FloatCheckpoint::CompressedTensors}) {
             const std::string at = checkpoint == splash::test::FloatCheckpoint::ModelOptimizer ? "model-optimizer"

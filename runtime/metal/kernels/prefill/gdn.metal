@@ -26,10 +26,11 @@ inline void gdn_scan_prefill_phase(
     device const bfloat *q, device const bfloat *k, device const bfloat *v,
     device const float *decay, device const bfloat *beta,
     device const State *state_in, device State *state_out,
-    device bfloat *output, uint tokens, threadgroup bfloat *keys,
-    threadgroup bfloat *queries, threadgroup bfloat *values,
-    threadgroup float *gates, threadgroup bfloat *out_stage, uint group,
-    uint thread_index, uint lane, uint simd_group) {
+    device bfloat *output, uint tokens,
+    threadgroup bfloat *keys, threadgroup bfloat *queries,
+    threadgroup bfloat *values, threadgroup float *gates,
+    threadgroup bfloat *out_stage,
+    uint group, uint thread_index, uint lane, uint simd_group) {
   constexpr uint Columns = 16;
   constexpr uint LanesPerRow = HeadDim / Columns;
   constexpr uint RowsPerThread = 2;
@@ -119,9 +120,8 @@ inline void gdn_scan_prefill_phase(
     const uint count = min(Block, tokens - start);
     for (uint t = 0; t < count; ++t) {
       const float d = gates[t], b = gates[Block + t];
-      const threadgroup bfloat4 *key =
-          reinterpret_cast<const threadgroup bfloat4 *>(keys + t * HeadDim +
-                                                        column);
+      const threadgroup bfloat4 *key = reinterpret_cast<const threadgroup bfloat4 *>(
+          keys + t * HeadDim + column);
       const threadgroup bfloat4 *query =
           reinterpret_cast<const threadgroup bfloat4 *>(queries + t * HeadDim +
                                                         column);
@@ -209,11 +209,11 @@ inline void gdn_scan_prefill_phase(
       uint thread_index [[thread_index_in_threadgroup]],                      \
       uint lane [[thread_index_in_simdgroup]],                                \
       uint simd_group [[simdgroup_index_in_threadgroup]]) {                   \
-    threadgroup bfloat keys[GdnScanBlock * HeadDim];                          \
-    threadgroup bfloat queries[GdnScanBlock * HeadDim];                       \
-    threadgroup bfloat values[GdnScanBlock * SPLASH_GDN_SCAN_STATE_ROWS];   \
+    alignas(16) threadgroup bfloat keys[GdnScanBlock * HeadDim];              \
+    alignas(16) threadgroup bfloat queries[GdnScanBlock * HeadDim];           \
+    alignas(16) threadgroup bfloat values[GdnScanBlock * SPLASH_GDN_SCAN_STATE_ROWS]; \
     threadgroup float gates[2 * GdnScanBlock];                                \
-    threadgroup bfloat out_stage[GdnScanBlock * SPLASH_GDN_SCAN_STATE_ROWS];  \
+    threadgroup bfloat out_stage[GdnScanBlock * SPLASH_GDN_SCAN_STATE_ROWS];   \
     gdn_scan_prefill_phase<KeyHeads, ValueHeads, HeadDim, State>(             \
         q, k, v, decay, beta, state_in, state_out, output, params.tokens,     \
         keys, queries, values, gates, out_stage, group, thread_index, lane,   \
