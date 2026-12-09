@@ -87,6 +87,7 @@ Four commits on `option27-perf-20261204` (`fda66458`, `8448a6c3`, `2fba42db`,
 | `2026-12-09` (`13:21`, Vision) | `src-0190726b` (`3,850 MiB`, awake, 5-trial HTTP) | 3,956 (38.6%) | **174 MiB** | **922.1 tok/s** (**1,016.6** @ 6.2K, 964.2 @ 26.3K) | **45.6 tok/s** (41.4–51.5, 67.8% draft acc) | 81.3% (11,549 prefetched) | **0.512 ms** p50 | **1.33 ms** | **0 B** |
 | `2026-12-09` (`14:16`, Vision) | `4cfe51b6` (+ upstream `90755113`, `int8`, `3,850 MiB`, `nominal`) | 3,956 (38.6%) | **174 MiB** | **1,091.6 tok/s** @ 6.1K (829.7 avg) | **50.4 tok/s** (45.6–**55.8**, 81.6% draft acc) | — | — | — | **0 B** |
 | `2026-12-09` (`15:02`, Vision) | `2ce75847` (`incoai` draft + `--weights auto` + `3,930 MiB`, `fair`) | **4,026 (39.3%)** | **174 MiB** | **937.6 tok/s** @ 9.0K (+16.7% vs baseline) | **62.1 tok/s** (60.6–**67.3**, 4.1–4.7 tok/cyc) | 74.9% | — | — | **0 B** |
+| `2026-12-09` (`15:05`, Vision live) | `2ce75847` (15-turn coding 4K→72.8K, `incoai`, `3,930 MiB`, `fair`) | **4,026 (39.3%)** | **174 MiB** | **796–960 tok/s** (4K–41K), 507–686 (48K–72.8K) | **39.6–43.9 tok/s** (4K–41K), 29.0–39.7 (48K–72.8K, up to **5.9 tok/cyc**) | 75.0% (37.7K prefetched) | **1.024 ms** p50 | **0.128 ms** p50 | 180.6 MiB (1 turn @ 72.8K, 80.6% hot hit, 244 ms total) |
 
 ### Matched 3-way A/B on `2ce75847` (2026-12-09, Vision ON, `10.5G`, `thermal: fair`, 4-trial suite)
 
