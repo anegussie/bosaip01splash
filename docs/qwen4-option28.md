@@ -1,0 +1,93 @@
+# Qwen4 launcher option 28
+
+Option 28 serves `ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF:IQ2_S` (paired with the
+repository's `ngram/Qwen4-35B-A3B-ngram-Q8_0.gguf` as shard 2) in text mode with
+the `RadixArk/Qwen4-35B-A3B-Dflash2` draft. The launcher pins the revisions and
+symlinks both shards into `~/Library/Caches/Splash/models/qwen4-option28-gsq-iq2-s`.
+
+## Start the server
+
+```bash
+~/startllamacpp.sh --direct 28
+```
+
+The launcher uses the Qwen4-capable binary at `~/splash/qwen4-option27/splash`
+(branch `option27-perf-20261204`). Set `SPLASH_QWEN4_BIN` if you installed it
+elsewhere. The default API is `http://127.0.0.1:1235/v1` and the served model
+alias is `qwen4-35b-a3b-gsq-iq2-s-splash`.
+
+## Memory and context
+
+| Setting | Default profile |
+| --- | --- |
+| Metal allocation cap | 10.5 GiB |
+| Persistent KV and prefix cache on SSD | 8 GiB |
+| KV quantization | Symmetric INT8 |
+| Active requests | 1 |
+| Prefill chunks | 2,048 tokens |
+| Draft verification | `auto` |
+| Expert store | Requested 4,646 MiB (`4,644 MiB` actual: `4,470 MiB` arena + `174 MiB` staging, `4,649 / 10,240` slots = `45.4%`) |
+| N-gram table | 20.75 GiB (`Q8_0`) on SSD, with a 160 MiB (`903,334`-row) row cache |
+| Server context | `auto` (`90,097` resident KV tokens, `364,241` spilled KV tokens on SSD) |
+
+The persistent cache is stored under
+`~/Library/Caches/Splash/qwen4-option28-gsq-iq2-s`. The tuned `4646M` expert
+split applies automatically when `SPLASH_QWEN4_GSQ_MAX_MEMORY=10.5G`,
+`SPLASH_QWEN4_GSQ_MAX_CONTEXT=auto`, `SPLASH_QWEN4_GSQ_MAX_CACHE_DISK=8G`, and
+`SPLASH_QWEN4_GSQ_EXPERT_MEMORY` is unset.
+
+## Mixed-quant `ExpertStore` optimizations (2026-12-08)
+
+Unlike Option 27 (`UD-IQ3_XXS`, 3 distinct `(gate, up, down)` MoE layouts),
+Option 28's GSQ-RCO quant uses **17 distinct layouts** across its 40 MoE blocks
+(8 single-block layouts + 9 multi-block layouts). The original per-layout pool
+design pinned all 8 single-block layouts at 100% and starved 21 of the 32
+streamed layers at `16.7–20.0%` residency (floor == cap == `4,646 MiB` across
+17 chunks).
+
+Four commits on `option27-perf-20261204` (`fda66458`, `8448a6c3`, `2fba42db`,
+`d1687c7c`; with the read-ahead cap experiment `7508eb2b` reverted in
+`3584f23c`) resolved this:
+
+1. **Contiguous-slab `ExpertChunks::ofSlab` + Metal `slot_stride` (`fda66458`)**:
+   Added `slot_stride` and per-projection `plane_offset[3]` to `MoE.h` and the
+   MoE Metal kernels (`moe_expert_slab.h`, `moe_gguf.metal`, `moe_int8.metal`,
+   `gguf_repack.metal`), allowing layers with different quant formats to share
+   unified slab-size pools with zero per-plane max padding waste. Models with
+   `<= 3` distinct layouts (such as Option 27) keep the exact legacy path.
+2. **Hybrid pinning + 3-bucket DP pooling (`8448a6c3`)**:
+   For models with `> 3` layouts, pins the smallest layers (`<= 80%` of median
+   slab size, up to 20% of blocks — 8 layers on Option 28) 100% resident in
+   their exact unpadded layout (eliminating their GPU↔Host syncs) and partitions
+   the remaining 32 layers into 3 optimal contiguous slab buckets.
+3. **Lean single-request staging (`2fba42db`)**:
+   When `--max-concurrent-requests 1`, sizes `ExpertStore` staging to `16`
+   cycle rows (`128` places, `174 MiB`) instead of `32` cycle rows (`256`
+   places, `348 MiB`), returning **~174 MiB** directly to resident expert slots
+   (`4,498 → 4,649` slots).
+4. **Zero-miss load fast path & off-critical-path `publish()` (`d1687c7c`)**:
+   Skips `stage()` and `readers->halt()` on blocks with zero missing experts,
+   moves `publish()` into `startAhead()` after GPU release, and reuses scratch
+   vectors across layers.
+
+## Measured live performance (Apple M5, 8-core GPU, 16 GiB RAM)
+
+| Run (2026-12-08) | Build | Slots | Staging | Prefill PP | Decode TPS | Decode hit (streamed) | `work_ms` / cyc | Max `resume_ms` | Active KV spill |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `11:20:55` (baseline) | 17 pools | 4,352 (21 layers starved) | 348 MiB | 675.2 tok/s | 37.4 tok/s | 77.3% | 21.90 ms | 1,496.1 ms | 0 B |
+| `14:10:25` | `8448a6c3` (`pin=8` + 3-bucket) | 4,498 (43.9%) | 348 MiB | 583.4 tok/s | 40.5 tok/s (peak 55.5) | 84.3% | 17.06 ms | 315.9 ms | 0 B |
+| `15:56:11` | `d1687c7c` (+ lean staging + fast path) | **4,649 (45.4%)** | **174 MiB** | **761.9 tok/s** (101K @ 888.5) | **44.2 tok/s** (41.8–47.3) | 83.4% (~86.7% all 40) | 20.43 ms | **12.5 ms** | **0 B** |
+| `21:17:09` | `3584f23c` (reverted cap, awake) | **4,649 (45.4%)** | **174 MiB** | **634.6 tok/s** (55K @ 798.2) | **47.0–56.0 tok/s** awake (40.6 overall incl. display-sleep) | 83.4% (28.0% misses prefetched) | **19.39 ms** | 1,547.3 ms (sleep wake) | **0 B** |
+
+### Operational notes
+- **Thermals & display sleep:** On a passively cooled 16 GiB M5, hitting
+  `thermal: fair → critical` cuts sustained decode by ~15–20%. Letting the
+  display sleep during unattended runs triggers macOS idle throttling (~`30–32 tok/s`
+  even at `thermal=nominal`), recovering immediately to `47–56 tok/s` once awake;
+  use `caffeinate -d -i -m -s` for unattended long sessions.
+- **No active KV spill:** Across all runs up to `73.7K` active tokens,
+  `spilled_kv_read_bytes` remained `0 B` under the `90,097`-token resident KV
+  ceiling.
+
+See also [Qwen4 launcher option 27](qwen4-option27.md) for client setup (Pi and
+OpenCode) and `[PERF]` monitor log format.
