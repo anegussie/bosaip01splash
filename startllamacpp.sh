@@ -550,7 +550,7 @@ splash_flash_next_model_args() {
                      --ple-memory "$SPLASH_FLASH_NEXT_PLE_MEMORY"
                      --max-memory "$SPLASH_FLASH_NEXT_MAX_MEMORY")
   if [[ "${choice:-}" == "21" ]]; then
-    splash_model_args+=(--draft-model "$SPLASH_FLASH_NEXT_DFLASH2_MODEL" --verify-rows auto)
+    splash_model_args+=(--draft-model "$SPLASH_FLASH_NEXT_DFLASH2_MODEL" --verify-rows auto --weights auto)
     if [[ "$SPLASH_FLASH_NEXT_Q2_PRESENCE_PENALTY" != "0" ]]; then
       splash_model_args+=(--sampling-default "presence_penalty=${SPLASH_FLASH_NEXT_Q2_PRESENCE_PENALTY}")
     fi

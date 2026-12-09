@@ -397,6 +397,7 @@ static_assert([] {
 struct TargetArenaLayout final {
   std::array<uint64_t, targetTensorCount> sizes{};
   std::array<uint64_t, targetTensorCount> offsets{};
+  uint64_t carried = 0;
   uint64_t bytes = 0;
 };
 
@@ -422,6 +423,7 @@ struct TargetArenaLayout final {
     cursor = checkedAdd(cursor, alignUp(layout.sizes[index]), "target arena");
     total = std::max(total, cursor);
   }
+  layout.carried = carried;
   layout.bytes = total;
   return layout;
 }
@@ -583,8 +585,19 @@ public:
         base_(backend.allocateBuffer(bytes_, metal::BufferStorage::Shared, "qwen-shared-prefill")),
         target_(backend, base_, 0, geometry.target, prefillTargetRows(geometry, operators)) {
     const auto sizes = prefillTensorBytes(geometry, operators);
-    uint64_t cursor = TargetArena::bytes(geometry.target, target_.shape());
+    const TargetArenaLayout targetLayout = targetArenaLayout(geometry.target, target_.shape());
+    uint64_t contextCursor = targetLayout.carried;
     for (uint32_t index = 0; index < sizes.size(); ++index) {
+      if (!prefillContextTensor(static_cast<PrefillTensor>(index))) continue;
+      if (sizes[index]) tensors_[index] = backend.view(base_, contextCursor, sizes[index]);
+      contextCursor += alignUp(sizes[index]);
+    }
+    const uint64_t contextBytes = contextCursor - targetLayout.carried;
+    const uint64_t targetTransient = targetLayout.bytes - targetLayout.carried;
+    uint64_t cursor =
+        checkedAdd(targetLayout.carried, std::max(targetTransient, contextBytes), "prefill arena");
+    for (uint32_t index = 0; index < sizes.size(); ++index) {
+      if (prefillContextTensor(static_cast<PrefillTensor>(index))) continue;
       if (sizes[index]) {
         tensors_[index] = backend.view(base_, cursor, sizes[index]);
         if (chunks_ > 1 && prefillGroupTensor(static_cast<PrefillTensor>(index)))

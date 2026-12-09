@@ -59,3 +59,15 @@ Both cold requests took ten prefill groups. Each replay processed only 32 new to
 The scheduler sizes layer passes within a group from measured layer time against a 500 ms decode-gap target, even when a prefill runs alone. In the slower trial, the same ten groups ran in roughly twice as many passes. A slower measured pass can lead the scheduler to fit fewer layers in each subsequent pass. That adds execution boundaries where the GPU has to resume work. The summed host timings can overlap GPU work and do not partition elapsed prefill time. [Pass sizing](../../runtime/engine/Scheduler.cpp#L475) · [Recorded scheduler and host timings](qwen38-option21-best-run-20261129-raw/results.json)
 
 The slower run started in fair thermal state. These trials did not record GPU frequency or time individual kernels, so the measurements cannot isolate the initial slowdown or quantify the overhead caused by the extra passes. To isolate the scheduler effect, compare a fixed pass size with adaptive sizing on the same prompt from matched thermal starting conditions, then check decode gaps with a competing request.
+
+## Post-merge retest (2026-12-09)
+
+After merging upstream `incoai/splash` (`90755113`) into `option20-best-pp-20261106`, restoring `PrefillArena` context-tensor aliasing in `RuntimeArenas.hpp`/`.cpp`, and passing `--weights auto` for Option 21 in `startllamacpp.sh` (saving `598.6 MiB` of target weights: `8,422.8 → 7,824.2 MiB`), Option 21 booted cleanly at its full default **`10.8G` / `4,896 MiB` (`3,356` slots) / `98,289`-token** profile (`build_id: src-6a745e6b...`, `0 B` active KV spill):
+
+| Trial (awake, 256 gen tokens) | Prompt Tokens (Cached) | Prefill PP | Decode TPS | TTFT | Draft Acc | Thermal |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| `short_decode_256` | 79 (0) | 36.5 tok/s | **20.0 tok/s** | 2,179 ms | 70.9% | nominal |
+| `prefill_4k_decode_256` | 5,722 (0) | **494.7 tok/s** | **20.1 tok/s** | 11.63 s | 90.2% | nominal |
+| `prefill_16k_decode_256` | 24,419 (0) | **493.8 tok/s** | **36.3 tok/s** | 49.53 s | 97.7% | fair |
+| `prefix_hit_16k_decode_256` | 24,474 (24,384) | 40.7 tok/s | **18.3 tok/s** | **2,221 ms** | 74.4% | fair |
+| **Overall** | — | **448.5 tok/s** | **21.6 tok/s** | — | **81.0%** (`64.7%` dec hit, `19.1%` PP hit) | — |

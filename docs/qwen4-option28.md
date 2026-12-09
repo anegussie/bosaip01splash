@@ -83,6 +83,15 @@ Four commits on `option27-perf-20261204` (`fda66458`, `8448a6c3`, `2fba42db`,
 | `14:10:25` | `8448a6c3` (`pin=8` + 3-bucket) | 4,498 (43.9%) | 348 MiB | 583.4 tok/s | 40.5 tok/s (peak 55.5) | 84.3% | 17.06 ms | 315.9 ms | 0 B |
 | `15:56:11` | `d1687c7c` (+ lean staging + fast path) | **4,649 (45.4%)** | **174 MiB** | **761.9 tok/s** (101K @ 888.5) | **44.2 tok/s** (41.8–47.3) | 83.4% (~86.7% all 40) | 20.43 ms | **12.5 ms** | **0 B** |
 | `21:17:09` | `3584f23c` (reverted cap, awake) | **4,649 (45.4%)** | **174 MiB** | **634.6 tok/s** (55K @ 798.2) | **47.0–56.0 tok/s** awake (40.6 overall incl. display-sleep) | 83.4% (28.0% misses prefetched) | **19.39 ms** | 1,547.3 ms (sleep wake) | **0 B** |
+| `2026-12-09` (`13:21`, Vision) | `src-0190726b` (`3,850 MiB`, awake, 5-trial HTTP) | 3,956 (38.6%) | **174 MiB** | **922.1 tok/s** (**1,016.6** @ 6.2K, 964.2 @ 26.3K) | **45.6 tok/s** (41.4–51.5, 67.8% draft acc) | 81.3% (11,549 prefetched) | **0.512 ms** p50 | **1.33 ms** | **0 B** |
+
+### Same-day 3-way comparison (2026-12-09, identical 5-trial HTTP suite, awake)
+
+| Option & Model | Cap / Experts (Slots) | 6K Prefill PP | 26K Prefill PP | Overall Decode TPS | Peak Decode TPS | 26K Cache-Hit TTFT | Decode Hit |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| **Option 28** (`Qwen4-35B GSQ IQ2_S`, Vision) | 10.5G / 3,850M (3,956 = 38.6%) | **1,016.6 tok/s** | **964.2 tok/s** | **45.6 tok/s** | **51.5 tok/s** | **654 ms** | **81.3%** |
+| **Option 27** (`Qwen4-35B UD-IQ3_XXS`, Text) | 9.0G / 3,456M (2,317 = 22.6%) | 952.4 tok/s | 872.9 tok/s | 33.7 tok/s | 36.4 tok/s | 974 ms | 78.8% |
+| **Option 21** (`Qwen3.8-Flash-Next Q2_0`, Text, `--weights auto`) | 10.8G / 4,896M (3,356 = 13.7%) | 494.7 tok/s | 493.8 tok/s | 21.6 tok/s | 36.3 tok/s | 2,221 ms | 64.7% |
 
 ### Operational notes
 - **Thermals & display sleep:** On a passively cooled 16 GiB M5, hitting

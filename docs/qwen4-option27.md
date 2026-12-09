@@ -106,6 +106,18 @@ all-dense SwiGLU FFN prefill chunks (`M >= 512`).
 | **Option 21** (`Qwen3.8-Flash-Next Q2_0`, `11:44:53–11:52:20`) | 18 | `20,361` (`219.4 tok/s`) | `4,470` (`17.0 tok/s`) | **`0%`** (`0.0 s`) | **`44.1%`** (`156.7 s`) | **`55.9%`** (`199.0 s`, `1.68 TB` read, `18.0%` PP / `61.6%` dec hit) |
 | **Option 21** (`Qwen3.8-Flash-Next Q2_0`, `Dec 6 15:25–Dec 7 11:13`) | 184 | `369,683` (`263.3 tok/s`) | `113,564` (`14.6 tok/s`) | **`0%`** (`0.0 s`) | **`47.6%`** (`4,379.5 s`) | **`52.4%`** (`4,821.4 s`, `38.62 TB` read, `14.8%` PP / `55.7%` dec hit) |
 
+### Controlled 5-trial HTTP benchmark (2026-12-09, lean staging)
+
+With single-request lean staging (`214 MiB` staging on `qwen4-option27`), Option 27's resident expert pool increased from `2,165` to **`2,317 / 10,240` slots (`22.6%`)** under the same `9 GiB` Metal cap and `3,456 MiB` expert budget (`thermal: nominal`, `0 B` active KV spill):
+
+| Trial | Prompt Tokens (Cached) | Prefill PP | Decode TPS | TTFT | Draft Acc |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `short_decode_256` | 64 (0) | 60.3 tok/s | 32.7 tok/s | 1,068 ms | 61.3% |
+| `prefill_4k_decode_256` | 6,052 (0) | **952.4 tok/s** | 34.8 tok/s | 6.43 s | 77.4% |
+| `prefill_16k_decode_256` | 25,817 (0) | **872.9 tok/s** | 32.1 tok/s | 29.64 s | 62.4% |
+| `prefix_hit_16k_decode_256` | 25,870 (25,792) | 80.9 tok/s | **36.4 tok/s** | **974 ms** | 77.6% |
+| **Overall** | — | **819.5 tok/s** | **33.7 tok/s** | — | **69.3%** (`78.8%` dec hit, `work_ms` p50 `0.512 ms`, `resume_ms` max `1.09 ms`) |
+
 ```bash
 rg -F '[PERF]' ~/.local/state/llama-server/qwen4-35b-a3b-iq3-xxs-splash-latest.log
 ```
