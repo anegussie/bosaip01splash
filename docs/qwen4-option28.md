@@ -104,6 +104,16 @@ Four commits on `option27-perf-20261204` (`fda66458`, `8448a6c3`, `2fba42db`,
 | **Option 21** (`Qwen3.8-Flash-Next Q2_0`, Text, `--weights auto`) | 10.8G / 4,896M (3,356 = 13.7%) | 494.7 tok/s | 493.8 tok/s | 21.6 tok/s | 36.3 tok/s | 2,221 ms | 64.7% |
 
 ### Operational notes
+- **Required Qwen4 binary fix (`2ce75847`):** The initial upstream merge commit
+  `4cfe51b6` on `option27-perf-20261204` reverted `hyper_connection_combine` in
+  `runtime/metal/kernels/shared/hyper_connection.metal` to 1 element/thread
+  while `HyperConnection::addCombine` still dispatched `kThreads / 4` (64
+  threads/TG), leaving 75% of hidden dimensions uncombined and causing
+  repetitive emoji/token loops. Commit `2ce75847` restores the 4-element/thread
+  vectorized `hyper_connection_combine` (verified with `qwen4-kernels`,
+  `gdn-metal`, `draft-selector`, `attention-variants`, and `target-sampling`
+  Metal tests); always build `qwen4-option27/build/splash` at `2ce75847` or
+  later.
 - **Thermals & display sleep:** On a passively cooled 16 GiB M5, hitting
   `thermal: fair → critical` cuts sustained decode by ~15–20%. Letting the
   display sleep during unattended runs triggers macOS idle throttling (~`30–32 tok/s`

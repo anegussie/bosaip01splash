@@ -33,7 +33,8 @@ client.
 | Server context | `auto` (`98,289` resident KV tokens, `450,833` spilled KV tokens on SSD) |
 
 On the measured 16 GiB Mac (`qwen4-option27`, branch `option27-perf-20261204`,
-`4cfe51b6`), the updated memory plan (`10.5 GiB` cap, `4,850 MiB` experts,
+`2ce75847` fixing the `4cfe51b6` `hyper_connection_combine` threadgroup mismatch),
+the updated memory plan (`10.5 GiB` cap, `4,850 MiB` experts,
 `--weights auto`) has **3,315 expert slots** (`32.4%`, up from 2,165 on Dec 7,
 **+53.1%**), **98,289 resident KV tokens** (above Pi's 73,728 compaction
 threshold, with SSD KV spill above that), **1,041,944 cached n-gram rows**
