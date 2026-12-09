@@ -3,7 +3,7 @@
 Option 28 serves `ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF:IQ2_S` (paired with the
 repository's `ngram/Qwen4-35B-A3B-ngram-Q8_0.gguf` as shard 2 and
 `mmproj-Qwen4-35B-A3B-BF16.gguf` for vision) with the
-`RadixArk/Qwen4-35B-A3B-Dflash2` draft. The launcher pins the revisions and
+`incoai/Qwen4-35B-A3B-DFlash2` draft (`c5a91526`). The launcher pins the revisions and
 symlinks the target shards and vision projector into
 `~/Library/Caches/Splash/models/qwen4-option28-gsq-iq2-s`. Set
 `SPLASH_QWEN4_GSQ_VISION=0` to launch text-only.
@@ -26,13 +26,14 @@ alias is `qwen4-35b-a3b-gsq-iq2-s-splash`.
 | Metal allocation cap | 10.5 GiB |
 | Persistent KV and prefix cache on SSD | 8 GiB |
 | KV quantization | Symmetric INT8 |
+| Weight loading | `--weights auto` (16-bit projections quantized to `Q8_0`) |
 | Active requests | 1 |
 | Prefill chunks | 2,048 tokens |
-| Draft verification | `auto` |
-| Expert store | `3,850 MiB` with vision enabled (`SPLASH_QWEN4_GSQ_VISION=1`), or `4,646 MiB` (`4,649 / 10,240` slots = `45.4%`) in text-only mode (`SPLASH_QWEN4_GSQ_VISION=0`) |
+| Draft verification | `auto` (`incoai/Qwen4-35B-A3B-DFlash2`) |
+| Expert store | `3,930 MiB` (`4,026 / 10,240` slots = `39.3%`) with vision enabled (`SPLASH_QWEN4_GSQ_VISION=1`), or `4,646 MiB` (`4,649 / 10,240` slots = `45.4%`) in text-only mode (`SPLASH_QWEN4_GSQ_VISION=0`) |
 | Vision projector | `mmproj-Qwen4-35B-A3B-BF16.gguf` (`902.8 MB`, ~`861 MiB` resident) when `SPLASH_QWEN4_GSQ_VISION=1` |
 | N-gram table | 20.75 GiB (`Q8_0`) on SSD, with a 160 MiB (`903,334`-row) row cache |
-| Server context | `auto` (`90,097` resident KV tokens, `364,241` spilled KV tokens on SSD) |
+| Server context | `auto` (`73,713` resident KV tokens, `125,137` spilled KV tokens on SSD with vision; `90,097` / `364,241` text-only) |
 
 The persistent cache is stored under
 `~/Library/Caches/Splash/qwen4-option28-gsq-iq2-s`. The tuned expert split
@@ -85,6 +86,17 @@ Four commits on `option27-perf-20261204` (`fda66458`, `8448a6c3`, `2fba42db`,
 | `21:17:09` | `3584f23c` (reverted cap, awake) | **4,649 (45.4%)** | **174 MiB** | **634.6 tok/s** (55K @ 798.2) | **47.0–56.0 tok/s** awake (40.6 overall incl. display-sleep) | 83.4% (28.0% misses prefetched) | **19.39 ms** | 1,547.3 ms (sleep wake) | **0 B** |
 | `2026-12-09` (`13:21`, Vision) | `src-0190726b` (`3,850 MiB`, awake, 5-trial HTTP) | 3,956 (38.6%) | **174 MiB** | **922.1 tok/s** (**1,016.6** @ 6.2K, 964.2 @ 26.3K) | **45.6 tok/s** (41.4–51.5, 67.8% draft acc) | 81.3% (11,549 prefetched) | **0.512 ms** p50 | **1.33 ms** | **0 B** |
 | `2026-12-09` (`14:16`, Vision) | `4cfe51b6` (+ upstream `90755113`, `int8`, `3,850 MiB`, `nominal`) | 3,956 (38.6%) | **174 MiB** | **1,091.6 tok/s** @ 6.1K (829.7 avg) | **50.4 tok/s** (45.6–**55.8**, 81.6% draft acc) | — | — | — | **0 B** |
+| `2026-12-09` (`15:02`, Vision) | `2ce75847` (`incoai` draft + `--weights auto` + `3,930 MiB`, `fair`) | **4,026 (39.3%)** | **174 MiB** | **937.6 tok/s** @ 9.0K (+16.7% vs baseline) | **62.1 tok/s** (60.6–**67.3**, 4.1–4.7 tok/cyc) | 74.9% | — | — | **0 B** |
+
+### Matched 3-way A/B on `2ce75847` (2026-12-09, Vision ON, `10.5G`, `thermal: fair`, 4-trial suite)
+
+| Arm | Slots | Resident / Spilled KV | 9K Cold PP | Short TPS | 9K Cold TPS | 9K Cached TPS | Tool-Call TPS | Overall PP / TPS |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Baseline (`RadixArk`, `int8`, `original`, `3,850M`) | 3,956 (38.6%) | 81.9K / 179.9K | 803.2 tok/s | 60.1 tok/s (4.3/c) | 54.5 tok/s (3.6/c) | 57.1 tok/s (4.0/c) | 37.2 tok/s (3.1/c) | 803.2 / 54.8 tok/s |
+| **Default (`incoai`, `int8`, `--weights auto`, `3,930M`)** | **4,026 (39.3%)** | 73.7K / 125.1K | **937.6 tok/s** | **67.3 tok/s (4.5/c)** | **60.6 tok/s (4.1/c)** | **64.8 tok/s (4.7/c)** | 44.9 tok/s (4.2/c) | **937.6 / 62.1 tok/s** |
+| Opt-in (`incoai`, `nvfp4`, `--weights auto`, `4,100M`) | 4,174 (40.8%) | **106.5K / 181.3K** | 741.4 tok/s | 61.0 tok/s (4.6/c) | 59.4 tok/s (4.7/c) | 61.8 tok/s (5.2/c) | **47.9 tok/s (3.9/c)** | 741.4 / 59.4 tok/s |
+
+Upgrading Option 28 to `incoai/Qwen4-35B-A3B-DFlash2` + `--weights auto` + `3,930M` experts (keeping Vision ON and `--kv-format int8`) delivered **+16.7% prefill PP**, **+13.3% overall decode TPS**, and **+20.7% tool-call decode TPS** (`3.1 → 4.2 tok/cycle`) on the same `thermal: fair` hardware.
 
 ### Matched KV format A/B on `4cfe51b6` (2026-12-09, Vision mode, fixed salt, `thermal: nominal`)
 

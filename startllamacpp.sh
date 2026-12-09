@@ -85,18 +85,20 @@ SPLASH_QWEN4_GSQ_NGRAM_FILE="${SPLASH_QWEN4_GSQ_NGRAM_FILE:-ngram/Qwen4-35B-A3B-
 SPLASH_QWEN4_GSQ_MMPROJ_FILE="${SPLASH_QWEN4_GSQ_MMPROJ_FILE:-mmproj-Qwen4-35B-A3B-BF16.gguf}"
 SPLASH_QWEN4_GSQ_VISION="${SPLASH_QWEN4_GSQ_VISION:-1}"
 SPLASH_QWEN4_GSQ_MODEL_DIR="${SPLASH_QWEN4_GSQ_MODEL_DIR:-$HOME/Library/Caches/Splash/models/qwen4-option28-gsq-iq2-s}"
-SPLASH_QWEN4_GSQ_DRAFT_DIR="${SPLASH_QWEN4_GSQ_DRAFT_DIR:-$HOME/.cache/huggingface/hub/models--RadixArk--Qwen4-35B-A3B-Dflash2/snapshots/${SPLASH_QWEN4_DRAFT_REVISION}}"
+SPLASH_QWEN4_GSQ_DRAFT="${SPLASH_QWEN4_GSQ_DRAFT:-incoai/Qwen4-35B-A3B-DFlash2}"
+SPLASH_QWEN4_GSQ_DRAFT_REVISION="${SPLASH_QWEN4_GSQ_DRAFT_REVISION:-c5a9152602aa9af9165e518f1df3aa09688217fe}"
+SPLASH_QWEN4_GSQ_DRAFT_DIR="${SPLASH_QWEN4_GSQ_DRAFT_DIR:-$HOME/.cache/huggingface/hub/models--incoai--Qwen4-35B-A3B-DFlash2/snapshots/${SPLASH_QWEN4_GSQ_DRAFT_REVISION}}"
 SPLASH_QWEN4_GSQ_ALIAS="qwen4-35b-a3b-gsq-iq2-s-splash"
 SPLASH_QWEN4_GSQ_MAX_CONTEXT="${SPLASH_QWEN4_GSQ_MAX_CONTEXT:-auto}"
 SPLASH_QWEN4_GSQ_MAX_MEMORY="${SPLASH_QWEN4_GSQ_MAX_MEMORY:-10.5G}"
 SPLASH_QWEN4_GSQ_MAX_CACHE_DISK="${SPLASH_QWEN4_GSQ_MAX_CACHE_DISK:-8G}"
-# Keep hybrid pin=8 + 3-bucket slab expert slots and resident KV >= 90K (364K spilled).
-# With vision enabled (+~861 MiB BF16 mmproj), reserve 3850M for experts; text-only uses 4646M.
+# Keep hybrid pin=8 + 3-bucket slab expert slots and resident KV >= 73.7K (125K spilled).
+# With vision enabled (+~861 MiB BF16 mmproj) and --weights auto, reserve 3930M for experts; text-only uses 4646M.
 if [[ "$SPLASH_QWEN4_GSQ_MAX_MEMORY" == 10.5G && "$SPLASH_QWEN4_GSQ_MAX_CONTEXT" == auto &&
       "$SPLASH_QWEN4_GSQ_MAX_CACHE_DISK" == 8G &&
       -z "${SPLASH_QWEN4_GSQ_EXPERT_MEMORY:-}" ]]; then
   if [[ "$SPLASH_QWEN4_GSQ_VISION" == "1" ]]; then
-    SPLASH_QWEN4_GSQ_EXPERT_MEMORY=3850M
+    SPLASH_QWEN4_GSQ_EXPERT_MEMORY=3930M
   else
     SPLASH_QWEN4_GSQ_EXPERT_MEMORY=4646M
   fi
@@ -760,7 +762,7 @@ print(hf_hub_download(repo_id=sys.argv[1], filename=sys.argv[2], revision=sys.ar
 import sys
 from huggingface_hub import snapshot_download
 print(snapshot_download(repo_id=sys.argv[1], revision=sys.argv[2]))
-' "$SPLASH_QWEN4_DRAFT" "$SPLASH_QWEN4_DRAFT_REVISION")"
+' "$SPLASH_QWEN4_GSQ_DRAFT" "$SPLASH_QWEN4_GSQ_DRAFT_REVISION")"
     if [[ ! -f "$SPLASH_QWEN4_GSQ_DRAFT_DIR/config.json" ]]; then
       SPLASH_QWEN4_GSQ_DRAFT_DIR="$draft_path"
     fi
@@ -1630,7 +1632,7 @@ case "$choice" in
       --served-model-name "$SPLASH_QWEN4_GSQ_ALIAS" --announce-served-name \
       --host "$HOST" --port "$PORT" --max-concurrent-requests 1 \
       --max-context "$SPLASH_QWEN4_GSQ_MAX_CONTEXT" --max-memory "$SPLASH_QWEN4_GSQ_MAX_MEMORY" \
-      --kv-format int8 --default-reasoning-effort low \
+      --kv-format int8 --weights auto --default-reasoning-effort low \
       --expert-memory "$SPLASH_QWEN4_GSQ_EXPERT_MEMORY" --ple-memory "$SPLASH_QWEN4_GSQ_PLE_MEMORY" \
       --max-cache-disk "$SPLASH_QWEN4_GSQ_MAX_CACHE_DISK" --persistent-cache --cache-dir "$SPLASH_QWEN4_GSQ_CACHE_DIR" \
       > >(tee -a "$SPLASH_RUN_LOG") 2>&1
