@@ -51,6 +51,7 @@ inline void hyper_table16_write(device bfloat *table, device float *sums, uint w
 // stream's injection weight.
 inline float hyper_combined(float x, float branch, float weight) { return x + branch * weight; }
 inline float2 hyper_combined(float2 x, float2 branch, float weight) { return x + branch * weight; }
+inline float4 hyper_combined(float4 x, float4 branch, float weight) { return x + branch * weight; }
 
 // Prefill's rows, and a mix that injects nothing: a threadgroup of
 // kRowThreads threads per row; each thread holds its values of every stream.
@@ -326,19 +327,30 @@ kernel void hyper_connection_mix_table16(device const bfloat *normalized [[buffe
                       values[k + 1]);
 }
 
-// Every stream plus the block's output scaled by the stream's injection weight.
+// Every stream plus the block's output scaled by the stream's injection weight
+// (64 threads/TG, 4 elements/thread).
 kernel void hyper_connection_combine(device float *streams [[buffer(0)]],
                                      device const bfloat *branch [[buffer(1)]],
                                      device const float *weights [[buffer(2)]],
                                      constant HyperConnectionParams &p [[buffer(3)]],
                                      uint2 group [[threadgroup_position_in_grid]],
                                      uint tid [[thread_index_in_threadgroup]]) {
-  const uint row = group.x, d = group.y * kRowThreads + tid;
+  const uint row = group.x, d = group.y * kRowThreads + tid * 4u;
   if (row >= p.rows || d >= p.hidden) return;
-  const float b = float(branch[ulong(row) * p.hidden + d]);
-  device float *x = streams + ulong(row) * p.streams * p.hidden + d;
-  for (uint s = 0; s < p.streams; ++s)
-    x[s * p.hidden] = hyper_combined(x[s * p.hidden], b, weights[row * p.streams + s]);
+  if (d + 4u <= p.hidden && (p.hidden & 3u) == 0u) {
+    const float4 b = float4(*reinterpret_cast<device const bfloat4 *>(branch + ulong(row) * p.hidden + d));
+    device float4 *x = reinterpret_cast<device float4 *>(streams + ulong(row) * p.streams * p.hidden + d);
+    const uint hidden4 = p.hidden >> 2;
+    for (uint s = 0; s < p.streams; ++s)
+      x[s * hidden4] = hyper_combined(x[s * hidden4], b, weights[row * p.streams + s]);
+    return;
+  }
+  for (uint i = 0; i < 4u && d + i < p.hidden; ++i) {
+    const float b = float(branch[ulong(row) * p.hidden + d + i]);
+    device float *x = streams + ulong(row) * p.streams * p.hidden + d + i;
+    for (uint s = 0; s < p.streams; ++s)
+      x[s * p.hidden] = hyper_combined(x[s * p.hidden], b, weights[row * p.streams + s]);
+  }
 }
 
 // The streams' start: every stream a copy of the token's embedding.
