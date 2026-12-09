@@ -21,15 +21,16 @@ client.
 
 | Setting | Default profile |
 | --- | --- |
-| Metal allocation cap | 9 GiB |
+| Metal allocation cap | 10.5 GiB |
 | Persistent KV and prefix cache on SSD | 8 GiB |
 | KV quantization | Symmetric INT8 |
+| Weight loading | `--weights auto` |
 | Active requests | 1 |
 | Prefill chunks | 2,048 tokens |
 | Draft verification | `auto` |
-| Expert store | Requested 3,456 MiB, including staging |
-| N-gram table | 10.73 GiB on SSD, with a 106.5 MiB (`111,673,344` B, `1,048,576`-row) row cache |
-| Server context | `auto` |
+| Expert store | Requested `4,850 MiB` (`3,315 / 10,240` slots = `32.4%`), including `214 MiB` lean staging |
+| N-gram table | 10.73 GiB on SSD, with a 106.5 MiB (`111,673,344` B, `1,041,944`-row) row cache |
+| Server context | `auto` (`98,289` resident KV tokens, `450,833` spilled KV tokens on SSD) |
 
 On the measured 16 GiB Mac (`qwen4-option27`, branch `option27-perf-20261204`),
 the updated memory plan has **2,165 expert slots** (up from 1,752, **+23.6%**),
@@ -117,6 +118,19 @@ With single-request lean staging (`214 MiB` staging on `qwen4-option27`), Option
 | `prefill_16k_decode_256` | 25,817 (0) | **872.9 tok/s** | 32.1 tok/s | 29.64 s | 62.4% |
 | `prefix_hit_16k_decode_256` | 25,870 (25,792) | 80.9 tok/s | **36.4 tok/s** | **974 ms** | 77.6% |
 | **Overall** | — | **819.5 tok/s** | **33.7 tok/s** | — | **69.3%** (`78.8%` dec hit, `work_ms` p50 `0.512 ms`, `resume_ms` max `1.09 ms`) |
+
+### Controlled 5-trial HTTP benchmark (2026-12-09, `4cfe51b6`, `10.5G` + `--weights auto` + `4,850M` experts)
+
+Raising Option 27's cap to `10.5 GiB` with `--weights auto` and `4,850 MiB` experts on `4cfe51b6` (+ upstream `90755113`) added **+998 resident expert slots** (`2,317 → 3,315` = `32.4%`), raised resident KV to `98,289` tokens (`450,833` spilled), and lifted decode hit rate to **`85.6%`** (`45.0%` prefill hit rate, `thermal: nominal`, `0 B` active KV spill):
+
+| Trial | Prompt Tokens (Cached) | Prefill PP | Decode TPS | TTFT | Draft Acc |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `warmup` | 58 (0) | 59.8 tok/s | 37.9 tok/s | 989 ms | 76.5% |
+| `short_decode_256` | 65 (0) | 75.8 tok/s | 39.1 tok/s | 864 ms | 55.5% |
+| `prefill_4k_decode_256` | 6,168 (0) | **1,122.1 tok/s** | 36.2 tok/s | 5.55 s | 40.4% |
+| `prefill_16k_decode_256` | 26,289 (0) | **1,042.9 tok/s** | 37.7 tok/s | 25.28 s | 63.8% |
+| `prefix_hit_16k_decode_256` | 26,342 (26,272) | 101.5 tok/s | **46.8 tok/s** | **699 ms** | 76.8% |
+| **Overall** | — | **982.8 tok/s** | **39.5 tok/s** | — | **58.3%** (`85.6%` dec hit, `45.0%` PP hit, `work_ms` p50 `0.512 ms`, `resume_ms` max `1.10 ms`) |
 
 ```bash
 rg -F '[PERF]' ~/.local/state/llama-server/qwen4-35b-a3b-iq3-xxs-splash-latest.log

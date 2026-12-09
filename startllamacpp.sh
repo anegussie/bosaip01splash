@@ -64,13 +64,13 @@ SPLASH_QWEN4_DRAFT="RadixArk/Qwen4-35B-A3B-Dflash2"
 SPLASH_QWEN4_DRAFT_REVISION="cb9d9b21871526620506c9a6fb4d3f5ffff1bdc7"
 SPLASH_QWEN4_ALIAS="qwen4-35b-a3b-iq3-xxs-splash"
 SPLASH_QWEN4_MAX_CONTEXT="${SPLASH_QWEN4_MAX_CONTEXT:-auto}"
-SPLASH_QWEN4_MAX_MEMORY="${SPLASH_QWEN4_MAX_MEMORY:-9G}"
+SPLASH_QWEN4_MAX_MEMORY="${SPLASH_QWEN4_MAX_MEMORY:-10.5G}"
 SPLASH_QWEN4_MAX_CACHE_DISK="${SPLASH_QWEN4_MAX_CACHE_DISK:-8G}"
-# This split keeps the PLE cache at 106.5 MiB (1M rows), 2,165 expert slots, and resident KV >= 90K.
-if [[ "$SPLASH_QWEN4_MAX_MEMORY" == 9G && "$SPLASH_QWEN4_MAX_CONTEXT" == auto &&
+# This split keeps the PLE cache at 106.5 MiB (~1.04M rows), 3,315 expert slots (32.4%), and resident KV >= 98K.
+if [[ "$SPLASH_QWEN4_MAX_MEMORY" == 10.5G && "$SPLASH_QWEN4_MAX_CONTEXT" == auto &&
       "$SPLASH_QWEN4_MAX_CACHE_DISK" == 8G &&
       -z "${SPLASH_QWEN4_EXPERT_MEMORY:-}${SPLASH_QWEN4_PLE_MEMORY:-}" ]]; then
-  SPLASH_QWEN4_EXPERT_MEMORY=3456M
+  SPLASH_QWEN4_EXPERT_MEMORY=4850M
   SPLASH_QWEN4_PLE_MEMORY=111673344
 fi
 SPLASH_QWEN4_EXPERT_MEMORY="${SPLASH_QWEN4_EXPERT_MEMORY:-auto}"
@@ -1592,7 +1592,7 @@ case "$choice" in
       --served-model-name "$SPLASH_QWEN4_ALIAS" --announce-served-name --language-only \
       --host "$HOST" --port "$PORT" --max-concurrent-requests 1 \
       --max-context "$SPLASH_QWEN4_MAX_CONTEXT" --max-memory "$SPLASH_QWEN4_MAX_MEMORY" \
-      --kv-format int8 --default-reasoning-effort low \
+      --kv-format int8 --weights auto --default-reasoning-effort low \
       --expert-memory "$SPLASH_QWEN4_EXPERT_MEMORY" --ple-memory "$SPLASH_QWEN4_PLE_MEMORY" \
       --max-cache-disk "$SPLASH_QWEN4_MAX_CACHE_DISK" --persistent-cache --cache-dir "$SPLASH_QWEN4_CACHE_DIR" \
       > >(tee -a "$SPLASH_RUN_LOG") 2>&1
