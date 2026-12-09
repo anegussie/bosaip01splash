@@ -99,8 +99,8 @@ Four commits on `option27-perf-20261204` (`fda66458`, `8448a6c3`, `2fba42db`,
 
 | Option & Model | Cap / Experts (Slots) | 6K Prefill PP | 26K Prefill PP | Overall Decode TPS | Peak Decode TPS | 26K Cache-Hit TTFT | Decode Hit |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| **Option 28** (`Qwen4-35B GSQ IQ2_S`, Vision) | 10.5G / 3,850M (3,956 = 38.6%) | **1,016.6 tok/s** | **964.2 tok/s** | **45.6 tok/s** | **51.5 tok/s** | **654 ms** | **81.3%** |
-| **Option 27** (`Qwen4-35B UD-IQ3_XXS`, Text) | 9.0G / 3,456M (2,317 = 22.6%) | 952.4 tok/s | 872.9 tok/s | 33.7 tok/s | 36.4 tok/s | 974 ms | 78.8% |
+| **Option 28** (`Qwen4-35B GSQ IQ2_S`, Vision, `4cfe51b6`) | 10.5G / 3,850M (3,956 = 38.6%) | 1,091.6 tok/s | 964.2 tok/s (`src-0190726b`) | **50.4 tok/s** (45.6 on 26K suite) | **55.8 tok/s** (67.4 w/ `nvfp4`) | **654 ms** | 81.3% |
+| **Option 27** (`Qwen4-35B UD-IQ3_XXS`, Text, `4cfe51b6`, `--weights auto`) | 10.5G / 4,850M (3,315 = 32.4%) | **1,122.1 tok/s** | **1,042.9 tok/s** | 39.5 tok/s | 46.8 tok/s | 699 ms | **85.6%** |
 | **Option 21** (`Qwen3.8-Flash-Next Q2_0`, Text, `--weights auto`) | 10.8G / 4,896M (3,356 = 13.7%) | 494.7 tok/s | 493.8 tok/s | 21.6 tok/s | 36.3 tok/s | 2,221 ms | 64.7% |
 
 ### Operational notes

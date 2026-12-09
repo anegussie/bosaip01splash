@@ -32,14 +32,16 @@ client.
 | N-gram table | 10.73 GiB on SSD, with a 106.5 MiB (`111,673,344` B, `1,041,944`-row) row cache |
 | Server context | `auto` (`98,289` resident KV tokens, `450,833` spilled KV tokens on SSD) |
 
-On the measured 16 GiB Mac (`qwen4-option27`, branch `option27-perf-20261204`),
-the updated memory plan has **2,165 expert slots** (up from 1,752, **+23.6%**),
-**90,112 resident KV tokens** (above Pi's 73,728 compaction threshold, with SSD
-KV spill above that), **1,048,576 cached n-gram rows** (exceeding the 940,597
-rows used across a 2-hour live coding session with zero evictions), and
-**zero deficit** under the 9 GiB Metal cap with the default 8 GiB SSD quota
-(up to 311,234 spilled-KV context when 8 GiB is free above the 10.0 GiB
-volume reserve, scaling down automatically if volume free space is tighter).
+On the measured 16 GiB Mac (`qwen4-option27`, branch `option27-perf-20261204`,
+`4cfe51b6`), the updated memory plan (`10.5 GiB` cap, `4,850 MiB` experts,
+`--weights auto`) has **3,315 expert slots** (`32.4%`, up from 2,165 on Dec 7,
+**+53.1%**), **98,289 resident KV tokens** (above Pi's 73,728 compaction
+threshold, with SSD KV spill above that), **1,041,944 cached n-gram rows**
+(exceeding the 940,597 rows used across a 2-hour live coding session with zero
+evictions), and **zero deficit** under the `10.5 GiB` Metal cap with the
+default 8 GiB SSD quota (up to `450,833` spilled-KV context when 8 GiB is free
+above the 10.0 GiB volume reserve, scaling down automatically if volume free
+space is tighter).
 The resident figure is a planner limit. Qwen4 also folds rolling decode reply
 checkpoints (`foldsState() == true`, permitted under `warning` memory pressure),
 eliminating `kv_without_state` re-prefills across multi-turn replies.
@@ -47,7 +49,7 @@ Check `/status` for the current limits and the KV mode of active requests.
 The persistent cache is stored under
 `~/Library/Caches/Splash/qwen4-option27-iq3-xxs`.
 
-The tuned expert and n-gram split applies to the default 9G Metal cap, 8G
+The tuned expert and n-gram split applies to the default `10.5G` Metal cap, 8G
 SSD quota, and automatic context when both store sizes are unset. Use
 `SPLASH_QWEN4_EXPERT_MEMORY=auto SPLASH_QWEN4_PLE_MEMORY=auto` to reproduce
 the baseline allocation. Memory, SSD quota, and context overrides use
