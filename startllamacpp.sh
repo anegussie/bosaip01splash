@@ -91,12 +91,12 @@ SPLASH_QWEN4_GSQ_MAX_CONTEXT="${SPLASH_QWEN4_GSQ_MAX_CONTEXT:-auto}"
 SPLASH_QWEN4_GSQ_MAX_MEMORY="${SPLASH_QWEN4_GSQ_MAX_MEMORY:-10.5G}"
 SPLASH_QWEN4_GSQ_MAX_CACHE_DISK="${SPLASH_QWEN4_GSQ_MAX_CACHE_DISK:-8G}"
 # Keep hybrid pin=8 + 3-bucket slab expert slots and resident KV >= 90K (364K spilled).
-# With vision enabled (+~861 MiB BF16 mmproj), reserve 3750M for experts; text-only uses 4646M.
+# With vision enabled (+~861 MiB BF16 mmproj), reserve 3850M for experts; text-only uses 4646M.
 if [[ "$SPLASH_QWEN4_GSQ_MAX_MEMORY" == 10.5G && "$SPLASH_QWEN4_GSQ_MAX_CONTEXT" == auto &&
       "$SPLASH_QWEN4_GSQ_MAX_CACHE_DISK" == 8G &&
       -z "${SPLASH_QWEN4_GSQ_EXPERT_MEMORY:-}" ]]; then
   if [[ "$SPLASH_QWEN4_GSQ_VISION" == "1" ]]; then
-    SPLASH_QWEN4_GSQ_EXPERT_MEMORY=3750M
+    SPLASH_QWEN4_GSQ_EXPERT_MEMORY=3850M
   else
     SPLASH_QWEN4_GSQ_EXPERT_MEMORY=4646M
   fi

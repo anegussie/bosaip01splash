@@ -29,14 +29,14 @@ alias is `qwen4-35b-a3b-gsq-iq2-s-splash`.
 | Active requests | 1 |
 | Prefill chunks | 2,048 tokens |
 | Draft verification | `auto` |
-| Expert store | `3,750 MiB` with vision enabled (`SPLASH_QWEN4_GSQ_VISION=1`), or `4,646 MiB` (`4,649 / 10,240` slots = `45.4%`) in text-only mode (`SPLASH_QWEN4_GSQ_VISION=0`) |
+| Expert store | `3,850 MiB` with vision enabled (`SPLASH_QWEN4_GSQ_VISION=1`), or `4,646 MiB` (`4,649 / 10,240` slots = `45.4%`) in text-only mode (`SPLASH_QWEN4_GSQ_VISION=0`) |
 | Vision projector | `mmproj-Qwen4-35B-A3B-BF16.gguf` (`902.8 MB`, ~`861 MiB` resident) when `SPLASH_QWEN4_GSQ_VISION=1` |
 | N-gram table | 20.75 GiB (`Q8_0`) on SSD, with a 160 MiB (`903,334`-row) row cache |
 | Server context | `auto` (`90,097` resident KV tokens, `364,241` spilled KV tokens on SSD) |
 
 The persistent cache is stored under
 `~/Library/Caches/Splash/qwen4-option28-gsq-iq2-s`. The tuned expert split
-(`3750M` with vision, `4646M` text-only) applies automatically when
+(`3850M` with vision, `4646M` text-only) applies automatically when
 `SPLASH_QWEN4_GSQ_MAX_MEMORY=10.5G`, `SPLASH_QWEN4_GSQ_MAX_CONTEXT=auto`,
 `SPLASH_QWEN4_GSQ_MAX_CACHE_DISK=8G`, and `SPLASH_QWEN4_GSQ_EXPERT_MEMORY` is
 unset.
