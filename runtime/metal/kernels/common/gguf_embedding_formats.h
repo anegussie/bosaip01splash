@@ -449,7 +449,9 @@ template <uint Bits> struct GgufEmbedGyro {
 using GgufEmbedTQK6 = GgufEmbedGyro<6>;
 using GgufEmbedTQK7 = GgufEmbedGyro<7>;
 
-#define GGUF_EMBEDDING_FORMATS(X) GGUF_QUANTIZED_EMBEDDING_FORMATS(X) X(bf16, GgufEmbedBF16) X(f16, GgufEmbedF16)
+#define GGUF_EMBEDDING_FORMATS(X)                                                                                  \
+  GGUF_QUANTIZED_EMBEDDING_FORMATS(X) X(bf16, GgufEmbedBF16) X(f16, GgufEmbedF16) X(bf1664, GgufEmbedBF16)         \
+  X(f1664, GgufEmbedF16)
 #define GGUF_EMBEDDING_ONE(f, F) +1
 static_assert(0 GGUF_EMBEDDING_FORMATS(GGUF_EMBEDDING_ONE) == GGUF_FMT_COUNT, "GGUF_EMBEDDING_FORMATS lists every format");
 #undef GGUF_EMBEDDING_ONE
