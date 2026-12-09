@@ -1,9 +1,12 @@
 # Qwen4 launcher option 28
 
 Option 28 serves `ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF:IQ2_S` (paired with the
-repository's `ngram/Qwen4-35B-A3B-ngram-Q8_0.gguf` as shard 2) in text mode with
-the `RadixArk/Qwen4-35B-A3B-Dflash2` draft. The launcher pins the revisions and
-symlinks both shards into `~/Library/Caches/Splash/models/qwen4-option28-gsq-iq2-s`.
+repository's `ngram/Qwen4-35B-A3B-ngram-Q8_0.gguf` as shard 2 and
+`mmproj-Qwen4-35B-A3B-BF16.gguf` for vision) with the
+`RadixArk/Qwen4-35B-A3B-Dflash2` draft. The launcher pins the revisions and
+symlinks the target shards and vision projector into
+`~/Library/Caches/Splash/models/qwen4-option28-gsq-iq2-s`. Set
+`SPLASH_QWEN4_GSQ_VISION=0` to launch text-only.
 
 ## Start the server
 
@@ -26,15 +29,17 @@ alias is `qwen4-35b-a3b-gsq-iq2-s-splash`.
 | Active requests | 1 |
 | Prefill chunks | 2,048 tokens |
 | Draft verification | `auto` |
-| Expert store | Requested 4,646 MiB (`4,644 MiB` actual: `4,470 MiB` arena + `174 MiB` staging, `4,649 / 10,240` slots = `45.4%`) |
+| Expert store | `3,750 MiB` with vision enabled (`SPLASH_QWEN4_GSQ_VISION=1`), or `4,646 MiB` (`4,649 / 10,240` slots = `45.4%`) in text-only mode (`SPLASH_QWEN4_GSQ_VISION=0`) |
+| Vision projector | `mmproj-Qwen4-35B-A3B-BF16.gguf` (`902.8 MB`, ~`861 MiB` resident) when `SPLASH_QWEN4_GSQ_VISION=1` |
 | N-gram table | 20.75 GiB (`Q8_0`) on SSD, with a 160 MiB (`903,334`-row) row cache |
 | Server context | `auto` (`90,097` resident KV tokens, `364,241` spilled KV tokens on SSD) |
 
 The persistent cache is stored under
-`~/Library/Caches/Splash/qwen4-option28-gsq-iq2-s`. The tuned `4646M` expert
-split applies automatically when `SPLASH_QWEN4_GSQ_MAX_MEMORY=10.5G`,
-`SPLASH_QWEN4_GSQ_MAX_CONTEXT=auto`, `SPLASH_QWEN4_GSQ_MAX_CACHE_DISK=8G`, and
-`SPLASH_QWEN4_GSQ_EXPERT_MEMORY` is unset.
+`~/Library/Caches/Splash/qwen4-option28-gsq-iq2-s`. The tuned expert split
+(`3750M` with vision, `4646M` text-only) applies automatically when
+`SPLASH_QWEN4_GSQ_MAX_MEMORY=10.5G`, `SPLASH_QWEN4_GSQ_MAX_CONTEXT=auto`,
+`SPLASH_QWEN4_GSQ_MAX_CACHE_DISK=8G`, and `SPLASH_QWEN4_GSQ_EXPERT_MEMORY` is
+unset.
 
 ## Mixed-quant `ExpertStore` optimizations (2026-12-08)
 

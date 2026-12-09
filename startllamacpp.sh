@@ -82,17 +82,24 @@ SPLASH_QWEN4_GSQ_REVISION="44ffdcf79f095f919c39039aec829d7591813fe9"
 SPLASH_QWEN4_GSQ_SHARD1="Qwen4-35B-A3B-GSQ-RCO-IQ2_S-00001-of-00002.gguf"
 SPLASH_QWEN4_GSQ_SHARD2_LINK="Qwen4-35B-A3B-GSQ-RCO-IQ2_S-00002-of-00002.gguf"
 SPLASH_QWEN4_GSQ_NGRAM_FILE="${SPLASH_QWEN4_GSQ_NGRAM_FILE:-ngram/Qwen4-35B-A3B-ngram-Q8_0.gguf}"
+SPLASH_QWEN4_GSQ_MMPROJ_FILE="${SPLASH_QWEN4_GSQ_MMPROJ_FILE:-mmproj-Qwen4-35B-A3B-BF16.gguf}"
+SPLASH_QWEN4_GSQ_VISION="${SPLASH_QWEN4_GSQ_VISION:-1}"
 SPLASH_QWEN4_GSQ_MODEL_DIR="${SPLASH_QWEN4_GSQ_MODEL_DIR:-$HOME/Library/Caches/Splash/models/qwen4-option28-gsq-iq2-s}"
 SPLASH_QWEN4_GSQ_DRAFT_DIR="${SPLASH_QWEN4_GSQ_DRAFT_DIR:-$HOME/.cache/huggingface/hub/models--RadixArk--Qwen4-35B-A3B-Dflash2/snapshots/${SPLASH_QWEN4_DRAFT_REVISION}}"
 SPLASH_QWEN4_GSQ_ALIAS="qwen4-35b-a3b-gsq-iq2-s-splash"
 SPLASH_QWEN4_GSQ_MAX_CONTEXT="${SPLASH_QWEN4_GSQ_MAX_CONTEXT:-auto}"
 SPLASH_QWEN4_GSQ_MAX_MEMORY="${SPLASH_QWEN4_GSQ_MAX_MEMORY:-10.5G}"
 SPLASH_QWEN4_GSQ_MAX_CACHE_DISK="${SPLASH_QWEN4_GSQ_MAX_CACHE_DISK:-8G}"
-# Keep 3,935 unified 3-bucket slab expert slots (38% across all 40 layers) and resident KV >= 90K (364K spilled).
+# Keep hybrid pin=8 + 3-bucket slab expert slots and resident KV >= 90K (364K spilled).
+# With vision enabled (+~861 MiB BF16 mmproj), reserve 3750M for experts; text-only uses 4646M.
 if [[ "$SPLASH_QWEN4_GSQ_MAX_MEMORY" == 10.5G && "$SPLASH_QWEN4_GSQ_MAX_CONTEXT" == auto &&
       "$SPLASH_QWEN4_GSQ_MAX_CACHE_DISK" == 8G &&
       -z "${SPLASH_QWEN4_GSQ_EXPERT_MEMORY:-}" ]]; then
-  SPLASH_QWEN4_GSQ_EXPERT_MEMORY=4646M
+  if [[ "$SPLASH_QWEN4_GSQ_VISION" == "1" ]]; then
+    SPLASH_QWEN4_GSQ_EXPERT_MEMORY=3750M
+  else
+    SPLASH_QWEN4_GSQ_EXPERT_MEMORY=4646M
+  fi
 fi
 SPLASH_QWEN4_GSQ_EXPERT_MEMORY="${SPLASH_QWEN4_GSQ_EXPERT_MEMORY:-auto}"
 SPLASH_QWEN4_GSQ_PLE_MEMORY="${SPLASH_QWEN4_GSQ_PLE_MEMORY:-160M}"
@@ -415,9 +422,9 @@ print_models() {
   echo "27) Qwen4-35B-A3B UD-IQ3_XXS - Splash Metal (text only)"
   echo "   ${SPLASH_QWEN4_MAX_CONTEXT} context tokens | ${SPLASH_QWEN4_MAX_MEMORY} Metal cap | SSD expert and n-gram streaming | one request"
   echo "   Source: ${SPLASH_QWEN4_MODEL_ID} | two GGUF shards and DFlash2 draft, 29.53 GB"
-  echo "28) Qwen4-35B-A3B GSQ-RCO IQ2_S - Splash Metal (text only)"
+  echo "28) Qwen4-35B-A3B GSQ-RCO IQ2_S - Splash Metal ($([[ "$SPLASH_QWEN4_GSQ_VISION" == "1" ]] && echo "text + vision" || echo "text only"))"
   echo "   ${SPLASH_QWEN4_GSQ_MAX_CONTEXT} context tokens | ${SPLASH_QWEN4_GSQ_MAX_MEMORY} Metal cap | SSD expert and Q8_0 n-gram streaming | one request"
-  echo "   Source: ${SPLASH_QWEN4_GSQ_MODEL_ID} + Q8_0 n-gram and DFlash2 draft, 35.94 GB"
+  echo "   Source: ${SPLASH_QWEN4_GSQ_MODEL_ID} + Q8_0 n-gram, BF16 mmproj, and DFlash2 draft, 36.84 GB"
 
 }
 
@@ -701,9 +708,14 @@ prepare_llama_run() {
 }
 
 ensure_qwen4_gsq_model_files() {
+  local need_mmproj=0
+  if [[ "$SPLASH_QWEN4_GSQ_VISION" == "1" && ! -f "$SPLASH_QWEN4_GSQ_MODEL_DIR/$SPLASH_QWEN4_GSQ_MMPROJ_FILE" ]]; then
+    need_mmproj=1
+  fi
   if [[ -f "$SPLASH_QWEN4_GSQ_MODEL_DIR/$SPLASH_QWEN4_GSQ_SHARD1" &&
         -f "$SPLASH_QWEN4_GSQ_MODEL_DIR/$SPLASH_QWEN4_GSQ_SHARD2_LINK" &&
-        -f "$SPLASH_QWEN4_GSQ_DRAFT_DIR/config.json" ]]; then
+        -f "$SPLASH_QWEN4_GSQ_DRAFT_DIR/config.json" &&
+        "$need_mmproj" -eq 0 ]]; then
     return 0
   fi
 
@@ -732,6 +744,15 @@ from huggingface_hub import hf_hub_download
 print(hf_hub_download(repo_id=sys.argv[1], filename=sys.argv[2], revision=sys.argv[3]))
 ' "$SPLASH_QWEN4_GSQ_REPO" "$SPLASH_QWEN4_GSQ_NGRAM_FILE" "$SPLASH_QWEN4_GSQ_REVISION")"
     ln -sfn "$shard2_path" "$SPLASH_QWEN4_GSQ_MODEL_DIR/$SPLASH_QWEN4_GSQ_SHARD2_LINK"
+  fi
+  if [[ "$SPLASH_QWEN4_GSQ_VISION" == "1" && ! -f "$SPLASH_QWEN4_GSQ_MODEL_DIR/$SPLASH_QWEN4_GSQ_MMPROJ_FILE" ]]; then
+    local mmproj_path
+    mmproj_path="$("$py_bin" -c '
+import sys
+from huggingface_hub import hf_hub_download
+print(hf_hub_download(repo_id=sys.argv[1], filename=sys.argv[2], revision=sys.argv[3]))
+' "$SPLASH_QWEN4_GSQ_REPO" "$SPLASH_QWEN4_GSQ_MMPROJ_FILE" "$SPLASH_QWEN4_GSQ_REVISION")"
+    ln -sfn "$mmproj_path" "$SPLASH_QWEN4_GSQ_MODEL_DIR/$SPLASH_QWEN4_GSQ_MMPROJ_FILE"
   fi
   if [[ ! -f "$SPLASH_QWEN4_GSQ_DRAFT_DIR/config.json" ]]; then
     local draft_path
@@ -1595,11 +1616,18 @@ case "$choice" in
         bash "$HOME/monitorsplash.sh" --record "${SPLASH_MONITOR_INTERVAL:-60}" >>"$SPLASH_RUN_LOG" 2>&1 &
       splash_qwen4_monitor_pid=$!
     fi
+    qwen4_gsq_vision_args=()
+    if [[ "$SPLASH_QWEN4_GSQ_VISION" == "1" ]]; then
+      qwen4_gsq_vision_args=(--mmproj "$SPLASH_QWEN4_GSQ_MODEL_DIR/$SPLASH_QWEN4_GSQ_MMPROJ_FILE")
+    else
+      qwen4_gsq_vision_args=(--language-only)
+    fi
     "$SPLASH_QWEN4_BIN" serve \
       --model "$SPLASH_QWEN4_GSQ_MODEL_ID" \
       --model-dir "$SPLASH_QWEN4_GSQ_MODEL_DIR" \
       --draft-model "$SPLASH_QWEN4_GSQ_DRAFT_DIR" \
-      --served-model-name "$SPLASH_QWEN4_GSQ_ALIAS" --announce-served-name --language-only \
+      "${qwen4_gsq_vision_args[@]}" \
+      --served-model-name "$SPLASH_QWEN4_GSQ_ALIAS" --announce-served-name \
       --host "$HOST" --port "$PORT" --max-concurrent-requests 1 \
       --max-context "$SPLASH_QWEN4_GSQ_MAX_CONTEXT" --max-memory "$SPLASH_QWEN4_GSQ_MAX_MEMORY" \
       --kv-format int8 --default-reasoning-effort low \
