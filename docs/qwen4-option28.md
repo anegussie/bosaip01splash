@@ -84,6 +84,16 @@ Four commits on `option27-perf-20261204` (`fda66458`, `8448a6c3`, `2fba42db`,
 | `15:56:11` | `d1687c7c` (+ lean staging + fast path) | **4,649 (45.4%)** | **174 MiB** | **761.9 tok/s** (101K @ 888.5) | **44.2 tok/s** (41.8–47.3) | 83.4% (~86.7% all 40) | 20.43 ms | **12.5 ms** | **0 B** |
 | `21:17:09` | `3584f23c` (reverted cap, awake) | **4,649 (45.4%)** | **174 MiB** | **634.6 tok/s** (55K @ 798.2) | **47.0–56.0 tok/s** awake (40.6 overall incl. display-sleep) | 83.4% (28.0% misses prefetched) | **19.39 ms** | 1,547.3 ms (sleep wake) | **0 B** |
 | `2026-12-09` (`13:21`, Vision) | `src-0190726b` (`3,850 MiB`, awake, 5-trial HTTP) | 3,956 (38.6%) | **174 MiB** | **922.1 tok/s** (**1,016.6** @ 6.2K, 964.2 @ 26.3K) | **45.6 tok/s** (41.4–51.5, 67.8% draft acc) | 81.3% (11,549 prefetched) | **0.512 ms** p50 | **1.33 ms** | **0 B** |
+| `2026-12-09` (`14:16`, Vision) | `4cfe51b6` (+ upstream `90755113`, `int8`, `3,850 MiB`, `nominal`) | 3,956 (38.6%) | **174 MiB** | **1,091.6 tok/s** @ 6.1K (829.7 avg) | **50.4 tok/s** (45.6–**55.8**, 81.6% draft acc) | — | — | — | **0 B** |
+
+### Matched KV format A/B on `4cfe51b6` (2026-12-09, Vision mode, fixed salt, `thermal: nominal`)
+
+| Arm | KV Page / Resident KV | Cold 6K PP | Cold 6K Decode TPS | Cached 6K Decode TPS | Overall PP / TPS | Draft Acc |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| **Default (`--kv-format int8 --weights original`, `3,850M`)** | 353 KiB / 81,905 tok | **1,091.6 tok/s** | 55.8 tok/s | **52.7 tok/s** | **829.7 / 50.4 tok/s** | **81.6%** |
+| Opt-in (`--kv-format nvfp4 --weights auto`, `4,050M`) | **205 KiB / 114,673 tok** | 1,042.4 tok/s | **67.4 tok/s** | 42.0 tok/s | 799.9 / 49.0 tok/s | 68.6% |
+
+`--kv-format int8` remains Option 28's default (higher prefill PP, +13.0 pts higher `RadixArk` DFlash2 draft acceptance, and higher overall TPS), while `--kv-format nvfp4` is available when maximizing resident KV context (`114.7K` tokens, +40%) and peak decode speed (`67.4 tok/s`).
 
 ### Same-day 3-way comparison (2026-12-09, identical 5-trial HTTP suite, awake)
 
