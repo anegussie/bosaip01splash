@@ -112,9 +112,11 @@ Upgrading Option 28 to `incoai/Qwen4-35B-A3B-DFlash2` + `--weights auto` + `3,93
 
 | Option & Model | Cap / Experts (Slots) | 6K Prefill PP | 26K Prefill PP | Overall Decode TPS | Peak Decode TPS | 26K Cache-Hit TTFT | Decode Hit |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| **Option 28** (`Qwen4-35B GSQ IQ2_S`, Vision, `4cfe51b6`) | 10.5G / 3,850M (3,956 = 38.6%) | 1,091.6 tok/s | 964.2 tok/s (`src-0190726b`) | **50.4 tok/s** (45.6 on 26K suite) | **55.8 tok/s** (67.4 w/ `nvfp4`) | **654 ms** | 81.3% |
+| **Option 28** (`Qwen4-35B GSQ IQ2_S`, Vision, `2ce75847`, `incoai` draft, `--weights auto`) | 10.5G / 3,930M (4,026 = 39.3%) | 1,091.6 tok/s (`nominal`) / 937.6 @ 9K (`fair`) | 964.2 tok/s (`src-0190726b`) | **62.1 tok/s** (50.4 on `RadixArk`) | **67.3 tok/s** | **654 ms** | 75.0–81.3% |
 | **Option 27** (`Qwen4-35B UD-IQ3_XXS`, Text, `4cfe51b6`, `--weights auto`) | 10.5G / 4,850M (3,315 = 32.4%) | **1,122.1 tok/s** | **1,042.9 tok/s** | 39.5 tok/s | 46.8 tok/s | 699 ms | **85.6%** |
 | **Option 21** (`Qwen3.8-Flash-Next Q2_0`, Text, `--weights auto`) | 10.8G / 4,896M (3,356 = 13.7%) | 494.7 tok/s | 493.8 tok/s | 21.6 tok/s | 36.3 tok/s | 2,221 ms | 64.7% |
+
+**Option 28 vs Option 27 trade-offs:** Option 28 is **~40–55% faster on decode TPS** (`62.1` vs `39.5 tok/s`, thanks to smaller `IQ2_S` expert footprints + `incoai` DFlash2 draft + 39.3% expert residency) while keeping Vision enabled. Option 27 edges out Option 28 on **Prefill PP** (`1,122` vs `938–1,092 tok/s` at 6K–9K) because Option 27 runs `--language-only` (freeing `861 MiB` for `4,850 MiB` experts), uses a 2× smaller `10.73 GiB` n-gram table on SSD (vs Option 28's `20.75 GiB` `Q8_0` table), and has only 3 MoE quant layouts (vs Option 28's 17 mixed-quant layouts).
 
 ### Operational notes
 - **Required Qwen4 binary fix (`2ce75847`):** The initial upstream merge commit
