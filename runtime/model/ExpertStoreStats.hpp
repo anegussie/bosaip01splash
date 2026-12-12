@@ -59,6 +59,12 @@ struct ExpertStoreStats final {
     LatencyStats pickup, work, resume;
   };
   Use uses[2];
+  // Count candidate predictions separately from actual whole reads. These
+  // counters exclude prefill, required later rounds and resident experts.
+  struct Prediction final {
+    uint64_t candidates = 0, skipped = 0, skippedRouted = 0, demandWaits = 0;
+    bool enabled = false, adaptive = false;
+  } prediction;
   // Why a load failed, which fails every later load too; empty while none
   // has.
   std::string failure;

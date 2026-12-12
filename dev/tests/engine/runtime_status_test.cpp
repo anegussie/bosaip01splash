@@ -796,6 +796,11 @@ void testStreamedExpertsStatus() {
               "\"total\":240,\"samples\":500},\"resume_ms\":{\"p50\":0.128,\"p95\":0.128,\"p99\":16.384,"
               "\"max\":12.5,\"total\":48.5,\"samples\":500}}},\"failure\":\"injected\"}") != std::string::npos,
           "streamed experts' status differs");
+  experts.prediction = {.candidates = 42, .skipped = 6, .skippedRouted = 1, .demandWaits = 3,
+                        .enabled = true, .adaptive = true};
+  require(status(experts).find("\"decode_prediction\":{\"adaptive\":true,\"candidates\":42,\"skipped\":6,"
+                               "\"skipped_routed\":1,\"demand_waits\":3}") != std::string::npos,
+          "adaptive decode prediction telemetry differs");
   // Both uses' reads count among the weights' reads beside the SSD cache's.
   experts.uses[0].readBytes = 27000;
   require(status(experts).find("\"weights_read_bytes\":1973027000,") != std::string::npos,

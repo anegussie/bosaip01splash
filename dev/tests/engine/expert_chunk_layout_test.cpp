@@ -17,6 +17,7 @@
 // most that many is not. A size of one block is its floor chunk alone,
 // refused when the largest buffer does not hold it.
 #include "TestChecks.hpp"
+#include "model/DecodeAhead.hpp"
 #include "model/ExpertChunkLayout.hpp"
 
 #include <algorithm>
@@ -307,10 +308,31 @@ void oneBlockSizes() {
     }
 }
 
+void decodeAhead() {
+  splash::model::DecodeAhead layer(8), other(8);
+  const uint32_t experts[] = {7, 3, 5, 6, 4, 1, 2, 0};
+  const auto common = [](uint32_t expert) { return expert > 3; };
+  for (unsigned i = 0; i < 33; ++i) {
+    require(layer.depth(8) == 8, "cold layer or periodic probe lost a candidate");
+    require(layer.observe(experts, 8, common) == 0, "unlimited depth skipped a route");
+  }
+  require(layer.depth(8) == 5 && layer.depth(2) == 2 && layer.depth(0) == 0,
+          "decode depth must keep useful ranks and respect short lists");
+  require(other.depth(8) == 8, "one layer changed another layer's predictions");
+  require(layer.observe(experts, 5, [](uint32_t expert) { return expert == 0; }) == 1,
+          "missed route was not counted");
+  require(layer.depth(8) == 8, "a skipped route did not restore its rank");
+  for (unsigned i = 0; i < 32; ++i) layer.observe(experts, 8, common);
+  require(layer.depth(8) == 5, "recovery never expired");
+  for (unsigned i = 0; i < 33; ++i) layer.observe(experts, 8, [](uint32_t) { return false; });
+  require(layer.depth(8) == 4, "cold predictions lost the minimum depth");
+}
+
 } // namespace
 
 int main() {
   try {
+    decodeAhead();
     floorShareAndElasticChunks();
     elasticChunkBytes();
     floorMinimum();

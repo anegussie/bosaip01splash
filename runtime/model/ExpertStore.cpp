@@ -4,6 +4,7 @@
 #include "StderrLine.hpp"
 
 #include "metal/abi/MoE.h"
+#include "model/DecodeAhead.hpp"
 #include "model/ExpertChunkLayout.hpp"
 #include "model/GgufImageLayout.hpp"
 #include "model/GgufPreparation.hpp"
@@ -16,6 +17,7 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <cstdlib>
 #include <cstring>
 #include <exception>
 #include <iomanip>
@@ -24,6 +26,7 @@
 #include <span>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <utility>
 #include <vector>
@@ -569,6 +572,11 @@ struct ExpertStore::Impl {
     std::vector<uint32_t> experts;
     ExpertStoreStats::Use *use = nullptr;
   } plan;
+  // plan.experts remains live until the next plan. Match the next route
+  // before reusing it. Never apply the limit to required multi-round loads.
+  std::vector<DecodeAhead> predictors;
+  uint32_t predictionBlock = kNoSlot;
+  size_t predictionDepth = 0;
 
   // A load and release(), restore(), releaseAboveFloor() or growTowardCap(),
   // which never overlap (no command is in flight while the store gives its
@@ -771,7 +779,10 @@ void ExpertStore::Impl::stage(uint32_t index, uint32_t capacity, bool lastRound,
     }
     bool ended = true;
     for (size_t rest = piece; rest < end; ++rest) {
-      while (anyRouted && reading(rest)) std::this_thread::yield();
+      if (anyRouted && reading(rest)) {
+        if (predictionBlock == index) ++counters.prediction.demandWaits;
+        while (reading(rest)) std::this_thread::yield();
+      }
       ended = ended && !reading(rest);
     }
     if (!ended) {
@@ -905,7 +916,8 @@ void ExpertStore::Impl::startAhead() {
     const uint64_t pieceBytes = isPrefill ? kPrefillAheadPieceBytes : kDecodeAheadPieceBytes;
     constexpr uint32_t kPrefillAheadMaxCoalesce = 8;
     uint32_t place = 0;
-    for (size_t i = 0; i < plan.experts.size();) {
+    const size_t limit = predictionBlock == plan.block ? predictionDepth : plan.experts.size();
+    for (size_t i = 0; i < limit;) {
       while (place < places.count && taken[place]) ++place;
       if (place == places.count) break;
       uint32_t count = 1;
@@ -1254,6 +1266,13 @@ void ExpertStore::Impl::load(uint32_t index, LoadUse loadUse, uint32_t rows, boo
         partTiles.push_back({descriptors, counted->tiles});
       }
       route(index, partTiles, rows, use);
+      if (predictionBlock == index && loadUse == LoadUse::Decode) {
+        auto &stats = counters.prediction;
+        stats.candidates += plan.experts.size();
+        stats.skipped += plan.experts.size() - predictionDepth;
+        stats.skippedRouted += predictors[index].observe(plan.experts, predictionDepth,
+                                                        [&](uint32_t expert) { return routedIn[expert] == serial; });
+      }
       ++use.loads;
     } else if (pendingBlock != index) {
       throw std::logic_error("an expert load's round follows another block's load");
@@ -1273,6 +1292,7 @@ void ExpertStore::Impl::load(uint32_t index, LoadUse loadUse, uint32_t rows, boo
       stage(index, roundPlaces(rows), round + 1 == rounds, use);
       ahead.block = kNoSlot;
     }
+    predictionBlock = kNoSlot;
     // Once the round is staged, what comes next is read ahead while the GPU
     // repacks it: the load's experts still waiting, else the next block's
     // likely experts.
@@ -1290,6 +1310,11 @@ void ExpertStore::Impl::load(uint32_t index, LoadUse loadUse, uint32_t rows, boo
       for (const uint32_t expert : predictedExperts(rows, routed))
         if (blocks[index + 1].slot[expert] == kNoSlot) planScratch.push_back(expert);
       planAhead(index + 1, planScratch, use);
+      if (loadUse == LoadUse::Decode && !predictors.empty()) {
+        predictionBlock = index + 1;
+        predictionDepth = counters.prediction.adaptive ? predictors[predictionBlock].depth(plan.experts.size())
+                                                       : plan.experts.size();
+      }
     }
   } catch (const std::exception &error) {
     abandon();
@@ -1303,6 +1328,7 @@ void ExpertStore::Impl::readBlockAhead(uint32_t index, LoadUse use) {
   std::lock_guard lock(mutex);
   if (!failure.empty()) throw std::runtime_error("expert store failed earlier: " + failure);
   // The GPU repacked the load's last round: no place is taken.
+  predictionBlock = kNoSlot;
   std::ranges::fill(taken, uint8_t{0});
   std::vector<uint32_t> experts;
   for (const uint32_t expert : everyExpert)
@@ -1323,6 +1349,17 @@ ExpertStore::ExpertStore(metal::MetalBackend &backend, StreamedBlocks streamed, 
     impl.blocks.push_back(
         {.experts = std::move(streamed.blocks[block]), .slot = std::vector<uint32_t>(shape.experts, kNoSlot)});
   const uint32_t blocks = static_cast<uint32_t>(impl.blocks.size());
+  if (const char *mode = std::getenv("SPLASH_EXPERT_PREFETCH")) {
+    const std::string_view setting(mode);
+    if (setting == "adaptive" || setting == "observe") {
+      impl.counters.prediction.enabled = true;
+      impl.counters.prediction.adaptive = setting == "adaptive";
+      impl.predictors.reserve(blocks);
+      for (uint32_t i = 0; i < blocks; ++i) impl.predictors.emplace_back(shape.experts);
+    } else if (!setting.empty() && setting != "off") {
+      throw std::invalid_argument("SPLASH_EXPERT_PREFETCH expects off, observe or adaptive");
+    }
+  }
   const uint64_t minimum = minimumBytesOf(geometry, blocks, shape, impl.cycleRows);
   if (options.memoryBytes < minimum)
     throw std::invalid_argument("expert memory of " + std::to_string(options.memoryBytes >> 20) +
@@ -1642,6 +1679,7 @@ void ExpertStore::release() {
   // readers end the pieces they took, and it is forgotten.
   impl.retireAhead();
   impl.ahead.block = impl.plan.block = kNoSlot;
+  impl.predictionBlock = kNoSlot;
   for (Impl::Block &block : impl.blocks) {
     std::ranges::fill(block.slot, kNoSlot);
     block.resident = 0;

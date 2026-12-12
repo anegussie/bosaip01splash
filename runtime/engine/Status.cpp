@@ -150,15 +150,13 @@ void writeStreamedTable(json::Writer &w, const std::optional<model::SparseRowSta
             .field("read_rows", counters.readRows)
             .field("hit_rate",
                    counters.uniqueRows ? double(counters.hitRows) / double(counters.uniqueRows) : 0.0);
-        w.key("stage_ms");
-        writeLatency(w, counters.stage);
+        writeLatency(w.key("stage_ms"), counters.stage);
       });
     }
     w.field("read_bytes", table->readBytes)
         .field("read_retries", table->readRetries)
-        .field("read_errors", table->readErrors)
-        .key("read_ms");
-    writeLatency(w, table->read);
+        .field("read_errors", table->readErrors);
+    writeLatency(w.key("read_ms"), table->read);
     w.field("prefetch_requested_rows", table->prefetchRequestedRows)
         .field("prefetch_read_rows", table->prefetchReadRows)
         .field("prefetch_dropped_rows", table->prefetchDroppedRows)
@@ -172,12 +170,9 @@ void writeStreamedTable(json::Writer &w, const std::optional<model::SparseRowSta
 void writeHostSteps(json::Writer &w, const model::LatencyStats &pickup, const model::LatencyStats &work,
                     const model::LatencyStats &resume) {
   w.object([&] {
-    w.key("pickup_ms");
-    writeLatency(w, pickup);
-    w.key("work_ms");
-    writeLatency(w, work);
-    w.key("resume_ms");
-    writeLatency(w, resume);
+    writeLatency(w.key("pickup_ms"), pickup);
+    writeLatency(w.key("work_ms"), work);
+    writeLatency(w.key("resume_ms"), resume);
   });
 }
 
@@ -218,9 +213,18 @@ void writeStreamedExperts(json::Writer &w, const std::optional<model::ExpertStor
             .field("read_ahead", counters.readAhead)
             .field("hit_rate",
                    counters.routed ? double(counters.routed - counters.read) / double(counters.routed) : 0.0)
-            .field("read_bytes", counters.readBytes)
-            .key("host_steps");
-        writeHostSteps(w, counters.pickup, counters.work, counters.resume);
+            .field("read_bytes", counters.readBytes);
+        writeHostSteps(w.key("host_steps"), counters.pickup, counters.work, counters.resume);
+      });
+    }
+    const auto &prediction = experts->prediction;
+    if (prediction.enabled) {
+      w.object("decode_prediction", [&] {
+        w.field("adaptive", prediction.adaptive)
+            .field("candidates", prediction.candidates)
+            .field("skipped", prediction.skipped)
+            .field("skipped_routed", prediction.skippedRouted)
+            .field("demand_waits", prediction.demandWaits);
       });
     }
     w.field("failure", experts->failure);
@@ -323,13 +327,10 @@ void writeKvSpill(json::Writer &w, const StatusSample::KvSpill &spill, uint64_t 
                    reads.hits + reads.misses ? double(reads.hits) / double(reads.hits + reads.misses) : 0.0)
             .field("ghost_hits", reads.ghostHits)
             .field("read_bytes", reads.readBytes)
-            .field("read_failures", reads.readFailures)
-            .key("resolve_ms");
-        writeLatency(w, hot->resolve);
-        w.key("read_ms");
-        writeLatency(w, hot->read);
-        w.key("host_steps");
-        writeHostSteps(w, hot->pickup, hot->work, hot->resume);
+            .field("read_failures", reads.readFailures);
+        writeLatency(w.key("resolve_ms"), hot->resolve);
+        writeLatency(w.key("read_ms"), hot->read);
+        writeHostSteps(w.key("host_steps"), hot->pickup, hot->work, hot->resume);
       });
     } else {
       w.null();
@@ -342,11 +343,9 @@ void writeKvSpill(json::Writer &w, const StatusSample::KvSpill &spill, uint64_t 
             .field("pages", stream->pages)
             .field("bytes", stream->bytes)
             .field("staging_bytes", stream->stagingBytes)
-            .field("buffers", stream->buffers)
-            .key("read_ms");
-        writeLatency(w, stream->read);
-        w.key("wait_ms");
-        writeLatency(w, stream->wait);
+            .field("buffers", stream->buffers);
+        writeLatency(w.key("read_ms"), stream->read);
+        writeLatency(w.key("wait_ms"), stream->wait);
       });
     } else {
       w.null();
@@ -425,9 +424,8 @@ void writeIdentity(json::Writer &w, const engine::RuntimeCacheIdentity &cacheIde
           .field("dtype", kv::storageFormatName(kvFormat, cacheIdentity.kvLayout.valuesTokenMajor))
           .field("block_tokens", kv::kPageTokens)
           .field("cached_states", cacheIdentity.cachedStates)
-          .field("activations", cacheIdentity.activations == ops::Int8Activations::On ? "auto" : "bf16")
-          .key("rope_scaling");
-      writeRopeScaling(w, cacheIdentity.ropeScaling);
+          .field("activations", cacheIdentity.activations == ops::Int8Activations::On ? "auto" : "bf16");
+      writeRopeScaling(w.key("rope_scaling"), cacheIdentity.ropeScaling);
     });
     w.object("kv", [&] {
       w.field("target_model_sha256", cacheIdentity.targetModelSha256)
@@ -460,8 +458,7 @@ void writeKv(json::Writer &w, const CacheSnapshot &resources) {
         .field("pages_moved", pool.pagesMoved)
         .field("extent_compact_max_ms", resources.extentCompactMaxMilliseconds);
     if (resources.window) {
-      w.key("window");
-      writeKvWindow(w, *resources.window);
+      writeKvWindow(w.key("window"), *resources.window);
     }
   });
 }
@@ -696,8 +693,7 @@ void writeMetrics(json::Writer &w, const RuntimeMetricsSnapshot &metrics, const 
     });
     w.object("ttft_parts_ms", [&] {
       for (size_t part = 0; part < kTtftParts; ++part) {
-        w.key(kTtftPartNames[part]);
-        writeLatency(w, metrics.ttftParts[part]);
+        writeLatency(w.key(kTtftPartNames[part]), metrics.ttftParts[part]);
       }
     });
     w.object("itl_ms", [&] {
@@ -705,8 +701,7 @@ void writeMetrics(json::Writer &w, const RuntimeMetricsSnapshot &metrics, const 
           .field("p95", metrics.itlP95Milliseconds)
           .field("samples", metrics.itlSamples);
     });
-    w.key("decode_gap_ms");
-    writeLatency(w, metrics.decodeGap);
+    writeLatency(w.key("decode_gap_ms"), metrics.decodeGap);
     w.object("decode_gap_causes", [&] {
       for (size_t cause = 0; cause < kGapCauses; ++cause) {
         w.object(kGapCauseNames[cause], [&] {
@@ -726,11 +721,9 @@ void writeMetrics(json::Writer &w, const RuntimeMetricsSnapshot &metrics, const 
         .field("accepted_draft_tokens", metrics.acceptedDraftTokens)
         .field("draft_acceptance_rate", metrics.draftAcceptanceRate)
         .field("capacity_failures", metrics.capacityFailures)
-        .field("metal_failures", metrics.metalFailures)
-        .key("current_prefill_batch");
-    writeBatch(w, metrics.currentPrefillBatch);
-    w.key("current_decode_batch");
-    writeBatch(w, metrics.currentDecodeBatch);
+        .field("metal_failures", metrics.metalFailures);
+    writeBatch(w.key("current_prefill_batch"), metrics.currentPrefillBatch);
+    writeBatch(w.key("current_decode_batch"), metrics.currentDecodeBatch);
   });
 }
 
@@ -796,43 +789,29 @@ std::string runtimeStatusJson(const StatusStart &start, const StatusSample &samp
     });
     w.object("loop", [&] {
       w.field("max_tick_ms", sample.loopMaxTickMilliseconds)
-          .field("stall_budget_ms", supervision::kLoopStall.count())
-          .key("tick_host_ms");
-      writeLatency(w, core.tickHostMilliseconds);
+          .field("stall_budget_ms", supervision::kLoopStall.count());
+      writeLatency(w.key("tick_host_ms"), core.tickHostMilliseconds);
     });
-    w.key("identity");
-    writeIdentity(w, start.cacheIdentity);
-    w.key("memory_plan");
-    writeJson(w, plan);
+    writeIdentity(w.key("identity"), start.cacheIdentity);
+    writeJson(w.key("memory_plan"), plan);
     w.object("memory_actual", [&] {
       w.field("allocated_bytes", metalMemory.allocatedBytes)
           .field("current_bytes", currentBytes)
           .field("peak_bytes", peakBytes);
     });
-    w.key("memory_governor");
-    writeMemoryGovernor(w, memoryGovernor);
-    w.key("memory_audit");
-    writeJson(w, start.memoryAudit);
-    w.key("weights");
-    writeWeights(w, sample.weights);
-    w.key("streamed_table");
-    writeStreamedTable(w, sample.streamedTable);
-    w.key("streamed_experts");
-    writeStreamedExperts(w, sample.streamedExperts);
+    writeMemoryGovernor(w.key("memory_governor"), memoryGovernor);
+    writeJson(w.key("memory_audit"), start.memoryAudit);
+    writeWeights(w.key("weights"), sample.weights);
+    writeStreamedTable(w.key("streamed_table"), sample.streamedTable);
+    writeStreamedExperts(w.key("streamed_experts"), sample.streamedExperts);
     if (sample.kvSpill) {
-      w.key("kv_spill");
-      writeKvSpill(w, *sample.kvSpill, plan.breakdown().kvIndexPageBytes, core, resourceWait);
+      writeKvSpill(w.key("kv_spill"), *sample.kvSpill, plan.breakdown().kvIndexPageBytes, core, resourceWait);
     }
-    w.key("ane_ffn");
-    writeAneFfn(w, sample.aneFfn, executorTelemetry.aneFfnReruns);
-    w.key("kv");
-    writeKv(w, core.resources);
-    w.key("state");
-    writeState(w, core.resources, executorTelemetry);
-    w.key("disk");
-    writeDisk(w, core, sample);
-    w.key("cache");
-    writeCache(w, core);
+    writeAneFfn(w.key("ane_ffn"), sample.aneFfn, executorTelemetry.aneFfnReruns);
+    writeKv(w.key("kv"), core.resources);
+    writeState(w.key("state"), core.resources, executorTelemetry);
+    writeDisk(w.key("disk"), core, sample);
+    writeCache(w.key("cache"), core);
     w.object("draft_context", [&] {
       w.field("target_prefill_rows", executorTelemetry.targetPrefillRows)
           .field("prompt_end_rows", executorTelemetry.draftContextRowsActive)
@@ -845,8 +824,7 @@ std::string runtimeStatusJson(const StatusStart &start, const StatusSample &samp
     // budget chooses them, all where they are every row of a draft's block a
     // lane up to each lane's retention limit.
     w.field("verify_rows", executorTelemetry.verifyBudget ? "auto" : "all");
-    w.key("model_timing");
-    writeModelTiming(w, executorTelemetry);
+    writeModelTiming(w.key("model_timing"), executorTelemetry);
     w.object("constraint_masks", [&] {
       w.field("overlap_batches", executorTelemetry.constrainedMaskOverlapBatches)
           .field("overlap_requests", executorTelemetry.constrainedMaskOverlapRequests)
@@ -864,10 +842,8 @@ std::string runtimeStatusJson(const StatusStart &start, const StatusSample &samp
           .field("state_held_bytes", executorTelemetry.stateHeldImageBytes)
           .field("rows_bytes", executorTelemetry.imageRowsBytes);
     });
-    w.key("scheduler");
-    writeScheduler(w, core, plan.breakdown().maximumBatchWidth);
-    w.key("active_requests");
-    writeActiveRequests(w, core, sample.kvSpill.has_value());
+    writeScheduler(w.key("scheduler"), core, plan.breakdown().maximumBatchWidth);
+    writeActiveRequests(w.key("active_requests"), core, sample.kvSpill.has_value());
     w.object("requests", [&] {
       w.field("submitted", core.submitted)
           .field("completed", core.completed)
@@ -875,10 +851,8 @@ std::string runtimeStatusJson(const StatusStart &start, const StatusSample &samp
           .field("timed_out", core.timedOut)
           .field("failed", core.failed);
     });
-    w.key("metrics");
-    writeMetrics(w, sample.metrics, core);
-    w.key("warmup");
-    writeWarmup(w, start.warmup, plan.breakdown().maximumBatchWidth);
+    writeMetrics(w.key("metrics"), sample.metrics, core);
+    writeWarmup(w.key("warmup"), start.warmup, plan.breakdown().maximumBatchWidth);
     w.object("metal", [&] {
       w.field("healthy", sample.metalHealthy)
           .field("failure_reason", sample.metalFailureReason)
