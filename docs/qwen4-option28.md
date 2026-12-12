@@ -32,15 +32,104 @@ alias is `qwen4-35b-a3b-gsq-iq2-s-splash`.
 | Draft verification | `auto` (`incoai/Qwen4-35B-A3B-DFlash2`) |
 | Expert store | `3,930 MiB` (`4,026 / 10,240` slots = `39.3%`) with vision enabled (`SPLASH_QWEN4_GSQ_VISION=1`), or `4,646 MiB` (`4,649 / 10,240` slots = `45.4%`) in text-only mode (`SPLASH_QWEN4_GSQ_VISION=0`) |
 | Vision projector | `mmproj-Qwen4-35B-A3B-BF16.gguf` (`902.8 MB`, ~`861 MiB` resident) when `SPLASH_QWEN4_GSQ_VISION=1` |
-| N-gram table | 20.75 GiB (`Q8_0`) on SSD, with a 160 MiB (`903,334`-row) row cache |
-| Server context | `auto` (`73,713` resident KV tokens, `125,137` spilled KV tokens on SSD with vision; `90,097` / `364,241` text-only) |
+| N-gram table | 20.27 GiB (`Q8_0`) on SSD, with a 160 MiB (`899,570`-row) row cache |
+| Server context | `auto` with resident / spill-supported limits of `73,713` / `125,137` tokens with vision and `90,097` / `332,497` text-only |
 
 The persistent cache is stored under
 `~/Library/Caches/Splash/qwen4-option28-gsq-iq2-s`. The tuned expert split
-(`3850M` with vision, `4646M` text-only) applies automatically when
+(`3930M` with vision, `4646M` text-only) applies automatically when
 `SPLASH_QWEN4_GSQ_MAX_MEMORY=10.5G`, `SPLASH_QWEN4_GSQ_MAX_CONTEXT=auto`,
 `SPLASH_QWEN4_GSQ_MAX_CACHE_DISK=8G`, and `SPLASH_QWEN4_GSQ_EXPERT_MEMORY` is
 unset.
+
+## Choosing a profile on the 16 GiB M5
+
+Use the default command above for mixed text and images. The December 11-12
+tests kept the existing launcher defaults and serving build. The smaller
+144M n-gram cache added 8,192 resident tokens, but repeated long branches
+read more data from disk. The adaptive expert predictor also slowed the
+Python tasks and remains experimental.
+
+### Text-only work
+
+```bash
+SPLASH_QWEN4_GSQ_VISION=0 ~/startllamacpp.sh --direct 28
+```
+
+The text-only profile uses 4,646 MiB of experts, adding 623 slots.
+Compared with a text-only control pinned at 3,930 MiB, median decode speed
+rose from 50.82 to 60.21 tokens/s on three short Python tasks. Both runs
+had the projector disabled. Use a text-only client because the server
+rejects images in this mode.
+
+### Restoring many conversations
+
+If the 8 GiB cache fills and recent prefixes are missing after restarts,
+the tested 12 GiB vision configuration is available with two overrides.
+
+```bash
+SPLASH_QWEN4_GSQ_MAX_CACHE_DISK=12G SPLASH_QWEN4_GSQ_EXPERT_MEMORY=3930M ~/startllamacpp.sh --direct 28
+```
+
+Pin the expert budget because the launcher otherwise switches to automatic
+sizing at 12G. The larger quota restored the branch prefix on 40 of 40
+probes versus 31 of 40 at 8G. Median time to first token improved by
+only 2.4%. This quota controls persistence across restarts. It does not
+increase resident KV capacity. To undo either launch example, omit the
+overrides on the next launch. Leave the cache directory intact.
+
+## Pi on this Mac
+
+Select `splash-local/qwen4-35b-a3b-gsq-iq2-s-splash`. The two local
+extensions live in `~/.pi/agent/extensions/`. Start a new Pi session or
+use `/reload` when idle to load them. They are separate from the Splash
+launcher. The tested Pi window is 114,688 tokens with a 40,960-token
+reserve and 20,000 recent tokens retained.
+
+- **Normal coding** stays on low thinking, including follow-up tool results.
+- **Routine requests** can start with `[routine]` followed by a space.
+  For example, `[routine] Extract the name from {"name":"spruce"}`.
+  On Option 28 at low thinking, `option28-routine.ts` turns thinking off
+  for the first text request only. It leaves image prompts and other
+  thinking levels alone. Omit the prefix for debugging or multi-step work.
+- **Compaction** runs with thinking off and at most 4,096 output tokens
+  per call. `option21-compaction.ts` checks both parts of a split summary.
+  A length stop allows one shorter retry. A second length stop preserves
+  history and suppresses repeated automatic attempts on that input.
+  Use `/compact` with a narrower focus to retry deliberately.
+
+The hook protects against repeated capped summaries. A single test with
+20,000 recent tokens retained showed no speed gain. See the
+[measurements and rollback steps](../dev/benchmarks/qwen4-option28-performance-20261211.md#verification-and-rollback)
+and [remaining checks](qwen4-option28-performance-plan.md#remaining-validation).
+
+## OpenCode on this Mac
+
+Start the Option 28 server first. Select
+`local-llama/qwen4-35b-a3b-gsq-iq2-s-splash` in OpenCode, or select it for
+one command while keeping the global default model unchanged.
+
+```bash
+opencode run --standalone --model local-llama/qwen4-35b-a3b-gsq-iq2-s-splash \
+  '[routine] Extract the name from {"name":"spruce"}'
+```
+
+The global plugins under `~/.config/opencode/plugins/` apply the following
+rules in a fresh OpenCode process. Restart an existing client when idle
+to load changes.
+
+- Ordinary Option 28 turns use low thinking. `[routine]` turns thinking
+  off for the marked top-level text request. Workers, image prompts and
+  follow-ups keep their own settings. The parent can still delegate.
+- OpenCode's `bounded-compaction` variant allows 2,048 output tokens and
+  disables thinking. The plugin requires a final `<CHECKPOINT_END>` marker
+  and rejects explicit length stops or errors. An incomplete checkpoint
+  falls back to transcript evidence. The history lookup reads assistant
+  text from the current task and session, including OpenCode 2.5's
+  `session_part` storage.
+
+These checks used OpenCode 2.5.1 and an isolated mock provider. The Pi
+latency measurements apply only to Pi.
 
 ## Mixed-quant `ExpertStore` optimizations (2026-12-08)
 
@@ -134,9 +223,11 @@ Upgrading Option 28 to `incoai/Qwen4-35B-A3B-DFlash2` + `--weights auto` + `3,93
   display sleep during unattended runs triggers macOS idle throttling (~`30–32 tok/s`
   even at `thermal=nominal`), recovering immediately to `47–56 tok/s` once awake;
   use `caffeinate -d -i -m -s` for unattended long sessions.
-- **No active KV spill:** Across all runs up to `73.7K` active tokens,
-  `spilled_kv_read_bytes` remained `0 B` under the `90,097`-token resident KV
-  ceiling.
+- **KV placement** depends on the prompt, projected output and available
+  memory. The 90,097-token resident limit belongs to the text-only profile.
+  The 160 MiB PLE vision profile reported a 73,713-token resident limit.
+  A December 11 trace recorded spill reads with 72,998 input tokens. Check
+  the change in `/status.disk.spilled_kv_read_bytes` for the specific turn.
 
 See also [Qwen4 launcher option 27](qwen4-option27.md) for client setup (Pi and
 OpenCode) and `[PERF]` monitor log format.

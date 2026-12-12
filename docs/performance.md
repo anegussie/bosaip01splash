@@ -2,6 +2,37 @@
 
 [Back to Splash](../README.md#performance)
 
+## Option 28 Qwen4 on a 16 GiB M5
+
+The December 11-12, 2026 tests used Qwen4-35B-A3B GSQ-RCO IQ2_S with the
+incoai DFlash2 draft, INT8 KV and one request at a time on build
+`src-33fe77001297`. **Keep vision enabled for general use.** The default
+10.5 GiB Metal cap fits 3,930 MiB of experts, a 160 MiB n-gram row cache
+and 73,713 resident KV tokens. The persistent cache has an 8 GiB disk quota.
+
+| Workload | Control | Alternative | Decision |
+| --- | ---: | ---: | --- |
+| Three Python tasks, median decode tokens/s, text-only | 50.82 at 3,930M | 60.21 at 4,646M | Use the larger expert pool when images are unnecessary |
+| Ten extensions at 73K and 76K, median time to first token | 4.222 s at 160M | 4.428 s at 144M | Keep the 160M n-gram cache |
+| Five restarts, 40 probes per quota, median time to first token | 480.5 ms at 8G | 469 ms at 12G | Keep 8G unless restoring more branches matters |
+
+The text-only comparison isolates the expert allocation. Both runs had
+vision disabled. The 144M cache raised the resident limit to 81,905 tokens,
+but repeated branches read 7.3% more spill data. The 12G disk cache restored
+more than 5,300 tokens on 40 of 40 probes, compared with 31 of 40 at 8G.
+
+On this Mac, the Pi `[routine]` prefix reduced median completion time on
+five paired JSON extractions from 1.545 s to 0.561 s and five paired
+formatting edits from 1.520 s to 0.260 s. All 20 replies matched the
+expected answers. Normal coding keeps low thinking. The compaction hook
+limits retries. With the usual 20,000-token retention setting, one paired
+test took 46.13 s without the hook and 47.00 s with it.
+
+[Option 28 setup](qwen4-option28.md) ·
+[Plan and decisions](qwen4-option28-performance-plan.md) ·
+[Detailed measurements](../dev/benchmarks/qwen4-option28-performance-20261211.md) ·
+[785 requests (CSV)](../dev/benchmarks/qwen4-option28-performance-20261211.csv)
+
 ## Option 27 Qwen4 on a 16 GiB Mac
 
 The December 4, 2026 comparison used Qwen4-35B-A3B UD-IQ3_XXS, its matching

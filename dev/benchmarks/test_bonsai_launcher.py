@@ -105,6 +105,7 @@ print('Ready test server',flush=True)
                 name.startswith(
                     (
                         "SPLASH_BONSAI_",
+                        "SPLASH_QWEN4_GSQ_",
                         "SPLASH_QWEN36_",
                         "SPLASH_FLASH_NEXT_",
                         "SPLASH_BONSAI25_PTQ1_",
@@ -124,6 +125,60 @@ print('Ready test server',flush=True)
             text=True,
             timeout=15,
         )
+
+    def option28_args(self, **overrides):
+        model = self.root / "target"
+        model.mkdir(exist_ok=True)
+        for shard in (1, 2):
+            (model / f"Qwen4-35B-A3B-GSQ-RCO-IQ2_S-{shard:05d}-of-00002.gguf").touch()
+        if overrides.get("SPLASH_QWEN4_GSQ_VISION", "1") == "1":
+            (model / "mmproj-Qwen4-35B-A3B-BF16.gguf").touch()
+        result = self.run_launcher(
+            "28",
+            HOME=str(self.root),
+            SPLASH_QWEN4_BIN=str(self.mock),
+            SPLASH_QWEN4_GSQ_MODEL_DIR=str(model),
+            SPLASH_QWEN4_GSQ_DRAFT_DIR=str(self.option16_draft),
+            **overrides,
+        )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        args = json.loads((self.root / "argv.json").read_text())
+        self.assertEqual(args[args.index("--served-model-name") + 1], "qwen4-35b-a3b-gsq-iq2-s-splash")
+        self.assertEqual(args[args.index("--kv-format") + 1], "int8")
+        self.assertEqual(args[args.index("--weights") + 1], "auto")
+        self.assertEqual(args[args.index("--default-reasoning-effort") + 1], "low")
+        self.assertIn("--persistent-cache", args)
+        return args
+
+    def test_option28_default_vision_budget(self):
+        args = self.option28_args()
+        self.assertIn("--mmproj", args)
+        self.assertNotIn("--language-only", args)
+        for flag, value in (("--max-context", "auto"), ("--max-memory", "10.5G"),
+                            ("--ple-memory", "160M"), ("--expert-memory", "3930M"),
+                            ("--max-cache-disk", "8G"), ("--max-concurrent-requests", "1")):
+            self.assertEqual(args[args.index(flag) + 1], value)
+
+    def test_option28_text_only_without_projector(self):
+        args = self.option28_args(SPLASH_QWEN4_GSQ_VISION="0")
+        self.assertIn("--language-only", args)
+        self.assertNotIn("--mmproj", args)
+        self.assertEqual(args[args.index("--expert-memory") + 1], "4646M")
+
+    def test_option28_ple_changes_are_independent_of_experts(self):
+        for value in ("152M", "144M"):
+            with self.subTest(ple=value):
+                args = self.option28_args(SPLASH_QWEN4_GSQ_PLE_MEMORY=value)
+                self.assertEqual(args[args.index("--ple-memory") + 1], value)
+                self.assertEqual(args[args.index("--expert-memory") + 1], "3930M")
+
+    def test_option28_disk_trial_keeps_explicit_expert_allocation(self):
+        args = self.option28_args(SPLASH_QWEN4_GSQ_MAX_CACHE_DISK="12G",
+                                  SPLASH_QWEN4_GSQ_EXPERT_MEMORY="3930M",
+                                  SPLASH_QWEN4_GSQ_CACHE_DIR=str(self.root / "isolated"))
+        self.assertEqual(args[args.index("--max-cache-disk") + 1], "12G")
+        self.assertEqual(args[args.index("--expert-memory") + 1], "3930M")
+        self.assertEqual(args[args.index("--cache-dir") + 1], str(self.root / "isolated"))
 
     def test_default_wiring(self):
         r = self.run_launcher()

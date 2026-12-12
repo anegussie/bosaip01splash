@@ -20,9 +20,11 @@ These documents run from using Splash to working on it:
   estimates with prefill and generation TPS, and how they were derived.
 - [Qwen4 launcher option 27](qwen4-option27.md): setup on a 16 GiB Mac, the
   expert and KV memory split, Pi and OpenCode defaults, and performance logs.
-- [Qwen4 launcher option 28](qwen4-option28.md): `Qwen4-35B-A3B GSQ-RCO IQ2_S`
-  + `Q8_0` n-gram setup, mixed-quant hybrid pinning + 3-bucket slab `ExpertStore`
-  optimizations, lean single-request staging, and live M5 results.
+- [Qwen4 launcher option 28](qwen4-option28.md) covers GSQ-RCO IQ2_S with
+  Q8_0 n-grams, vision and text-only settings, expert memory, and local Pi usage.
+  See the [M5 results](performance.md#option-28-qwen4-on-a-16-gib-m5),
+  [benchmark report](../dev/benchmarks/qwen4-option28-performance-20261211.md)
+  and [remaining validation](qwen4-option28-performance-plan.md#remaining-validation).
 - [All-in-One Course Reader](slides/all.html) &amp; [Interactive Tutorials Hub](slides/index.html):
   open **every deck (11 decks, 172 slides), interactive lab, and `docs/*.md` guide from a single page** (`slides/all.html`), or browse the Hub (`slides/index.html`) with a complete 172-slide sitemap, aggregate Course Mastery &amp; Continue bar, searchable 44-term engineering glossary, automatic slide &amp; micro-quiz progress tracking, interactive 9-hop **Trace One Prompt** call stack, 6 role-based playlists, uniform `Hide Code (C)` + `?` shortcuts + print-to-PDF support, and an offline verifier (`python3 docs/slides/check_slides.py --update-index`):
   - [Math Behind Splash: SWE Primer, Proofs &amp; Eq &harr; Code](slides/math-foundations-tutorial.html):
