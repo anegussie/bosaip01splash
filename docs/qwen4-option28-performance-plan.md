@@ -1,9 +1,11 @@
 # Option 28 performance plan for the 16 GiB M5
 
-**Updated December 12, 2026.** The two Pi extensions are installed locally.
-The launcher and serving engine keep their original defaults. The release
-decision for each experiment is below. The later sections preserve the
-baseline, decision thresholds and procedure for future comparisons.
+**Updated December 12, 2026.** The launcher now renews sleep protection
+while serving on AC. Pi has adaptive budgets, combined summaries for
+eligible split turns and a smaller replay after compaction. The serving
+engine and memory settings are unchanged.
+The latest [replay and native investigation](../dev/benchmarks/qwen4-option28-performance-20261212.md)
+cover the 16K trial and pending live validation.
 
 ## Decisions from the December 11-12 trials
 
@@ -22,10 +24,22 @@ baseline, decision thresholds and procedure for future comparisons.
 
 ## Remaining validation
 
-- [ ] After an idle Pi reload or a new session, observe the first real
-  long checkpoint. Verify `fromHook=true`, the objective, paths, open
-  errors, next action, a successful low-thinking follow-up and no repeated
-  capped calls. Monitor the next 30 ordinary turns and first long turn.
+- [x] Verify the previous hook's operation in the live session. All eight
+  checkpoints had `fromHook=true`. Each had a low-thinking continuation
+  and none of the 11 summary requests reached the output cap.
+- [x] Replay 30 historical cutoffs with the shorter prompt and 16K window
+  separately. Keep the 20K window for the shorter prompt trial.
+- [x] Compare combined summaries on 33 saved checkpoints. The SDK issued
+  34 scripted requests against 46 for the previous implementation. A
+  loopback test preserved the prompt prefix and all retained tool pairs.
+- [ ] After a fresh Pi start or idle reload, check the new prompts against
+  the original 20K control. Verify the objective, constraints, exact paths,
+  errors and next action in at least ten paired checkpoints. Track resume
+  latency, the first long turn and 30 ordinary turns. Test `[bounded]`
+  separately on matched tool tasks, including an error and recovery.
+- [ ] Validate the experimental per-block timers with the Metal expert-store
+  tests, then compare `observe` and `off` under matched conditions. Check
+  the cost of collecting telemetry before evaluating any change to eviction.
 - [ ] Before claiming a sustained coding gain, run the multi-file tool
   trace through 73K, including topic changes and tool-error recovery.
 - [ ] Before reconsidering the memory defaults, run five alternating

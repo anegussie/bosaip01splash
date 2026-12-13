@@ -19,6 +19,19 @@ The launcher uses the Qwen4-capable binary at `~/splash/qwen4-option27/splash`
 elsewhere. The default API is `http://127.0.0.1:1235/v1` and the served model
 alias is `qwen4-35b-a3b-gsq-iq2-s-splash`.
 
+On macOS the launcher checks AC power and the Option 28 server every
+30 seconds. It renews `caffeinate -is` during activity, including short
+requests completed between polls. The guard releases after about two idle
+minutes, at the next battery check or on launcher exit. The display may
+sleep. Each individual assertion expires after three minutes if polling
+stalls. To skip the guard for a launch, run
+`SPLASH_QWEN4_GSQ_KEEP_AWAKE=0 ~/startllamacpp.sh --direct 28`.
+
+For a server launched before this change, `~/startllamacpp.sh --guard-option28 PID`
+watches the existing process in the foreground. Use the server PID from
+`/status.instance.pid` on the configured port. The watcher verifies the
+model and PID. Stopping the watcher leaves that server running.
+
 ## Memory and context
 
 | Setting | Default profile |
@@ -87,19 +100,50 @@ launcher. The tested Pi window is 114,688 tokens with a 40,960-token
 reserve and 20,000 recent tokens retained.
 
 - **Normal coding** stays on low thinking, including follow-up tool results.
+- **Automatic budgets** apply to short, recognizable text requests on low.
+  For example, `Format this JSON: {"id":5}` and `Extract id from JSON: {"id":5}`
+  turn thinking off for the first call. `Show git status` uses 512 reasoning
+  tokens. `Inspect the working tree` starts at 1,024. Successful inspection
+  tools can continue at 512. Errors, changes to files through edit or write
+  tools, and unrecognized shell commands restore the original budget.
+  Use `[plan]` plus a space to request the same 1,024-token planning policy.
+  Ambiguous requests and other thinking levels keep their usual settings.
 - **Routine requests** can start with `[routine]` followed by a space.
   For example, `[routine] Extract the name from {"name":"spruce"}`.
   On Option 28 at low thinking, `option28-routine.ts` turns thinking off
   for the first text request only. It leaves image prompts and other
   thinking levels alone. Omit the prefix for debugging or multi-step work.
+- **Explicitly bounded tasks** can start with `[bounded]` and a space.
+  For example, `[bounded] List the changed files and summarize their imports.`
+  Pi keeps low effort and caps reasoning at 512 tokens per request, including
+  successful `read`, `grep`, `find`, `ls` and `bash` continuations. The hook
+  accepts any successful shell command in this mode. Use it for simple tasks. A tool
+  error, image result, other tool, new user turn or agent end clears the cap.
+  The hook treats Pi's 2,048-token low budget as the default. A different
+  explicit budget passes through unchanged. The output limit stays at 8,192.
 - **Compaction** runs with thinking off and at most 4,096 output tokens
-  per call. `option21-compaction.ts` checks both parts of a split summary.
-  A length stop allows one shorter retry. A second length stop preserves
-  history and suppresses repeated automatic attempts on that input.
+  per call. History and a partially completed turn share one request
+  when they fit. Pi asks for under 800 words and a final `## Turn Context`
+  section for unfinished work. Oversized inputs use separate requests,
+  each targeting under 400 words. A length stop or missing turn section
+  allows one shorter retry. Repeated failure preserves history and
+  suppresses repeated automatic attempts on that input.
   Use `/compact` with a narrower focus to retry deliberately.
+- **Rebuilding context** keeps the checkpoint, user text, assistant answers,
+  tool calls, results and the last two pre-checkpoint assistant messages.
+  It omits earlier reasoning blocks for successful text-only tool calls
+  from replay. Original session records are preserved.
 
-The hook protects against repeated capped summaries. A single test with
-20,000 recent tokens retained showed no speed gain. See the
+To disable an individual optimization, set its variable to `0` before
+starting Pi. `SPLASH_PI_OPTION28_ADAPTIVE` controls automatic task detection,
+`SPLASH_PI_OPTION28_SINGLE_PASS` controls combining summaries, and
+`SPLASH_PI_OPTION28_REBUILD` controls pruning old tool reasoning.
+Explicit prefixes still work with automatic detection disabled.
+
+The 16,000-token retention trial moved a user message out of verbatim
+history in one of 30 checkpoints. Keep 20,000 until model recall and
+total resume time have been tested. See the
+[December 12 replay](../dev/benchmarks/qwen4-option28-performance-20261212.md),
 [measurements and rollback steps](../dev/benchmarks/qwen4-option28-performance-20261211.md#verification-and-rollback)
 and [remaining checks](qwen4-option28-performance-plan.md#remaining-validation).
 

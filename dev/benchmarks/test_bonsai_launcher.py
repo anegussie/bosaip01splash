@@ -23,7 +23,7 @@ class Option14(unittest.TestCase):
         self.root = pathlib.Path(self.temp.name)
         tools = self.root / "bin"
         tools.mkdir()
-        for name in ("curl", "lsof"):
+        for name in ("curl", "lsof", "pmset", "caffeinate"):
             p = tools / name
             p.write_text("#!/bin/sh\nexit 1\n")
             p.chmod(0o755)
@@ -51,6 +51,11 @@ count.write_text(str(n))
 (root/'environment.json').write_text(json.dumps({'HF_HUB_CACHE':os.environ.get('HF_HUB_CACHE')}))
 (root/'server.pid').write_text(str(os.getpid()))
 mode=os.environ.get('MOCK_MODE','exit')
+if mode=='guard':
+ for _ in range(100):
+  if (root/'guard').exists(): break
+  time.sleep(.02)
+ (root/'launcher.pid').write_text(str(os.getppid()))
 if mode=='memory' or n<=int(os.environ.get('MOCK_MEMORY_FAILURES','0')):
  print('runtime bootstrap failed: not enough free memory to start',flush=True)
  sys.exit(1)
@@ -158,6 +163,81 @@ print('Ready test server',flush=True)
                             ("--ple-memory", "160M"), ("--expert-memory", "3930M"),
                             ("--max-cache-disk", "8G"), ("--max-concurrent-requests", "1")):
             self.assertEqual(args[args.index(flag) + 1], value)
+
+    def test_option28_sleep_guard_requires_ac_and_respects_opt_out(self):
+        tools = self.root / "bin"
+        (tools / "pmset").write_text(
+            '#!/bin/sh\n[ "$*" = "-g batt" ] || exit 1\necho "Now drawing from $MOCK_POWER"\n'
+        )
+        record = self.root / "guard"
+        (tools / "caffeinate").write_text(
+            '#!/bin/sh\necho "$* owner $PPID" > "$MOCK_ROOT/guard"\n'
+        )
+        self.option28_args(MOCK_POWER="Battery Power")
+        self.assertFalse(record.exists())
+        self.option28_args(MOCK_POWER="AC Power", SPLASH_QWEN4_GSQ_KEEP_AWAKE="0")
+        self.assertFalse(record.exists())
+        self.option28_args(MOCK_POWER="AC Power", MOCK_MODE="guard")
+        self.assertTrue(record.exists())
+        args = record.read_text().split()
+        self.assertEqual(args[:5], ["-is", "-t", "180", "-w", (self.root / "launcher.pid").read_text()])
+
+    def test_option28_guard_renews_only_for_matching_ac_activity(self):
+        tools = self.root / "bin"
+        (tools / "pmset").write_text('#!/bin/sh\ncat "$MOCK_ROOT/power"\n')
+        (tools / "curl").write_text('#!/bin/sh\ncat "$MOCK_ROOT/status"\n')
+        (tools / "caffeinate").write_text(
+            '#!/bin/sh\necho "$$ $*" >> "$MOCK_ROOT/events"\nexec /bin/sleep 30\n'
+        )
+        # Simulate thirty-second polls without changing the launcher's timers.
+        tick = tools / "sleep"
+        tick.write_text('#!/bin/sh\nexec /bin/sleep .07\n')
+        tick.chmod(0o755)
+        power, status, events = (self.root / name for name in ("power", "status", "events"))
+        owner = os.getpid()
+        def publish(active, submitted, pid=owner):
+            status.write_text(json.dumps({
+                "instance": {"pid": pid, "model": "ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF:IQ2_S"},
+                "active_requests": [{}] if active else [], "requests": {"submitted": submitted},
+            }))
+        def running(pid):
+            try:
+                os.kill(pid, 0)
+                return True
+            except ProcessLookupError:
+                return False
+        def check(predicate):
+            deadline = time.monotonic() + 4
+            while time.monotonic() < deadline:
+                if predicate():
+                    return
+                time.sleep(.025)
+            self.fail("Timed out waiting for sleep guard")
+        def pids():
+            return [int(line.split()[0]) for line in events.read_text().splitlines()] if events.exists() else []
+        power.write_text("AC Power")
+        publish(True, 1, owner + 1)
+        proc = subprocess.Popen(["bash", LAUNCHER, "--guard-option28", str(owner)], env=self.env)
+        try:
+            time.sleep(.3)
+            self.assertFalse(pids())
+            publish(True, 1)
+            check(lambda: len(pids()) >= 2)
+            self.assertFalse(running(pids()[0]))
+            publish(False, 1)
+            check(lambda: not any(map(running, pids())))
+            publish(False, 2)
+            check(lambda: any(map(running, pids())))
+            power.write_text("Battery Power")
+            publish(True, 3)
+            check(lambda: not any(map(running, pids())))
+            power.write_text("AC Power")
+            check(lambda: any(map(running, pids())))
+        finally:
+            proc.terminate()
+            proc.wait(timeout=5)
+        self.assertFalse(any(map(running, pids())))
+        self.assertEqual(proc.returncode, 0)
 
     def test_option28_text_only_without_projector(self):
         args = self.option28_args(SPLASH_QWEN4_GSQ_VISION="0")

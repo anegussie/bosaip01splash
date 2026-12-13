@@ -622,6 +622,51 @@ splash_watchdog_wait() {
   splash_watchdog_sleep_pid=""
 }
 
+# Poll even on battery so plugging in during a long job also works. Each
+# assertion expires independently if the watcher is interrupted or stalls.
+splash_option28_awake() {
+  local owner="$1" expected="${2:-}" assertion="" sleeper="" state="" last="" submitted active
+  local grace=0 age=0 host="$HOST"
+  [[ "${SPLASH_QWEN4_GSQ_KEEP_AWAKE:-1}" == "1" ]] || return 0
+  command -v caffeinate >/dev/null && command -v pmset >/dev/null &&
+    command -v curl >/dev/null && command -v jq >/dev/null || return 0
+  [[ "$host" != 0.0.0.0 ]] || host=127.0.0.1
+  [[ -n "$expected" ]] || grace=4  # Allow a new launcher time to start serving.
+  trap 'splash_stop_monitor "$sleeper"; splash_stop_monitor "$assertion"; exit 0' TERM INT HUP
+  while kill -0 "$owner" 2>/dev/null; do
+    state="$(curl --max-time 3 -fsS "http://${host}:${PORT}/status" 2>/dev/null |
+      jq -er --arg model "$SPLASH_QWEN4_GSQ_MODEL_ID" --arg pid "$expected" '
+        select(.instance.model == $model and ($pid == "" or (.instance.pid | tostring) == $pid))
+        | select((.requests.submitted | type) == "number" and (.active_requests | type) == "array")
+        | [.requests.submitted, (.active_requests | length)] | @tsv' 2>/dev/null)" || state=""
+    if [[ -n "$state" ]]; then
+      IFS=$'\t' read -r submitted active <<< "$state"
+      if [[ "$active" != 0 || ( -n "$last" && "$last" != "$submitted" ) ]]; then
+        grace=4
+      fi
+      last="$submitted"
+    fi
+    if (( grace > 0 )) && pmset -g batt 2>/dev/null | grep -q 'AC Power'; then
+      if (( age >= 4 )) || [[ -z "$assertion" ]] || ! kill -0 "$assertion" 2>/dev/null; then
+        splash_stop_monitor "$assertion"
+        caffeinate -is -t 180 -w "$owner" </dev/null &
+        assertion=$!
+        age=0
+      fi
+    elif [[ -n "$assertion" ]]; then
+      splash_stop_monitor "$assertion"
+      assertion=""
+    fi
+    if (( grace > 0 )); then grace=$((grace - 1)); fi
+    age=$((age + 1))
+    sleep 30 &
+    sleeper=$!
+    wait "$sleeper" || true
+    sleeper=""
+  done
+  splash_stop_monitor "$assertion"
+}
+
 splash_pressure_watchdog() {
   local consecutive=0
   local payload state pressure headroom waiting suspended
@@ -1474,6 +1519,7 @@ Usage:
   startllamacpp.sh --direct [1-8|10|14|15|16|17|18|19|20|21|24|25|27|28] Start the selected server without the watchdog
   startllamacpp.sh --hermes [1-7]  Start a model and its matching Hermes profile
   startllamacpp.sh --list           List model choices
+  startllamacpp.sh --guard-option28 PID  Watch an existing Option 28 server for AC sleep protection
 
 Nothing is installed as a background or login service. Interactive watched
 mode remains attached to the Terminal and stops cleanly with Ctrl-C.
@@ -1484,6 +1530,14 @@ splash_flash_next_host_defaults
 splash_flash_next_q2_profile
 
 case "${1:-}" in
+  --guard-option28)
+    if [[ $# != 2 || ! "${2:-}" =~ ^[1-9][0-9]*$ ]] || ! kill -0 "$2" 2>/dev/null; then
+      echo "Expected a live Option 28 server PID." >&2
+      exit 2
+    fi
+    splash_option28_awake "$2" "$2"
+    exit 0
+    ;;
   --help|-h)
     usage
     exit 0
@@ -1609,7 +1663,8 @@ case "$choice" in
     ensure_qwen4_gsq_model_files
     prepare_splash_run "$SPLASH_QWEN4_GSQ_ALIAS" "$SPLASH_QWEN4_BIN"
     splash_qwen4_monitor_pid=""
-    trap 'splash_stop_monitor "$splash_qwen4_monitor_pid"' EXIT
+    splash_awake_pid=""
+    trap 'splash_stop_monitor "$splash_awake_pid"; splash_stop_monitor "$splash_qwen4_monitor_pid"' EXIT
     trap 'exit 130' INT
     trap 'exit 143' TERM
     if [[ -f "$HOME/monitorsplash.sh" ]]; then
@@ -1618,6 +1673,8 @@ case "$choice" in
         bash "$HOME/monitorsplash.sh" --record "${SPLASH_MONITOR_INTERVAL:-60}" >>"$SPLASH_RUN_LOG" 2>&1 &
       splash_qwen4_monitor_pid=$!
     fi
+    splash_option28_awake "$$" >>"$SPLASH_RUN_LOG" 2>&1 &
+    splash_awake_pid=$!
     qwen4_gsq_vision_args=()
     if [[ "$SPLASH_QWEN4_GSQ_VISION" == "1" ]]; then
       qwen4_gsq_vision_args=(--mmproj "$SPLASH_QWEN4_GSQ_MODEL_DIR/$SPLASH_QWEN4_GSQ_MMPROJ_FILE")
