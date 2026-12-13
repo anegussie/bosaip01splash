@@ -742,6 +742,9 @@ void ExpertStore::Impl::readPiece(const Group &group, const Piece &piece) const 
 // experts in consecutive places in reads of at most kLoadStepBytes. It
 // writes their repack's jobs and grid.
 void ExpertStore::Impl::stage(uint32_t index, uint32_t capacity, bool lastRound, ExpertStoreStats::Use &use) {
+  auto *timing = counters.prediction.enabled && &use == &counters.uses[static_cast<size_t>(LoadUse::Decode)]
+                     ? &counters.prediction.blocks[index]
+                     : nullptr;
   std::ranges::fill(taken, uint8_t{0});
   now.groups.clear();
   now.pieces.clear();
@@ -780,8 +783,14 @@ void ExpertStore::Impl::stage(uint32_t index, uint32_t capacity, bool lastRound,
     bool ended = true;
     for (size_t rest = piece; rest < end; ++rest) {
       if (anyRouted && reading(rest)) {
-        if (predictionBlock == index) ++counters.prediction.demandWaits;
+        const bool measure = timing && predictionBlock == index;
+        const auto start = measure ? AwakeClock::now() : AwakeClock::time_point{};
         while (reading(rest)) std::this_thread::yield();
+        if (measure) {
+          timing->demandWaitMs += millisecondsSince(start);
+          ++timing->demandWaits;
+          ++counters.prediction.demandWaits;
+        }
       }
       ended = ended && !reading(rest);
     }
@@ -846,11 +855,14 @@ void ExpertStore::Impl::stage(uint32_t index, uint32_t capacity, bool lastRound,
     at += count;
   }
   std::atomic<uint64_t> bytes = 0;
+  const bool measureRead = timing && !now.pieces.empty();
+  const auto readStart = measureRead ? AwakeClock::now() : AwakeClock::time_point{};
   readers->run(now.pieces.size(), [&](size_t task) {
     const Piece &piece = now.pieces[task];
     readPiece(now.groups[piece.group], piece);
     bytes += piece.to - piece.from;
   });
+  if (measureRead) timing->demandReadMs += millisecondsSince(readStart);
   use.readBytes += bytes;
   // What the load read is the sources' as they were opened.
   if (!staged.empty())
@@ -1265,7 +1277,13 @@ void ExpertStore::Impl::load(uint32_t index, LoadUse loadUse, uint32_t rows, boo
           throw std::runtime_error("a MoE block's tiles are out of bounds");
         partTiles.push_back({descriptors, counted->tiles});
       }
+      const uint64_t routedBefore = use.routed;
       route(index, partTiles, rows, use);
+      if (counters.prediction.enabled && loadUse == LoadUse::Decode) {
+        auto &block = counters.prediction.blocks[index];
+        block.routed += use.routed - routedBefore;
+        block.read += pending.size();
+      }
       if (predictionBlock == index && loadUse == LoadUse::Decode) {
         auto &stats = counters.prediction;
         stats.candidates += plan.experts.size();
@@ -1354,6 +1372,7 @@ ExpertStore::ExpertStore(metal::MetalBackend &backend, StreamedBlocks streamed, 
     if (setting == "adaptive" || setting == "observe") {
       impl.counters.prediction.enabled = true;
       impl.counters.prediction.adaptive = setting == "adaptive";
+      impl.counters.prediction.blocks.resize(blocks);
       impl.predictors.reserve(blocks);
       for (uint32_t i = 0; i < blocks; ++i) impl.predictors.emplace_back(shape.experts);
     } else if (!setting.empty() && setting != "off") {

@@ -62,7 +62,15 @@ struct ExpertStoreStats final {
   // Count candidate predictions separately from actual whole reads. These
   // counters exclude prefill, required later rounds and resident experts.
   struct Prediction final {
+    // By zero-based streamed block. The host waits for in-flight routed
+    // pieces, then runs the remaining demand reads synchronously. Measure
+    // these intervals separately. Neither is a measurement of GPU idle time.
+    struct Block final {
+      uint64_t routed = 0, read = 0, demandWaits = 0;
+      double demandWaitMs = 0, demandReadMs = 0;
+    };
     uint64_t candidates = 0, skipped = 0, skippedRouted = 0, demandWaits = 0;
+    std::vector<Block> blocks;
     bool enabled = false, adaptive = false;
   } prediction;
   // Why a load failed, which fails every later load too; empty while none

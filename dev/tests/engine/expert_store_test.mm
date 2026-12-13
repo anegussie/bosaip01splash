@@ -437,6 +437,23 @@ int streamedExperts(MetalBackend &backend, const MoeShape &shape, const std::fil
         }
       }
     const ExpertStoreStats stats = store.stats();
+    if (stats.prediction.enabled) {
+      uint64_t routes = 0, misses = 0, waits = 0;
+      require(stats.prediction.blocks.size() == streamed.size(), "decode block telemetry size differs");
+      for (const auto &block : stats.prediction.blocks) {
+        routes += block.routed;
+        misses += block.read;
+        waits += block.demandWaits;
+        require(block.read <= block.routed && block.demandReadMs >= 0 && block.demandWaitMs >= 0,
+                "invalid decode block timing or miss count");
+        require(block.demandWaits || !block.demandWaitMs, "wait time without any demand waits");
+      }
+      require(routes == stats.uses[1].routed && misses == stats.uses[1].read &&
+                  waits == stats.prediction.demandWaits,
+              "decode block totals differ from store totals");
+    } else {
+      require(stats.prediction.blocks.empty(), "disabled prediction collected per-block statistics");
+    }
     uint64_t loads = 0, routed = 0, read = 0;
     for (const ExpertStoreStats::Use &use : stats.uses) {
       loads += use.loads;

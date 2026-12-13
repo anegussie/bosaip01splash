@@ -225,6 +225,17 @@ void writeStreamedExperts(json::Writer &w, const std::optional<model::ExpertStor
             .field("skipped", prediction.skipped)
             .field("skipped_routed", prediction.skippedRouted)
             .field("demand_waits", prediction.demandWaits);
+        w.array("blocks", [&] {
+          for (const auto &block : prediction.blocks) {
+            w.object([&] {
+              w.field("routed", block.routed)
+                  .field("read", block.read)
+                  .field("demand_waits", block.demandWaits)
+                  .field("demand_wait_ms", block.demandWaitMs)
+                  .field("demand_read_ms", block.demandReadMs);
+            });
+          }
+        });
       });
     }
     w.field("failure", experts->failure);
